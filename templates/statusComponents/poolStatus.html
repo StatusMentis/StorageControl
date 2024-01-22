@@ -1,0 +1,82 @@
+
+<div id="poolStatus" class="mt-2 mb-2">
+    <div class="d-flex align-items-center">
+        <span class="fs-2 fw-bold">Pool Status</span>
+        <div class="d-inline-block ms-auto">
+            <button id="updateButton"
+                class="btn btn-secondary"
+                hx-get="/UpdatedPoolStatus?pool={{curPool}}"
+                hx-target="#poolStatus"
+                hx-swap="outerHTML">
+                Update
+            </button>
+            <script>
+                var button = document.getElementById("updateButton")
+                button.addEventListener("click", indicateLoadingGraphs)
+            
+                function indicateLoadingGraphs() {
+                    document.getElementById("poolStatus").style.visibility = "hidden"
+                }
+            </script>
+
+            <div class="dropdown d-inline-block">
+                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                Pool
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                    {% for pool in poolNames %}
+                        {% if curPool == pool %}
+                            <li><a class="dropdown-item active" hx-target="#poolStatus" hx-trigger="click" hx-get="/PoolStatus?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                        {% else %}
+                            <li><a class="dropdown-item" hx-target="#poolStatus" hx-trigger="click" hx-get="/PoolStatus?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <hr>
+    
+    <h4 style="text-align:center">Health Summary</h4>
+    <div class="table-container">
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th scope="col" colspan="2" style="text-align:center">Device</th>
+                    <th scope="col" colspan="3" style="text-align:center">Errors</th>
+                </tr>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">State</th>
+                    <th scope="col">R/W</th>
+                    <th scope="col">Check</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th scope="row">{{curPool}}</th>
+                    <td>{{poolStatuses[curPool].state}}</td>
+                    <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
+                    <td>{{poolStatuses[curPool].checksumErrors}}</td>
+                </tr>
+                {% for vdev in poolStatuses[curPool].vdevsStatus %}
+                    <tr class="table-active">
+                        <th scope="row">{{vdev.name}}</th>
+                        <td>{{vdev.state}}</td>
+                        <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
+                        <td>{{vdev.checksumErrors}}</td>
+                    </tr>
+                    {% for dev in vdev.devs %}
+                        <tr>
+                            <th scope="row">{{dev.name}}</th>
+                            <td>{{dev.state}}</td>
+                            <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
+                            <td>{{dev.checksumErrors}}</td>
+                        </tr>
+                    {% endfor %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+</div>

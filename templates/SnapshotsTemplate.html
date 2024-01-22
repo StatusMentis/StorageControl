@@ -1,0 +1,7 @@
+{% extends "templates/PageTemplate.html" %}
+{% block page %}
+<div hx-swap="innerHTML"
+     hx-trigger="load"
+     hx-get="/PoolSnapshots"
+     class="container-fluid mt-2 mb-2"></div>
+{% endblock page %}

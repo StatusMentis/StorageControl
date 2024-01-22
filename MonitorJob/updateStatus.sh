@@ -1,0 +1,45 @@
+#!/bin/bash
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+WORKSPACE="$SCRIPT_DIR/StatusFilesWorkspace"
+USAGE_LIST_FILE="$WORKSPACE/zfsList.txt"
+POOL_LIST_FILE="$WORKSPACE/list.txt"
+STATUS_FILE="$WORKSPACE/status.txt"
+SNAPSHOTS_FILE="$WORKSPACE/snapshots.txt"
+
+if ! [ -d $WORKSPACE ]; then
+    echo "Workspace $WORKSPACE does not exist. Creating it..."
+    mkdir -m 777 $WORKSPACE
+    if [ $? == 1 ]; then
+        echo "Failed to create workspace directory. Aborting status update"
+        exit 1
+    fi
+fi
+
+echo "Executing ZFS status update commands."
+
+zfs list > $USAGE_LIST_FILE 2>&1
+zpool list > $POOL_LIST_FILE 2>&1
+zpool status > $STATUS_FILE 2>&1
+zfs list -t snapshot -o name,used,refer,creation > $SNAPSHOTS_FILE 2>&1
+
+if ! [[ -f $USAGE_LIST_FILE  && -f $STATUS_FILE ]]; then
+    echo "Failed to create ZFS command output files. Aborting status update"
+    exit 1
+fi
+
+echo "Processing status update and generating graphics..."
+
+python3 "$SCRIPT_DIR/processStatus.py" $WORKSPACE
+STATUS_CODE=$?
+
+if [ $STATUS_CODE == 1 ]; then
+    echo "Failed to update storage status"
+    exit 1
+elif [ $STATUS_CODE == 2 ]; then
+    echo "Storage failures present"
+    exit 1
+else
+    echo "Updated status successfully. All pools healthy"
+    exit 0
+fi

@@ -1,0 +1,66 @@
+<div id="poolSnapshots" class="mt-2 mb-2">
+    <div class="d-flex align-items-center">
+        <span class="fs-2 fw-bold">Pool Snapshots</span>
+        <div class="d-inline-block ms-auto">
+            <button id="updateButton"
+                class="btn btn-secondary"
+                hx-get="/UpdatedPoolSnapshots?pool={{curPool}}"
+                hx-target="#poolSnapshots"
+                hx-swap="outerHTML">
+                Update
+            </button>
+            <script>
+                var button = document.getElementById("updateButton")
+                button.addEventListener("click", indicateLoadingGraphs)
+            
+                function indicateLoadingGraphs() {
+                    document.getElementById("poolSnapshots").style.visibility = "hidden"
+                }
+            </script>
+
+            <div class="dropdown d-inline-block">
+                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                Pool
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                    {% for pool in poolNames %}
+                        {% if curPool == pool %}
+                            <li><a class="dropdown-item active" hx-target="#poolSnapshots" hx-trigger="click" hx-get="/PoolSnapshots?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                        {% else %}
+                            <li><a class="dropdown-item" hx-target="#poolSnapshots" hx-trigger="click" hx-get="/PoolSnapshots?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <hr>
+    
+    <h4 style="text-align:center">Snapshots of {{curPool}}</h4>
+    <div class="table-container">
+        <table class="table table-striped table-bordered">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Unique</th>
+                    <th scope="col">Refer</th>
+                </tr>
+            </thead>
+            <tbody class="align-middle">
+                {% for snap in snapshots %}
+                    <tr>
+                        <th scope="row">{{snap.name}}</th>
+                        <td>{{snap.creationTime}}</td>
+                        <td>{{snap.usedStr}}</td>
+                        <td>{{snap.referStr}}</td>
+                        <!--<td><button class="btn btn-danger" hx-confirm="Delete snapshot {{curPool}}@{{snap.name}}?"
+                            hx-target="#poolSnapshots" hx-get="/DeleteSnapshot?name={{curPool}}@{{snap.name}}"
+                            hx-swap="outerHTML">Delete</button></td>-->
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+</div>
