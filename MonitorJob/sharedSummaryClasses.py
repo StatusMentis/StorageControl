@@ -64,7 +64,7 @@ class DirectoryTreeNode(object):
         if not node.name.startswith(self.name):
             print("Failed to add node " + node.name + " to node " + self.name + " due to not being the correct parent")
 
-        if node.name[len(self.name):].count('/') > 1:
+        if node.depth - self.depth > 1:
             addedToChild = False
             for child in self.children:
                 if node.name.startswith(child.name):

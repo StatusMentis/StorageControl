@@ -14,6 +14,13 @@ def failurePresent(statuses: Dict[str, PoolSummary]) -> bool:
             return True
     return False
 
+def diskSpaceCritical(statuses: Dict[str, PoolSummary]) -> bool:
+    for poolStatus in statuses.values():
+        if (float(poolStatus.used) /
+                float(poolStatus.used + poolStatus.avail) > .75):
+            return True
+    return False
+
 if __name__ == "__main__":
     workspace = sys.argv[1]
 
@@ -42,4 +49,9 @@ if __name__ == "__main__":
         pickle.dump(poolSummaries, f)
 
     genUsageDonutCharts(workspace, poolSummaries)
-    exit(2 if failurePresent(poolSummaries) else 0)
+    if failurePresent(poolSummaries):
+        exit(2)
+    elif diskSpaceCritical(poolSummaries):
+        exit(3)
+    else:
+        exit(0)

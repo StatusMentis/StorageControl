@@ -14,14 +14,11 @@ def genUsageDonutCharts(outputDir: str, poolInfo: Dict[str, PoolSummary]):
                   "Referenced\n" + convertDataQuantityToString(usageBreakdown[1]),
                   "Snapshots\n" + convertDataQuantityToString(usageBreakdown[2])]
         colors = ['#7edb6e', '#6eb5db', '#dbaa6e']
-        expansion = [0.05, 0.05, 0.05]
-
         
         if usageBreakdown[2] < 1000000:
             usageBreakdown = usageBreakdown[:-1]
             labels = labels[:-1]
             colors = colors[:-1]
-            expansion = expansion[:-1]
 
         ax = plt.subplot()
         wedges, _ = plt.pie(usageBreakdown, colors=colors,
@@ -30,14 +27,17 @@ def genUsageDonutCharts(outputDir: str, poolInfo: Dict[str, PoolSummary]):
         bbox_props = dict(boxstyle="square,pad=0.3", fc="w", ec="k", lw=0.72)
         kw = dict(arrowprops=dict(arrowstyle="-"),
                 bbox=bbox_props, zorder=0, va="center")
+        finalWedge = list(wedges)[-1]
+        prevAngle = (finalWedge.theta2 - finalWedge.theta1)/2. + finalWedge.theta1
         for i, p in enumerate(wedges):
             ang = (p.theta2 - p.theta1)/2. + p.theta1
-            y = np.sin(np.deg2rad(ang))
-            x = np.cos(np.deg2rad(ang))
-            horizontalalignment = {-1: "right", 1: "left"}[int(np.sign(x))]
-            connectionstyle = f"angle,angleA=0,angleB={ang}"
+            adjAng = ang if abs(ang - prevAngle) > 15 else prevAngle + 15
+            prevAngle = adjAng
+            x, y = np.cos(np.deg2rad(ang)), np.sin(np.deg2rad(ang))
+            xAdj, yAdj = np.cos(np.deg2rad(adjAng)), np.sin(np.deg2rad(adjAng))
+            connectionstyle = f"angle,angleA=0,angleB={adjAng + 3.5*(adjAng - ang)}"
             kw["arrowprops"].update({"connectionstyle": connectionstyle})
-            ax.annotate(labels[i], xy=(x, y), xytext=(1.55*np.sign(x), 1.6*y),
+            ax.annotate(labels[i], xy=(x, y), xytext=(1.5*np.sign(xAdj), 1.6*yAdj),
                         horizontalalignment="center", **kw)
 
         ax.annotate(summary.name, xy=(0, 0), xytext=(0, -0.02),

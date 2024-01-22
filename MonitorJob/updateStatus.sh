@@ -23,7 +23,7 @@ zpool list > $POOL_LIST_FILE 2>&1
 zpool status > $STATUS_FILE 2>&1
 zfs list -t snapshot -o name,used,refer,creation > $SNAPSHOTS_FILE 2>&1
 
-if ! [[ -f $USAGE_LIST_FILE  && -f $STATUS_FILE ]]; then
+if ! [[ -f $USAGE_LIST_FILE  && -f $STATUS_FILE && -f $SNAPSHOTS_FILE ]]; then
     echo "Failed to create ZFS command output files. Aborting status update"
     exit 1
 fi
@@ -37,7 +37,10 @@ if [ $STATUS_CODE == 1 ]; then
     echo "Failed to update storage status"
     exit 1
 elif [ $STATUS_CODE == 2 ]; then
-    echo "Storage failures present"
+    echo "Updated status successfully, but storage failures present"
+    exit 1
+elif [ $STATUS_CODE == 3 ]; then
+    echo "Updated status successfully, but disk usage critical"
     exit 1
 else
     echo "Updated status successfully. All pools healthy"
