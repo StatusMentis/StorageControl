@@ -16,23 +16,23 @@ def updateStorageStatus():
     _ = subprocess.run("./MonitorJob/updateStatus.sh")
     readStorageStatus()
 
-class SummarUnpickler(pickle.Unpickler):
+class SummaryUnpickler(pickle.Unpickler):
     def find_class(self, module, name):
         renamed_module = module
         if module == "sharedSummaryClasses":
             renamed_module = "MonitorJob.sharedSummaryClasses"
-        return super(SummarUnpickler, self).find_class(renamed_module, name)
+        return super(SummaryUnpickler, self).find_class(renamed_module, name)
 
 
     def renamed_load(file_obj):
-        return SummarUnpickler(file_obj).load()
+        return SummaryUnpickler(file_obj).load()
 
 def readStorageStatus():
     global StorageStatus
     global StatusUpdated
 
     with open(STATUS_FILE_WORKSPACE + "/summary.json", "rb") as f:
-        StorageStatus = SummarUnpickler.renamed_load(f)
+        StorageStatus = SummaryUnpickler.renamed_load(f)
     StatusUpdated = time.time()
 
 def runDeleteSnapshot(name: str):
