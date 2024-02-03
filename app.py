@@ -1,72 +1,19 @@
-import os, subprocess, time, pickle, base64, datetime
-from typing import Dict, Set
+import os
 
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
-from MonitorJob import sharedSummaryClasses
 from rsaUtil import RSAUtil
+from zfsInterface import ZfsInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
-STATUS_FILE_WORKSPACE = os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace')
-
-StorageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = []
-StatusUpdated = time.time()
-PasswordHandler: RSAUtil = RSAUtil()
+zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
+passwordHandler: RSAUtil = RSAUtil()
 
 
-def updateStorageStatus():
-    _ = subprocess.run("./MonitorJob/updateStatus.sh")
-    readStorageStatus()
-
-def getSubprocessUser() -> str:
-    return subprocess.run(['id', '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
-
-class SummaryUnpickler(pickle.Unpickler):
-    def find_class(self, module, name):
-        renamed_module = module
-        if module == "sharedSummaryClasses":
-            renamed_module = "MonitorJob.sharedSummaryClasses"
-        return super(SummaryUnpickler, self).find_class(renamed_module, name)
-
-
-    def renamed_load(file_obj):
-        return SummaryUnpickler(file_obj).load()
-
-def readStorageStatus():
-    global StorageStatus
-    global StatusUpdated
-
-    with open(STATUS_FILE_WORKSPACE + "/summary.json", "rb") as f:
-        StorageStatus = SummaryUnpickler.renamed_load(f)
-    StatusUpdated = time.time()
-
-def runDestroySnap(name: str, password: str):
-    sudoProc = subprocess.Popen(['sudo', '-S', 'zfs', 'destroy', name], stdin=subprocess.PIPE)
-    sudoProc.communicate(password.encode())
-
-def runDestroyClone(name: str, password: str):
-    sudoProc = subprocess.Popen(['sudo', '-S', 'zfs', 'unmount', '-f', name], stdin=subprocess.PIPE)
-    sudoProc.communicate(password.encode())
-    sudoProc = subprocess.Popen(['sudo', '-S', 'zfs', 'destroy', name], stdin=subprocess.PIPE)
-    sudoProc.communicate(password.encode())
-
-def runCreateSnapshot(name: str, password: str):
-    sudoProc = subprocess.Popen(['sudo', '-S', 'zfs', 'snapshot', name], stdin=subprocess.PIPE)
-    sudoProc.communicate(password.encode())
-
-def runCloneSnapshot(snapName: str, cloneName: str, password: str):
-    sudoProc = subprocess.Popen(['sudo', '-S', 'zfs', 'clone', snapName, cloneName], stdin=subprocess.PIPE)
-    sudoProc.communicate(password.encode())
-
-@app.before_first_request
-def initialize():
-    readStorageStatus()
 
 @app.route("/")
 def home():
     return redirect("/Usage")
-
-
 
 @app.route("/Usage")
 def usage():
@@ -74,20 +21,21 @@ def usage():
 
 @app.route("/UsageGraph/<string:graphName>")
 def usageGraph(graphName):
-    return send_from_directory(STATUS_FILE_WORKSPACE, graphName)
+    return send_from_directory(zfsHandler.getUsageGraphDir(), graphName)
 
 @app.route("/PoolUsage")
 def poolUsage():
-    selectedPool = request.args.get("pool", next(iter(StorageStatus.keys())))
-    directories = StorageStatus[selectedPool].dirTree.getNodesAtDepth(3)
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    directories = storageStatus[selectedPool].dirTree.getNodesAtDepth(3)
     directories.sort(key=lambda dir : dir.usage, reverse=True)
     return render_template("templates/statusComponents/poolUsage.html", curPool=selectedPool,
-                           poolNames=StorageStatus.keys(), mountPoint=StorageStatus[selectedPool].mount,
-                           directories=directories, statusSalt=str(StatusUpdated))
+                           poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount,
+                           directories=directories, statusSalt=str(zfsHandler.getUpdatedTime()))
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
-    updateStorageStatus()
+    zfsHandler.updateStorageStatus()
     return poolUsage()
 
 
@@ -99,14 +47,15 @@ def status():
 
 @app.route("/PoolStatus")
 def poolStatus():
-    selectedPool = request.args.get("pool", next(iter(StorageStatus.keys())))
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolStatus.html",
-                           curPool=selectedPool, poolNames=StorageStatus.keys(),
-                           poolStatuses=StorageStatus)
+                           curPool=selectedPool, poolNames=storageStatus.keys(),
+                           poolStatuses=storageStatus)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
-    updateStorageStatus()
+    zfsHandler.updateStorageStatus()
     return poolStatus()
 
 
@@ -118,36 +67,36 @@ def snapshots():
 
 @app.route("/PoolSnapshots")
 def poolSnapshots():
-    selectedPool = request.args.get("pool", next(iter(StorageStatus.keys())))
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=selectedPool, poolNames=StorageStatus.keys(),
-                           snapshots=StorageStatus[selectedPool].snapshots,
-                           clones=StorageStatus[selectedPool].clones,
-                           curRefer=StorageStatus[selectedPool].referStr)
+                           curPool=selectedPool, poolNames=storageStatus.keys(),
+                           snapshots=storageStatus[selectedPool].snapshots,
+                           clones=storageStatus[selectedPool].clones,
+                           curRefer=storageStatus[selectedPool].referStr)
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
-    updateStorageStatus()
+    zfsHandler.updateStorageStatus()
     return poolSnapshots()
 
 @app.route("/CreateSnapshot", methods = ['POST'])
 def createSnapshot():
     name = request.args.get("name", None)
-    password = PasswordHandler.decrypt(request.form.get("cryptPass", b''))
+    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None or name == None or '@' not in name:
         return poolSnapshots()
     poolName, snapshotName = name.split('@', maxsplit=1)
     if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
         return poolSnapshots()
-    runCreateSnapshot(name, password)
-    updateStorageStatus()
+    zfsHandler.runCreateSnapshot(name, password)
     return poolSnapshots()
 
 @app.route("/CloneSnapshot", methods = ['POST'])
 def cloneSnapshot():
     name = request.args.get("name", None)
-    password = PasswordHandler.decrypt(request.form.get("cryptPass", b''))
+    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None or name == None or '@' not in name:
         return poolSnapshots()
@@ -157,14 +106,13 @@ def cloneSnapshot():
     
     cloneName = poolName + "/" + snapshotName + "Clone"
     
-    runCloneSnapshot(name, cloneName, password)
-    updateStorageStatus()
+    zfsHandler.runCloneSnapshot(name, cloneName, password)
     return poolSnapshots()
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
 def deleteSnapshot():
     name = request.args.get("name", None)
-    password = PasswordHandler.decrypt(request.form.get("cryptPass", b''))
+    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None or name == None or '@' not in name:
         return poolSnapshots()
@@ -172,14 +120,13 @@ def deleteSnapshot():
     if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
         return poolSnapshots()
     
-    runDestroySnap(name, password)
-    updateStorageStatus()
+    zfsHandler.runDestroySnap(name, password)
     return poolSnapshots()
 
 @app.route("/DeleteClone", methods = ['POST'])
 def deleteClone():
     name = request.args.get("name", None)
-    password = PasswordHandler.decrypt(request.form.get("cryptPass", b''))
+    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
     
     if password == None or name == None or '/' not in name:
         return poolSnapshots()
@@ -187,8 +134,7 @@ def deleteClone():
     if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
         return poolSnapshots()
     
-    runDestroyClone(name, password)
-    updateStorageStatus()
+    zfsHandler.runDestroyClone(name, password)
     return poolSnapshots()
 
 @app.route("/GetSudoModal")
@@ -212,10 +158,10 @@ def sudoModal():
         completionUrl = "/CloneSnapshot?name=" + name
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + getSubprocessUser() + "\"",
+                           user="\"" + ZfsInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
-                           pubKey=PasswordHandler.getPublicKeyPEM())
+                           pubKey=passwordHandler.getPublicKeyPEM())
 
 
 
