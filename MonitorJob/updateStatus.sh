@@ -18,7 +18,7 @@ fi
 
 echo "Executing ZFS status update commands."
 
-zfs list > $USAGE_LIST_FILE 2>&1
+zfs list -o name,used,avail,refer,origin,mountpoint > $USAGE_LIST_FILE 2>&1
 zpool list > $POOL_LIST_FILE 2>&1
 zpool status > $STATUS_FILE 2>&1
 zfs list -t snapshot -o name,used,refer,creation > $SNAPSHOTS_FILE 2>&1

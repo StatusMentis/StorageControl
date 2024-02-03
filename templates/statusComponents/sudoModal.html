@@ -1,0 +1,30 @@
+<div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"></h5>
+      </div>
+      <div class="modal-body">
+        <p>
+            Please enter password for sudo user {{user}} and confirm you wish to {{commandStatement}}.
+            Your password will be encrypted, even over plain HTTP.
+        </p>
+        <input id="sudoPass" name="sudoPass" type="password">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
+        <button id="subSudoPass" type="button" class="btn btn-success" data-bs-dismiss="modal"
+                hx-post="{{completionURL}}" hx-target="#poolSnapshots" hx-vals="js:{cryptPass:encryptPass()}">Confirm</button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/node-forge@1.0.0/dist/forge.min.js"></script>
+    <script>
+        function encryptPass() {
+            let publicKeyPem = "{{pubKey}}"
+            let pass = document.getElementById("sudoPass").value + "\n" + Date.now();
+            
+            let pubKey = forge.pki.publicKeyFromPem(publicKeyPem);
+            let cryptPass = btoa(pubKey.encrypt(pass, 'RSAES-PKCS1-V1_5'));
+            return cryptPass
+        }
+    </script>
+  </div>

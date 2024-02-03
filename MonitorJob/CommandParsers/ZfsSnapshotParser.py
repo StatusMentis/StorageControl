@@ -36,7 +36,10 @@ class SnapshotParser:
             values = entry.strip().split()
 
             name = values[self.EXPECTED_COLUMNS["NAME"]]
-            poolName, snapshotName = name.split('@', maxsplit=1)
+            filesystemName, snapshotName = name.split('@', maxsplit=1)
+            originCloneList = filesystemName.split('/', maxsplit=1)
+            poolName = originCloneList[0]
+            origin = '/' + '/'.join(originCloneList[1:]) if len(originCloneList) > 1 else ''
 
             creationTime = ' '.join(values[self.EXPECTED_COLUMNS["CREATION"]:])
 
@@ -46,6 +49,6 @@ class SnapshotParser:
             referStr = values[self.EXPECTED_COLUMNS["REFER"]]
             refer = int(referStr) if referStr[-1].isdigit() else int(float(referStr[:-1]) * DATA_UNITS[referStr[-1]])
             
-            snapInfo = SnapshotInfo(poolName, snapshotName, creationTime, size, sizeStr, refer, referStr)
+            snapInfo = SnapshotInfo(poolName, origin, snapshotName, creationTime, size, sizeStr, refer, referStr)
             poolSnapshots[poolName] = poolSnapshots.get(poolName, []) + [snapInfo]
         return poolSnapshots
