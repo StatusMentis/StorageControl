@@ -17,12 +17,11 @@ class RSAUtil:
         self.publicKeyPEM = self.privateKey.publickey().exportKey(format="PEM")
 
     def verifyNonce(self, nonce: str) -> bool:
-        for seenNonce in self.seenNonces.copy():
-            if (datetime.datetime.now() - seenNonce).seconds > self.NONCE_TIMEOUT_SECS:
-                self.seenNonces.remove(seenNonce)
+        self.seenNonces = {seenNonce for seenNonce in self.seenNonces
+                           if (datetime.datetime.now() - seenNonce).total_seconds() < self.NONCE_TIMEOUT_SECS}
 
         nonceDate = datetime.datetime.fromtimestamp(int(nonce) / 1000)
-        if nonceDate in self.seenNonces or (datetime.datetime.now() - nonceDate).seconds > self.NONCE_TIMEOUT_SECS:
+        if nonceDate in self.seenNonces or (datetime.datetime.now() - nonceDate).total_seconds() > self.NONCE_TIMEOUT_SECS:
             return False
         
         self.seenNonces.add(nonceDate)
@@ -33,14 +32,11 @@ class RSAUtil:
         decryptor = PKCS1_v1_5.new(self.privateKey)
         decryptedPhrases = decryptor.decrypt(encryptedStr, '').decode("utf-8").split('\n', maxsplit=1)
         if len(decryptedPhrases) != 2:
-            print("No nonce found")
             return None
         cleartext = decryptedPhrases[0]
         nonce = decryptedPhrases[1]
-        if not self.verifyNonce(nonce):
-            print("Nonce failed: " + nonce)
+        if not self.verifyNonce(nonce.strip()):
             return None
-        print("Nonce passed: " + nonce)
         return cleartext
     
     def getPublicKeyPEM(self) -> str:
