@@ -12,12 +12,26 @@ DATA_UNITS = {
 @dataclass
 class SnapshotInfo(object):
     pool: str
+    origin: str
     name: str
     creationTime: str
     used: int
     usedStr: str
     refer: int
     referStr: str
+    deletable: bool = True
+
+@dataclass
+class CloneInfo(object):
+    pool: str
+    name: str
+    used: int
+    usedStr: str
+    refer: int
+    referStr: str
+    origin: str
+    mount: str
+    deletable: bool = True
 
 @dataclass 
 class DeviceStatusInfo(object):
@@ -27,13 +41,6 @@ class DeviceStatusInfo(object):
     writeErrors: int
     checksumErrors: int
 
-    def __init__(self, name: str, state: str, readErrors: int, writeErrors: int, checksumErrors: int):
-        self.name = name
-        self.state = state
-        self.readErrors = readErrors
-        self.writeErrors = writeErrors
-        self.checksumErrors = checksumErrors
-
 @dataclass
 class VDevStatusInfo(object):
     name: str
@@ -42,14 +49,6 @@ class VDevStatusInfo(object):
     writeErrors: int
     checksumErrors: int
     devs: List[DeviceStatusInfo]
-
-    def __init__(self, name: str, state: str, readErrors: int, writeErrors: int, checksumErrors: int, devs: List[DeviceStatusInfo]):
-        self.name = name
-        self.state = state
-        self.readErrors = readErrors
-        self.writeErrors = writeErrors
-        self.checksumErrors = checksumErrors
-        self.devs = devs
 
 @dataclass
 class DirectoryTreeNode(object):
@@ -90,26 +89,12 @@ class PoolSummary(object):
     used: int
     avail: int
     refer: int
+    referStr: str
     mount: str
     readErrors: int
     writeErrors: int
     checksumErrors: int
     vdevsStatus: List[VDevStatusInfo]
     snapshots: List[SnapshotInfo]
+    clones: List[CloneInfo]
     dirTree: DirectoryTreeNode
-
-    def __init__(self, name: str, state: str, used: int, avail: int, refer: int, mount: str, readErrors: int,
-                 writeErrors: int, checksumErrors: int, vdevs: List[DeviceStatusInfo],
-                 snapshots: List[SnapshotInfo], dirTree: DirectoryTreeNode):
-        self.name = name
-        self.state = state
-        self.vdevsStatus = vdevs
-        self.used = used
-        self.avail = avail
-        self.refer = refer
-        self.mount = mount
-        self.readErrors = readErrors
-        self.writeErrors = writeErrors
-        self.checksumErrors = checksumErrors
-        self.snapshots = snapshots
-        self.dirTree = dirTree

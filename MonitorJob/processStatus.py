@@ -35,14 +35,23 @@ if __name__ == "__main__":
     poolSummaries = {}
     for poolName in statuses.keys():
         status = statuses[poolName]
-        usage = usages[poolName]
+        usage, clones = usages[poolName]
         snapshotList = snapshots.get(poolName, [])
+
+        cloneOrigins = [clone.origin for clone in clones]
+        snapOrigins = [snap.origin for snap in snapshotList]
+        for snap in snapshotList:
+            if poolName + '@' + snap.name in cloneOrigins:
+                snap.deletable = False
+        for clone in clones:
+            if '/' + clone.name in snapOrigins:
+                clone.deletable = False
 
         duParser = PoolDuParser(usage.mount, 3)
         dirTree = duParser.genAndParse()
         poolSummaries[poolName] = PoolSummary(poolName, status.state, usage.used, usage.avail,
-                                         usage.refer, usage.mount, status.readErrors, status.writeErrors,
-                                         status.checksumErrors, status.vdevs, snapshotList, dirTree)
+                                         usage.refer, usage.referStr, usage.mount, status.readErrors, status.writeErrors,
+                                         status.checksumErrors, status.vdevs, snapshotList, clones, dirTree)
         
         
     with open(workspace + "/summary.json", "wb+") as f:
