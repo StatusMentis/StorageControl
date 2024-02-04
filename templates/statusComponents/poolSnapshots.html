@@ -10,10 +10,10 @@
                 Update
             </button>
             <script>
-                var button = document.getElementById("updateButton")
-                button.addEventListener("click", indicateLoadingGraphs)
+                var updateButton = document.getElementById("updateButton")
+                updateButton.addEventListener("click", indicateLoadingPage)
             
-                function indicateLoadingGraphs() {
+                function indicateLoadingPage() {
                     document.getElementById("poolSnapshots").style.visibility = "hidden"
                 }
             </script>
@@ -45,6 +45,15 @@
             <div class="modal-content"></div>
         </div>
     </div>
+    {% if toast != None %}
+        <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header bg-warning">
+                <strong class="me-auto">{{toastCause}}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">{{toast}}</div>
+        </div>
+    {% endif %}
     
     <style>
         .table-container {
@@ -93,9 +102,13 @@
                             <button class="btn btn-secondary inline-block"
                             hx-target="#modalContainer" hx-get="/GetSudoModal?name={{curPool}}{{snap.origin}}@{{snap.name}}&type=cloneSnap"
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clone</button>
-                            <button class="btn btn-danger inline-block"
-                            hx-target="#modalContainer" hx-get="/GetSudoModal?name={{curPool}}{{snap.origin}}@{{snap.name}}&type=deleteSnap"
-                            hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
+                            {% if snap.deletable %}
+                                <button class="btn btn-danger inline-block"
+                                hx-target="#modalContainer" hx-get="/GetSudoModal?name={{curPool}}{{snap.origin}}@{{snap.name}}&type=deleteSnap"
+                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
+                            {% else %}
+                                <button class="btn btn-danger inline-block" disabled>Delete</button></td>
+                            {% endif %}
                     </tr>
                 {% endfor %}
             </tbody>
@@ -125,9 +138,13 @@
                         <td>{{clone.mount}}</td>
                         <td>{{clone.usedStr}}</td>
                         <td>{{clone.referStr}}</td>
-                        <td><button class="btn btn-danger"
-                            hx-target="#modalContainer" hx-get="/GetSudoModal?name={{curPool}}/{{clone.name}}&type=deleteClone"
-                            hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
+                        {% if clone.deletable %}
+                            <td><button class="btn btn-danger"
+                                hx-target="#modalContainer" hx-get="/GetSudoModal?name={{curPool}}/{{clone.name}}&type=deleteClone"
+                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
+                        {% else %}
+                            <td><button class="btn btn-danger" disabled>Delete</button></td>
+                        {% endif %}
                     </tr>
                 {% endfor %}
             </tbody>

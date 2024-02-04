@@ -19,6 +19,7 @@ class SnapshotInfo(object):
     usedStr: str
     refer: int
     referStr: str
+    deletable: bool = True
 
 @dataclass
 class CloneInfo(object):
@@ -30,6 +31,7 @@ class CloneInfo(object):
     referStr: str
     origin: str
     mount: str
+    deletable: bool = True
 
 @dataclass 
 class DeviceStatusInfo(object):

@@ -73,7 +73,8 @@ def poolSnapshots():
                            curPool=selectedPool, poolNames=storageStatus.keys(),
                            snapshots=storageStatus[selectedPool].snapshots,
                            clones=storageStatus[selectedPool].clones,
-                           curRefer=storageStatus[selectedPool].referStr)
+                           curRefer=storageStatus[selectedPool].referStr,
+                           toast=None)
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
@@ -85,12 +86,16 @@ def createSnapshot():
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None or name == None or '@' not in name:
-        return poolSnapshots()
-    poolName, snapshotName = name.split('@', maxsplit=1)
-    if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
-        return poolSnapshots()
-    zfsHandler.runCreateSnapshot(name, password)
+    if password == None:
+        return poolSnapshotsWithToast("Failed Snapshot Creation", "Invalid or stale encrypted password")
+    if not ZfsInterface.isValidSnapshotName(name):
+        return poolSnapshotsWithToast("Failed Snapshot Creation", "Snapshot name " + name + " is invalid")  
+    if zfsHandler.snapshotNameExists(name):
+        return poolSnapshotsWithToast("Failed Snapshot Creation", "Snapshot with name " + name + " already exists")
+    
+    errMsg = zfsHandler.runCreateSnapshot(name, password)
+    if errMsg != None:
+        return poolSnapshotsWithToast("Failed Snapshot Creation", errMsg)
     return poolSnapshots()
 
 @app.route("/CloneSnapshot", methods = ['POST'])
@@ -98,15 +103,17 @@ def cloneSnapshot():
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None or name == None or '@' not in name:
-        return poolSnapshots()
-    poolName, snapshotName = name.split('@', maxsplit=1)
-    if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
-        return poolSnapshots()
+    if password == None:
+        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
+    if not ZfsInterface.isValidSnapshotName(name):
+        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Snapshot name " + name + " is invalid")  
+    if not zfsHandler.snapshotNameExists(name):
+        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Snapshot with name " + name + " does not exist")
     
-    cloneName = poolName + "/" + snapshotName + "Clone"
-    
-    zfsHandler.runCloneSnapshot(name, cloneName, password)
+    cloneName = zfsHandler.generateCloneNameForSnap(name)
+    errMsg = zfsHandler.runCloneSnapshot(name, cloneName, password)
+    if errMsg != None:
+        return poolSnapshotsWithToast("Failed Snapshot Cloning", errMsg)
     return poolSnapshots()
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
@@ -114,13 +121,16 @@ def deleteSnapshot():
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None or name == None or '@' not in name:
-        return poolSnapshots()
-    poolName, snapshotName = name.split('@', maxsplit=1)
-    if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
-        return poolSnapshots()
+    if password == None:
+        return poolSnapshotsWithToast("Failed Snapshot Deletion", "Invalid or stale encrypted password")
+    if not ZfsInterface.isValidSnapshotName(name):
+        return poolSnapshotsWithToast("Failed Snapshot Deletion", "Snapshot name " + name + " is invalid")  
+    if not zfsHandler.snapshotNameExists(name):
+        return poolSnapshotsWithToast("Failed Snapshot Deletion", "Snapshot with name " + name + " does not exist")
     
-    zfsHandler.runDestroySnap(name, password)
+    errMsg = zfsHandler.runDestroySnap(name, password)
+    if errMsg != None:
+        return poolSnapshotsWithToast("Failed Snapshot Deletion", errMsg)
     return poolSnapshots()
 
 @app.route("/DeleteClone", methods = ['POST'])
@@ -128,14 +138,27 @@ def deleteClone():
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
     
-    if password == None or name == None or '/' not in name:
-        return poolSnapshots()
-    poolName, snapshotName = name.split('/', maxsplit=1)
-    if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
-        return poolSnapshots()
+    if password == None:
+        return poolSnapshotsWithToast("Failed Clone Deletion", "Invalid or stale encrypted password")
+    if not ZfsInterface.isValidCloneName(name):
+        return poolSnapshotsWithToast("Failed Clone Deletion", "Clone name " + name + " is invalid")  
+    if not zfsHandler.cloneNameExists(name):
+        return poolSnapshotsWithToast("Failed Clone Deletion", "Clone with name " + name + " does not exist")
     
-    zfsHandler.runDestroyClone(name, password)
+    errMsg = zfsHandler.runDestroyClone(name, password)
+    if errMsg != None:
+        return poolSnapshotsWithToast("Failed Clone Deletion", errMsg)
     return poolSnapshots()
+
+def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/statusComponents/poolSnapshots.html",
+                           curPool=selectedPool, poolNames=storageStatus.keys(),
+                           snapshots=storageStatus[selectedPool].snapshots,
+                           clones=storageStatus[selectedPool].clones,
+                           curRefer=storageStatus[selectedPool].referStr,
+                           toastCause=toastCause, toast=toastMsg)
 
 @app.route("/GetSudoModal")
 def sudoModal():
