@@ -188,6 +188,23 @@ def sudoModal():
 
 
 
+@app.route("/Backups")
+def backups():
+    return render_template("/templates/BackupsTemplate.html", page="Backups")
+
+@app.route("/PoolBackups")
+def poolBackups():
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool, poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts())
+
+@app.route("/UpdatedBackups")
+def updatedBackups():
+    zfsHandler.updateStorageStatus()
+    return poolBackups()
+
+
+
 @app.route('/favicon.ico')
 def favicon():
     return send_from_directory(os.path.join(app.root_path, 'static'), 'favicon.ico')

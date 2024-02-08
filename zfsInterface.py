@@ -1,17 +1,35 @@
-import pickle, subprocess, time
-from typing import Dict
+from dataclasses import dataclass
+import pickle, subprocess, time, json
+from typing import Dict, List
 
 from MonitorJob import sharedSummaryClasses
+
+
+@dataclass
+class BackupHost:
+    pool: str
+    type: str
+    location: str
+    lastAccess: str
+    lastSnap: str
+    newerSnaps: List[str]
+    isRemote: bool
+    destUser: str = ""
+    destDataset: str = ""
+    fileFormat: str = ""
 
 
 class ZfsInterface:
     storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = []
     statusUpdated = time.time()
+    backupHosts: List[BackupHost] = []
+
     workspace = ""
 
     def __init__(self, workspace):
         self.workspace = workspace
         self.readStorageStatus()
+        self.parseBackupHosts()
 
     def readStorageStatus(self):
         with open(self.workspace + "/summary.json", "rb") as f:
@@ -21,6 +39,7 @@ class ZfsInterface:
     def updateStorageStatus(self):
         _ = subprocess.run("./MonitorJob/updateStatus.sh")
         self.readStorageStatus()
+        self.parseBackupHosts()
 
     def getSubprocessUser() -> str:
         return subprocess.run(['id', '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
@@ -115,7 +134,27 @@ class ZfsInterface:
             else:
                 nameSalt = '1'
         return cloneName + nameSalt
-        
+    
+    def getSnapCreationTime(self, pool, snapName) -> str:
+        pass
+
+    def getNewerSnaps(self, pool, creationTime) -> List[str]:
+        pass
+    
+    def parseBackupHosts(self):
+        hosts: List[BackupHost] = []
+        backupHostDict = {}
+        with open(self.workspace + "/backupHosts.json") as f:
+            backupHostDict: Dict[str, Dict] = json.load(f)
+        for host in backupHostDict.get("backupHosts", []):
+            #newerSnaps = self.getNewerSnaps(host["pool"], self.getSnapCreationTime(host["pool"], host["lastSnap"]))
+            hosts.append(BackupHost(host["pool"], host["type"], host["location"], host["lastAccess"],
+                                    host["lastSnap"], [], host["isRemote"], host.get("destUser", ""),
+                                    host.get("destDataset", ""), host.get("fileFormat", "")))
+        self.backupHosts = hosts
+
+    def getBackupHosts(self):
+        return self.backupHosts
 
     def getUsageGraphDir(self):
         return self.workspace
