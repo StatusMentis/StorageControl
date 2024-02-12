@@ -1,6 +1,10 @@
 from dataclasses import dataclass
-import pickle, subprocess, time, json
+import datetime
+import pickle, subprocess, time
+from dateutil import parser
+from pathlib import Path
 from typing import Dict, List
+import uuid
 
 from MonitorJob import sharedSummaryClasses
 
@@ -17,6 +21,7 @@ class BackupHost:
     destUser: str = ""
     destDataset: str = ""
     fileFormat: str = ""
+    uuid: str = ""
 
 
 class ZfsInterface:
@@ -28,11 +33,10 @@ class ZfsInterface:
 
     def __init__(self, workspace):
         self.workspace = workspace
-        self.readStorageStatus()
-        self.parseBackupHosts()
+        self.updateStorageStatus()
 
     def readStorageStatus(self):
-        with open(self.workspace + "/summary.json", "rb") as f:
+        with open(self.workspace + "/summary.pkl", "rb") as f:
             self.storageStatus = SummaryUnpickler.renamed_load(f)
         self.statusUpdated = time.time()
         
@@ -134,24 +138,110 @@ class ZfsInterface:
             else:
                 nameSalt = '1'
         return cloneName + nameSalt
-    
-    def getSnapCreationTime(self, pool, snapName) -> str:
-        pass
 
-    def getNewerSnaps(self, pool, creationTime) -> List[str]:
-        pass
+    def getNewerSnaps(self, pool: str, creationTime: datetime.datetime) -> List[sharedSummaryClasses.SnapshotInfo]:
+        newerSnaps = []
+        for snap in self.storageStatus[pool].snapshots:
+            if parser.parse(snap.creationTime) > creationTime:
+                newerSnaps.append(snap)
+        return newerSnaps
+    
+    def getReferencedSnapshot(self, pool, name):
+        for snap in self.storageStatus[pool].snapshots:
+            if snap.name == name:
+                return snap
+        return None
     
     def parseBackupHosts(self):
-        hosts: List[BackupHost] = []
-        backupHostDict = {}
-        with open(self.workspace + "/backupHosts.json") as f:
-            backupHostDict: Dict[str, Dict] = json.load(f)
-        for host in backupHostDict.get("backupHosts", []):
-            #newerSnaps = self.getNewerSnaps(host["pool"], self.getSnapCreationTime(host["pool"], host["lastSnap"]))
-            hosts.append(BackupHost(host["pool"], host["type"], host["location"], host["lastAccess"],
-                                    host["lastSnap"], [], host["isRemote"], host.get("destUser", ""),
-                                    host.get("destDataset", ""), host.get("fileFormat", "")))
-        self.backupHosts = hosts
+        hostsFile = Path(self.workspace + "/backupHosts.pkl")
+        if not hostsFile.is_file():
+            self.backupHosts = []
+            return
+        with open(hostsFile, "rb") as f:
+            self.backupHosts = pickle.load(f)
+        for host in self.backupHosts:
+            latestSnap = self.getReferencedSnapshot(host.pool, host.lastSnap[1:])
+            if latestSnap == None:
+                host.newerSnaps = [snap for snap in self.storageStatus[host.pool].snapshots if snap.origin == ""]
+            else:
+                host.newerSnaps = self.getNewerSnaps(host.pool, parser.parse(latestSnap.creationTime))
+        # Check for latest snap on host
+
+    def addBackupHost(self, pool: str, type: str, location: str, isRemote: bool,
+                      destUser: str, destDataset: str, fileFormat: str):
+        self.backupHosts.append(BackupHost(
+            pool, type, location, "", "", [snap for snap in self.storageStatus[pool].snapshots if snap.origin == ""],
+            isRemote, destUser, destDataset, fileFormat, str(uuid.uuid4())))
+        self.saveBackupHosts()
+
+    def removeBackupHostById(self, uuid: str):
+        self.backupHosts = [host for host in self.backupHosts if not host.uuid == uuid]
+        self.saveBackupHosts()
+        
+    def saveBackupHosts(self):
+        with open(self.workspace + "/backupHosts.pkl", "wb") as f:
+            pickle.dump(self.backupHosts, f)
+
+    def sendSnapToHost(self, hostUuid: str, snapName: str, incremental: bool, password: str) -> str:
+        targetHost = None
+        for host in self.backupHosts:
+            if host.uuid == hostUuid:
+                targetHost = host
+        if targetHost == None:
+            return
+        
+        incrementalFromSnapName = "" if not incremental else (targetHost.pool + targetHost.lastSnap)
+        if targetHost.type == "ZFS":
+            errMsg = self.sendSnapToSSH(targetHost.pool, snapName, incrementalFromSnapName,
+                               targetHost.location, targetHost.destUser, targetHost.destDataset, password)
+            if errMsg != None:
+                return errMsg
+        elif targetHost.type == "Directory":
+            errMsg = self.sendSnapToLocalDir(targetHost.pool, snapName, incrementalFromSnapName,
+                                             targetHost.location, targetHost.fileFormat, password)
+            if errMsg != None:
+                return errMsg
+
+        targetHost.lastSnap = '@' + snapName
+        targetHost.lastAccess = datetime.datetime.now().isoformat()
+        self.saveBackupHosts()
+
+    def sendSnapToSSH(self, pool: str, snapName: str, incrementalFromSnapName: str, remoteHost: str, remoteUser: str, remoteDataset: str, password: str):
+        pass
+
+    def sendSnapToLocalDir(self, pool: str, snapName: str, incrementalFromSnapName: str,
+                           directory: str, fileFormat: str, password: str) -> str:
+        if not Path(directory).is_dir():
+            Path(directory).mkdir(mode=0o777)
+            if not Path(directory).is_dir():
+                return "Directory does not exist and failed to create it"
+        backupFilename = (directory + '/' + snapName) if len(incrementalFromSnapName) == 0 else \
+            (directory + '/' + incrementalFromSnapName.split('@')[1] + '--' + snapName)
+        if Path(backupFilename + ".backup").exists() or Path(backupFilename + ".gz").exists():
+            return "Backup file already exists"
+
+        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, stderr = sudoProc.communicate(password.encode())
+        stderr = stderr.decode()
+        if "incorrect" in stderr or "no password" in stderr:
+            return "Wrong sudo password"
+
+        sendCmd = ['zfs', 'send', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                ['zfs', 'send', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        if fileFormat == "Uncompressed":
+            with open(backupFilename + ".backup", "w") as f:
+                sendProc = subprocess.Popen(sendCmd, stdout=f)
+        elif fileFormat == "Gzip":
+            with open(backupFilename + ".gz", "wb") as f:
+                sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                gzipProc = subprocess.run(['gzip'], stdin=sendProc.stdout, stdout=f, stderr=subprocess.PIPE)
+        
+        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, stderr = sudoProc.communicate(password.encode())
+        
+
 
     def getBackupHosts(self):
         return self.backupHosts
