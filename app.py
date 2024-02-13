@@ -200,7 +200,6 @@ def backups():
 
 @app.route("/PoolBackups")
 def poolBackups():
-    # Add snapshot size estimates from dry run, like: https://www.illumos.org/issues/1646
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
