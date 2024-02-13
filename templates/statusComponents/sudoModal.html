@@ -1,19 +1,26 @@
 <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title"></h5>
+        <h5 class="modal-title">Sudo Authentication Required</h5>
       </div>
       <div class="modal-body">
         <p>
             Please enter password for sudo user {{user}} and confirm you wish to {{commandStatement}}.
             Your password will be encrypted, even over plain HTTP.
         </p>
+        
         <input id="sudoPass" name="sudoPass" type="password">
+
+        {% if warningMsg|length != 0 %}
+          <p style="font-style: italic; font-size: smaller">
+              {{warningMsg}}
+          </p>
+        {% endif %}
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
         <button id="subSudoPass" type="button" class="btn btn-success" data-bs-dismiss="modal"
-                hx-post="{{completionURL}}" hx-target="#poolSnapshots" hx-swap="outerHTML" hx-vals="js:{cryptPass:encryptPass()}">Confirm</button>
+                hx-post="{{completionURL}}" hx-target="{{sudoSwapTarget}}" hx-swap="outerHTML" hx-vals="js:{cryptPass:encryptPass()}">Confirm</button>
       </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/node-forge@1.0.0/dist/forge.min.js"></script>

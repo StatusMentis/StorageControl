@@ -39,7 +39,7 @@ class SnapshotParser:
             filesystemName, snapshotName = name.split('@', maxsplit=1)
             originCloneList = filesystemName.split('/', maxsplit=1)
             poolName = originCloneList[0]
-            origin = '/' + '/'.join(originCloneList[1:]) if len(originCloneList) > 1 else ''
+            origin = ('/' + '/'.join(originCloneList[1:])) if len(originCloneList) > 1 else ''
 
             creationTime = ' '.join(values[self.EXPECTED_COLUMNS["CREATION"]:])
 

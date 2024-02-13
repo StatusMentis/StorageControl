@@ -6,6 +6,7 @@ from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
+app.jinja_env.globals.update(zip=zip)
 zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
 passwordHandler: RSAUtil = RSAUtil()
 
@@ -160,8 +161,11 @@ def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
                            curRefer=storageStatus[selectedPool].referStr,
                            toastCause=toastCause, toast=toastMsg)
 
-@app.route("/GetSudoModal")
-def sudoModal():
+
+
+@app.route("/SnapshotsSudoModal")
+def snapshotsSudoModal():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     reqType = request.args.get("type", None)
     name = request.args.get("name", None)
     if reqType == None or name == None:
@@ -169,22 +173,126 @@ def sudoModal():
     completionUrl = ""
     commandStatement = ""
     if reqType == "deleteSnap":
-        completionUrl = "/DeleteSnapshot?name=" + name
+        completionUrl = "/DeleteSnapshot?name=" + name + "&pool=" + selectedPool
         commandStatement = "delete snapshot " + name
     elif reqType == "deleteClone":
-        completionUrl = "/DeleteClone?name=" + name
+        completionUrl = "/DeleteClone?name=" + name + "&pool=" + selectedPool
         commandStatement = "delete clone " + name
     elif reqType == "createSnap":
-        completionUrl = "/CreateSnapshot?name=" + name
+        completionUrl = "/CreateSnapshot?name=" + name + "&pool=" + selectedPool
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
-        completionUrl = "/CloneSnapshot?name=" + name
+        completionUrl = "/CloneSnapshot?name=" + name + "&pool=" + selectedPool
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + ZfsInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
+                           warningMsg="",
+                           sudoSwapTarget="#poolSnapshots",
                            pubKey=passwordHandler.getPublicKeyPEM())
+
+
+
+@app.route("/Backups")
+def backups():
+    return render_template("/templates/BackupsTemplate.html", page="Backups")
+
+@app.route("/PoolBackups")
+def poolBackups():
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
+                           poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(), toast=None)
+
+def poolBackupsWithToast(toastCause: str, toastMsg: str):
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
+                           poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
+                           toastCause=toastCause, toast=toastMsg)
+
+@app.route("/UpdatedBackups")
+def updatedBackups():
+    zfsHandler.updateStorageStatus()
+    return poolBackups()
+
+@app.route("/AddBackupHost", methods = ['POST'])
+def addBackupHost():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    hostType = request.form.get("type", "")
+    hostLoc = request.form.get("location", "")
+    hostDestUser = request.form.get("destUser", "")
+    hostDestPool = request.form.get("destPool", "")
+    hostFileFormat = request.form.get("fileFormat", "")
+
+    basicDetailsIncomplete = len(hostType) == 0 or len(hostLoc) == 0
+    remoteDetailsIncomplete = hostType == "ZFS" and (len(hostDestUser) == 0 or len(hostDestPool) == 0)
+    localDetailsIncomplete = hostType == "Directory" and len(hostFileFormat) == 0
+
+    if hostType == basicDetailsIncomplete or remoteDetailsIncomplete or localDetailsIncomplete:
+        return poolBackupsWithToast("Failed Adding Host", "Backup host form incomplete. All input fields are required")
+    if not ZfsInterface.isValidBackupLocation(hostType, hostLoc):
+        return poolBackupsWithToast("Failed Adding Host",
+            "Host location invalid. Must be either an absolute path (starting with \'/\') with existing parent directory or (for remote ZFS) a valid IPv4/6 address")
+    if zfsHandler.similarHostExists(hostType, hostLoc, hostDestPool):
+        return poolBackupsWithToast("Failed Adding Host",
+            "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")
+    
+    zfsHandler.addBackupHost(selectedPool, hostType, hostLoc, hostType == "ZFS",
+                             hostDestUser, hostDestPool, hostFileFormat)
+    return poolBackups()
+
+@app.route("/RemoveHost", methods = ['POST'])
+def removeBackup():
+    hostUuid = request.form.get("uuid", "")
+    if len(hostUuid) != 0:
+        zfsHandler.removeBackupHostById(hostUuid)
+    return poolBackups()
+
+@app.route("/SendHostSnapshot", methods = ['POST'])
+def sendHostSnapshot():
+    hostUuid = request.args.get("uuid", "")
+    snapshot = request.args.get("snap", "")
+    incremental = request.args.get("incremental", None) == 'true'
+    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
+    
+    if password == None:
+        return poolBackupsWithToast("Failed Sending Snapshot", "Invalid or stale encrypted password")
+    if len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
+        return poolBackupsWithToast("Failed Sending Snapshot", "Failed to read host, snapshot, or incremental checkbox")
+    
+    errMsg = zfsHandler.sendSnapToHost(hostUuid, snapshot, incremental, password)
+    if errMsg != None:
+        return poolBackupsWithToast("Failed Sending Snapshot", errMsg)
+    return poolBackups()
+
+
+@app.route("/BackupsSudoModal", methods = ['POST'])
+def backupsSudoModal():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    reqType = request.args.get("type", "")
+    hostUuid = request.args.get("uuid", "")
+    snapshot = request.form.get("snap", "")
+    incremental = request.form.get("incremental", None)
+    if len(reqType) == 0 or len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
+        return Response(status=204)
+    completionUrl = ""
+    commandStatement = ""
+    warningMsg = ""
+    if reqType == "sendSnap":
+        completionUrl = "/SendHostSnapshot?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
+        commandStatement = "send snapshot " + snapshot
+        warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
+    return render_template("templates/statusComponents/sudoModal.html",
+                           user="\"" + ZfsInterface.getSubprocessUser() + "\"",
+                           commandStatement=commandStatement,
+                           completionURL=completionUrl,
+                           warningMsg=warningMsg,
+                           sudoSwapTarget="#poolBackups",
+                           pubKey=passwordHandler.getPublicKeyPEM())
+    
+
 
 
 

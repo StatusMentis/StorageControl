@@ -54,7 +54,7 @@ if __name__ == "__main__":
                                          status.checksumErrors, status.vdevs, snapshotList, clones, dirTree)
         
         
-    with open(workspace + "/summary.json", "wb+") as f:
+    with open(workspace + "/summary.pkl", "wb") as f:
         pickle.dump(poolSummaries, f)
 
     genUsageDonutCharts(workspace, poolSummaries)
