@@ -6,6 +6,7 @@ from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
+app.jinja_env.globals.update(zip=zip)
 zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
 passwordHandler: RSAUtil = RSAUtil()
 

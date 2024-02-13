@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import datetime
 import pickle, subprocess, time
 from dateutil import parser
@@ -16,8 +16,9 @@ class BackupHost:
     location: str
     lastAccess: str
     lastSnap: str
-    newerSnaps: List[str]
     isRemote: bool
+    newerSnaps: List[str] = field(default_factory=list)
+    incremSnapSizes: List[str] = field(default_factory=list)
     destUser: str = ""
     destPool: str = ""
     fileFormat: str = ""
@@ -142,6 +143,8 @@ class ZfsInterface:
     def getNewerSnaps(self, pool: str, creationTime: datetime.datetime) -> List[sharedSummaryClasses.SnapshotInfo]:
         newerSnaps = []
         for snap in self.storageStatus[pool].snapshots:
+            if snap.origin != "":
+                continue
             if parser.parse(snap.creationTime) > creationTime:
                 newerSnaps.append(snap)
         return newerSnaps
@@ -159,19 +162,31 @@ class ZfsInterface:
             return
         with open(hostsFile, "rb") as f:
             self.backupHosts = pickle.load(f)
+        self.updateHostAvailableSnaps()
+        # Check for latest snap on host
+                
+    def updateHostAvailableSnaps(self):
         for host in self.backupHosts:
             latestSnap = self.getReferencedSnapshot(host.pool, host.lastSnap[1:])
+            print("Latest snap: " + latestSnap.name)
             if latestSnap == None:
                 host.newerSnaps = [snap for snap in self.storageStatus[host.pool].snapshots if snap.origin == ""]
             else:
                 host.newerSnaps = self.getNewerSnaps(host.pool, parser.parse(latestSnap.creationTime))
-        # Check for latest snap on host
+                host.incremSnapSizes = [ZfsInterface.getIncrementalSnapSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
+
+                
+    def getIncrementalSnapSize(pool: str, lastSnap: str, newerSnap: str) -> str:
+        sendDryProc = subprocess.run(['zfs', 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap], stdout=subprocess.PIPE)
+        dryRunOut = sendDryProc.stdout.decode()
+        return dryRunOut.split(' ')[-1]
 
     def addBackupHost(self, pool: str, type: str, location: str, isRemote: bool,
                       destUser: str, destPool: str, fileFormat: str):
+        allSnaps = [snap for snap in self.storageStatus[pool].snapshots if snap.origin == ""]
         self.backupHosts.append(BackupHost(
-            pool, type, location, "", "", [snap for snap in self.storageStatus[pool].snapshots if snap.origin == ""],
-            isRemote, destUser, destPool, fileFormat, str(uuid.uuid4())))
+            pool, type, location, "", "", isRemote, allSnaps, [snap.referStr for snap in allSnaps],
+            [], destUser, destPool, fileFormat, str(uuid.uuid4())))
         self.saveBackupHosts()
 
     def removeBackupHostById(self, uuid: str):
@@ -211,7 +226,7 @@ class ZfsInterface:
                     return False
                 for net in splitLocation:
                     for chr in net:
-                        if chr not in '1234567890abcdef':
+                        if chr not in '1234567890abcdefABCDEF':
                             return False
                 return True
         return False
@@ -239,6 +254,7 @@ class ZfsInterface:
         targetHost.lastSnap = '@' + snapName
         targetHost.lastAccess = datetime.datetime.now().isoformat()
         self.saveBackupHosts()
+        self.updateHostAvailableSnaps()
 
     def sendSnapToSSH(self, pool: str, snapName: str, incrementalFromSnapName: str, remoteHost: str, remoteUser: str, remotePool: str, password: str) -> str:
         sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', remoteUser + '@' + remoteHost])
