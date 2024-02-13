@@ -164,6 +164,7 @@ def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
 
 @app.route("/SnapshotsSudoModal")
 def snapshotsSudoModal():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     reqType = request.args.get("type", None)
     name = request.args.get("name", None)
     if reqType == None or name == None:
@@ -171,16 +172,16 @@ def snapshotsSudoModal():
     completionUrl = ""
     commandStatement = ""
     if reqType == "deleteSnap":
-        completionUrl = "/DeleteSnapshot?name=" + name
+        completionUrl = "/DeleteSnapshot?name=" + name + "&pool=" + selectedPool
         commandStatement = "delete snapshot " + name
     elif reqType == "deleteClone":
-        completionUrl = "/DeleteClone?name=" + name
+        completionUrl = "/DeleteClone?name=" + name + "&pool=" + selectedPool
         commandStatement = "delete clone " + name
     elif reqType == "createSnap":
-        completionUrl = "/CreateSnapshot?name=" + name
+        completionUrl = "/CreateSnapshot?name=" + name + "&pool=" + selectedPool
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
-        completionUrl = "/CloneSnapshot?name=" + name
+        completionUrl = "/CloneSnapshot?name=" + name + "&pool=" + selectedPool
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + ZfsInterface.getSubprocessUser() + "\"",
@@ -222,21 +223,24 @@ def addBackupHost():
     hostType = request.form.get("type", "")
     hostLoc = request.form.get("location", "")
     hostDestUser = request.form.get("destUser", "")
-    hostDestDataset = request.form.get("destDataset", "")
+    hostDestPool = request.form.get("destPool", "")
     hostFileFormat = request.form.get("fileFormat", "")
 
     basicDetailsIncomplete = len(hostType) == 0 or len(hostLoc) == 0
-    remoteDetailsIncomplete = hostType == "ZFS" and (len(hostDestUser) == 0 or len(hostDestDataset) == 0)
+    remoteDetailsIncomplete = hostType == "ZFS" and (len(hostDestUser) == 0 or len(hostDestPool) == 0)
     localDetailsIncomplete = hostType == "Directory" and len(hostFileFormat) == 0
+
     if hostType == basicDetailsIncomplete or remoteDetailsIncomplete or localDetailsIncomplete:
         return poolBackupsWithToast("Failed Adding Host", "Backup host form incomplete. All input fields are required")
-    
-    # Add checking for valid location
-
-    # Add checking for host uniqueness
+    if not ZfsInterface.isValidBackupLocation(hostType, hostLoc):
+        return poolBackupsWithToast("Failed Adding Host",
+            "Host location invalid. Must be either an absolute path (starting with \'/\') with existing parent directory or (for remote ZFS) a valid IPv4/6 address")
+    if zfsHandler.similarHostExists(hostType, hostLoc, hostDestPool):
+        return poolBackupsWithToast("Failed Adding Host",
+            "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")
     
     zfsHandler.addBackupHost(selectedPool, hostType, hostLoc, hostType == "ZFS",
-                             hostDestUser, hostDestDataset, hostFileFormat)
+                             hostDestUser, hostDestPool, hostFileFormat)
     return poolBackups()
 
 @app.route("/RemoveHost", methods = ['POST'])
@@ -266,6 +270,7 @@ def sendHostSnapshot():
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     reqType = request.args.get("type", "")
     hostUuid = request.args.get("uuid", "")
     snapshot = request.form.get("snap", "")
@@ -276,7 +281,7 @@ def backupsSudoModal():
     commandStatement = ""
     warningMsg = ""
     if reqType == "sendSnap":
-        completionUrl = "/SendHostSnapshot?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental
+        completionUrl = "/SendHostSnapshot?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
         commandStatement = "send snapshot " + snapshot
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
     return render_template("templates/statusComponents/sudoModal.html",

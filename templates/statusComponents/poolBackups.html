@@ -78,7 +78,7 @@
                     location: document.getElementById(&quot;locationInput&quot;).value,
                     fileFormat: document.getElementById(&quot;fileFormatSelector&quot;).value,
                     destUser: document.getElementById(&quot;destUserInput&quot;).value,
-                    destDataset: document.getElementById(&quot;destDatasetInput&quot;).value}">Add Host</button>
+                    destPool: document.getElementById(&quot;destPoolInput&quot;).value}">Add Host</button>
             </div>
         </div>
         <hr>
@@ -97,12 +97,12 @@
                 <div>
                     Target SSH User:&nbsp;*&nbsp;
                     <input name="destUser" value="" type="text" id="destUserInput"><br>
-                    Target Dataset:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                    <input name="destDataset" value="" type="text" id="destDatasetInput">
+                    Target Pool:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                    <input name="destPool" value="" type="text" id="destPoolInput">
                 </div>
                 <div class="ms-auto" style="width:40%">
                     <span style="font-size:smaller; font-style:italic">
-                        * SSH user must be configured for password-less authentication and ZFS-delegated "receive", "create", and "mount" permissions.
+                        * SSH user must be configured for password-less login and ZFS-delegated "receive", "create", and "mount" permissions for the target pool.
                     </span>
                 </div>
             </div>
@@ -150,7 +150,7 @@
                 <div class="d-flex">
                     <div>
                         {% if backupHost.isRemote %}
-                            <span>Target dataset: {{backupHost.destDataset}}</span><br>
+                            <span>Target pool: {{backupHost.destPool}}</span><br>
                             <span>Target user: {{backupHost.destUser}}</span>
                         {% else %}
                             <span>File format: {{backupHost.fileFormat}}</span>
@@ -161,7 +161,7 @@
                         <div>
                             {% if backupHost.lastSnap|length == 0 %}
                                 <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" disabled>
-                                <label class="form-check-label" for="incrementalCheck">Incremental Unavailable: No Prior Snapshot</label>
+                                <label class="form-check-label" for="incrementalCheck">No Prior Snapshot to Increment</label>
                             {% else %}
                                 <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" checked>
                                 <label class="form-check-label" for="incrementalCheck">Incremental From Latest: {{backupHost.lastSnap}}</label>
@@ -189,7 +189,7 @@
                                 </div>
                                 <div>
                                     <button class="btn btn-secondary" type="button"
-                                        hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap"
+                                        hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&pool={{curPool}}"
                                         hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
                                         hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
                                         snap: document.getElementById(&quot;newerSnaps-{{backupHost.uuid}}&quot;).value}">
