@@ -267,6 +267,16 @@ def sendHostSnapshot():
         return poolBackupsWithToast("Failed Sending Snapshot", errMsg)
     return poolBackups()
 
+@app.route("/PollBackupJob")
+def pollBackupJob():
+    hostUuid = request.args.get("uuid", "")
+    completionPercent = zfsHandler.pollBackupJob(hostUuid)
+    host = zfsHandler.getBackupHostById(hostUuid)
+    return render_template("/templates/statusComponents/jobProgressBar.html",
+                           backupHost=host,
+                           percentComplete=completionPercent,
+                           hostUuid=hostUuid, curPool=host.pool)
+
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():

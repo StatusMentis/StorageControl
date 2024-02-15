@@ -1,0 +1,15 @@
+Sending snapshot "{{backupHost.inProgress}}" in progress: {{percentComplete}}%<br>
+<div class="progress"><div class="progress-bar progress-bar-striped progress-bar-animated bg-info" role="progressbar" aria-valuenow="{{percentComplete}}" aria-valuemin="0" aria-valuemax="100" style="width: {{percentComplete}}%"></div></div>
+{% if percentComplete != "Done" %}
+<script>
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    sleep(2000).then(() => { htmx.ajax('GET', '/PollBackupJob?uuid={{hostUuid}}', {target:'#backupProgressIndicator', swap:'innerHTML'}); });
+</script>
+{% else %}
+<script>
+    htmx.ajax('GET', '/PoolBackups?pool={{curPool}}', {target:'#poolBackups', swap:'outerHTML'});
+</script>
+{% endif %}
