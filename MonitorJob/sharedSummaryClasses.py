@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import List
+import logging
 
 DATA_UNITS = {
     "B": 1,
@@ -61,7 +62,7 @@ class DirectoryTreeNode(object):
 
     def addNode(self, node: 'DirectoryTreeNode'):
         if not node.name.startswith(self.name):
-            print("Failed to add node " + node.name + " to node " + self.name + " due to not being the correct parent")
+            logging.error("Failed to add node " + node.name + " to node " + self.name + " due to not being the correct parent")
 
         if node.depth - self.depth > 1:
             addedToChild = False
@@ -70,7 +71,7 @@ class DirectoryTreeNode(object):
                     child.addNode(node)
                     addedToChild = True
             if not addedToChild:
-                print("Failed to add node " + node.name + " to node " + self.name + " due to no appropriate children")
+                logging.error("Failed to add node " + node.name + " to node " + self.name + " due to no appropriate children")
         else:
             self.children.append(node)
 

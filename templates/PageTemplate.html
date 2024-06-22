@@ -56,28 +56,28 @@
                 {% if page == "Usage" %}
                 <a class="nav-link active" aria-current="page" href="/Usage">Usage</a>
                 {% else %}
-                <a class="nav-link" href="/Usage">Usage</a>
+                <a class="nav-link" href="/Usage?pool={{pool}}">Usage</a>
                 {% endif %}
               </li>
               <li class="nav-item">
                 {% if page == "Status" %}
                 <a class="nav-link active" aria-current="page" href="/Status">Status</a>
                 {% else %}
-                <a class="nav-link" href="/Status">Status</a>
+                <a class="nav-link" href="/Status?pool={{pool}}">Status</a>
                 {% endif %}
               </li>
               <li class="nav-item">
                 {% if page == "Snapshots" %}
                 <a class="nav-link active" aria-current="page" href="/Snapshots">Snapshots</a>
                 {% else %}
-                <a class="nav-link" href="/Snapshots">Snapshots</a>
+                <a class="nav-link" href="/Snapshots?pool={{pool}}">Snapshots</a>
                 {% endif %}
               </li>
               <li class="nav-item">
                 {% if page == "Backups" %}
                 <a class="nav-link active" aria-current="page" href="/Backups">Backups</a>
                 {% else %}
-                <a class="nav-link" href="/Backups">Backups</a>
+                <a class="nav-link" href="/Backups?pool={{pool}}">Backups</a>
                 {% endif %}
               </li>
             </ul>

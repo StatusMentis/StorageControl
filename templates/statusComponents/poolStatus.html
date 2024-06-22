@@ -26,9 +26,9 @@
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
                     {% for pool in poolNames %}
                         {% if curPool == pool %}
-                            <li><a class="dropdown-item active" hx-target="#poolStatus" hx-trigger="click" hx-get="/PoolStatus?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                            <li><a class="dropdown-item active" href="/Status?pool={{pool}}">{{pool}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" hx-target="#poolStatus" hx-trigger="click" hx-get="/PoolStatus?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/Status?pool={{pool}}">{{pool}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>

@@ -25,9 +25,9 @@
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
                     {% for pool in poolNames %}
                         {% if curPool == pool %}
-                            <li><a class="dropdown-item active" hx-target="#poolBackups" hx-trigger="click" hx-get="/PoolBackups?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                            <li><a class="dropdown-item active" href="/Backups?pool={{pool}}">{{pool}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" hx-target="#poolBackups" hx-trigger="click" hx-get="/PoolBackups?pool={{pool}}" hx-swap="outerHTML">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/Backups?pool={{pool}}">{{pool}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>
@@ -159,9 +159,9 @@
                 
                     <div class="ms-auto">
                         {% if backupHost.inProgress|length > 0 %}
-                            <div id="backupProgressIndicator">
+                            <div id="backupProgressIndicator-{{backupHost.uuid}}">
                                 <script>
-                                    htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}', {target:'#backupProgressIndicator', swap:'innerHTML'})
+                                    htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
                                 </script>
                             </div>
                         {% else %}
@@ -189,8 +189,8 @@
                                 <div class="d-flex justify-content-end">
                                     <div>
                                         <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select" style="display: none">
-                                            {% for snap in backupHost.newerSnaps %}
-                                                <option value="{{snap.name}}">{{snap.name}} ({{snap.referStr}})</option>
+                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
+                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
                                             {% endfor %}
                                         </select>
                                         <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
@@ -216,6 +216,11 @@
                                                     document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
                                                 }
                                             })
+
+                                            if (document.getElementById("incrementalCheck-{{backupHost.uuid}}").disabled) {
+                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
+                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
+                                            }
                                         </script>
                                     </div>
                                     <div>
@@ -223,7 +228,7 @@
                                             hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&pool={{curPool}}"
                                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
                                             hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
-                                            snap: document.getElementById(&quot;newerSnaps-{{backupHost.uuid}}&quot;).value}">
+                                            snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">
                                             Send Snapshot
                                         </button>
                                     </div>
