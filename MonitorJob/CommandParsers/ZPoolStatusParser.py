@@ -1,6 +1,7 @@
 
 
 from dataclasses import dataclass
+import logging
 from typing import Dict, List, Optional
 
 from sharedSummaryClasses import DeviceStatusInfo, VDevStatusInfo
@@ -48,7 +49,7 @@ class ZPoolStatusParser:
 
     def parsePoolStatus(self, lines: List[str]) -> Optional[ZPoolStatusInfo]:
         if not self.verifyStatusFormat(lines):
-            print("Inner status table does not match expected format")
+            logging.warn("Inner status table does not match expected format")
             return None
         
         poolEntries = lines[1].strip().split()

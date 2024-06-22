@@ -18,7 +18,8 @@ def home():
 
 @app.route("/Usage")
 def usage():
-    return render_template("templates/UsageTemplate.html", page="Usage")
+    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/UsageTemplate.html", page="Usage", pool=selPool)
 
 @app.route("/UsageGraph/<string:graphName>")
 def usageGraph(graphName):
@@ -44,7 +45,8 @@ def updatedUsage():
 
 @app.route("/Status")
 def status():
-    return render_template("templates/StatusTemplate.html", page="Status")
+    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/StatusTemplate.html", page="Status", pool=selPool)
 
 @app.route("/PoolStatus")
 def poolStatus():
@@ -64,7 +66,8 @@ def updatedStatus():
 
 @app.route("/Snapshots")
 def snapshots():
-    return render_template("templates/SnapshotsTemplate.html", page="Snapshots")
+    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", pool=selPool)
 
 @app.route("/PoolSnapshots")
 def poolSnapshots():
@@ -196,21 +199,23 @@ def snapshotsSudoModal():
 
 @app.route("/Backups")
 def backups():
-    return render_template("/templates/BackupsTemplate.html", page="Backups")
+    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("/templates/BackupsTemplate.html", page="Backups", pool=selPool)
 
 @app.route("/PoolBackups")
 def poolBackups():
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
-                           poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(), toast=None)
+                            poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
+                            snapSizes=zfsHandler.snapSizes[selectedPool], toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
                            poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
-                           toastCause=toastCause, toast=toastMsg)
+                           snapSizes=zfsHandler.snapSizes[selectedPool], toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
@@ -252,10 +257,14 @@ def removeBackup():
 
 @app.route("/SendHostSnapshot", methods = ['POST'])
 def sendHostSnapshot():
-    hostUuid = request.args.get("uuid", "")
-    snapshot = request.args.get("snap", "")
-    incremental = request.args.get("incremental", None) == 'true'
-    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
+    hostUuid = request.form.get("uuid", "")
+    snapshot = request.form.get("snap", "")
+    incremental = request.form.get("incremental", None) == 'true'
+    cryptPass = request.form.get("cryptPass", b'')
+    print(cryptPass)
+    if len(cryptPass) == 0:
+        print("Password field not found")
+    password = passwordHandler.decrypt(cryptPass)
     
     if password == None:
         return poolBackupsWithToast("Failed Sending Snapshot", "Invalid or stale encrypted password")
@@ -267,32 +276,89 @@ def sendHostSnapshot():
         return poolBackupsWithToast("Failed Sending Snapshot", errMsg)
     return poolBackups()
 
+@app.route("/PollBackupJob")
+def pollBackupJob():
+    hostUuid = request.args.get("uuid", "")
+    completionPercent = zfsHandler.pollBackupJob(hostUuid)
+    host = zfsHandler.getBackupHostById(hostUuid)
+    if completionPercent == "Fail" or completionPercent == "Lost":
+        # Send failure toast
+        return render_template("/templates/statusComponents/jobProgressBar.html",
+                           backupHost=host,
+                           percentComplete="Done",
+                           hostUuid=hostUuid, curPool=host.pool)
+    return render_template("/templates/statusComponents/jobProgressBar.html",
+                           backupHost=host,
+                           percentComplete=completionPercent,
+                           hostUuid=hostUuid, curPool=host.pool)
+
+@app.route("/CancelBackupJob")
+def cancelBackupJob():
+    hostUuid = request.args.get("uuid", "")
+    zfsHandler.cancelBackupJob(hostUuid)
+    return pollBackupJob()
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     reqType = request.args.get("type", "")
     hostUuid = request.args.get("uuid", "")
+    fromSnap = request.form.get("fromSnap", "")
     snapshot = request.form.get("snap", "")
     incremental = request.form.get("incremental", None)
-    if len(reqType) == 0 or len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
+
+    if len(reqType) == 0 or len(snapshot) == 0 or (reqType == "sendSnap" and (len(hostUuid) == 0 or incremental == None)) \
+        or (reqType == "downloadSnap" and len(fromSnap) == 0):
         return Response(status=204)
+    
     completionUrl = ""
     commandStatement = ""
     warningMsg = ""
+    swapTarget = ""
+    redType = ""
     if reqType == "sendSnap":
-        completionUrl = "/SendHostSnapshot?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
+        completionUrl = "/SendHostSnapshot" #?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
         commandStatement = "send snapshot " + snapshot
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
+        swapTarget="#poolBackups"
+        redType = "htmx"
+    elif reqType == "downloadSnap":
+        completionUrl = "/downloadBackupFile"#?pool=" + selectedPool + "&fromSnap=" + fromSnap + "&snap=" + snapshot
+        commandStatement = "download snapshot " + snapshot
+        warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
+        redType = "download"
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + ZfsInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
+                           uuid=hostUuid,
+                           snap=snapshot,
+                           incremental=incremental,
+                           pool=selectedPool,
+                           fromSnap=fromSnap,
                            warningMsg=warningMsg,
-                           sudoSwapTarget="#poolBackups",
+                           sudoSwapTarget=swapTarget,
+                           type=redType,
                            pubKey=passwordHandler.getPublicKeyPEM())
     
-
+@app.route("/downloadBackupFile", methods = ['POST'])
+def downloadBackupFile():
+    selectedPool = request.json["pool"]
+    print(selectedPool)
+    snapshot = request.json["snap"]
+    print(snapshot)
+    fromSnap = request.json["fromSnap"]
+    print(fromSnap)
+    cryptPass = request.json["cryptPass"]
+    print(cryptPass)
+    if len(cryptPass) == 0:
+        print("Password field not found")
+    password = passwordHandler.decrypt(cryptPass)
+    backupProc = zfsHandler.sendSnapToStream(selectedPool, snapshot, fromSnap, password)
+    def generateBackupStream():
+        for line in backupProc.stdout:
+            yield line
+    return app.response_class(generateBackupStream(), mimetype='application/gzip')
 
 
 

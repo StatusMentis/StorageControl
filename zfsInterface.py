@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 import datetime
+import logging
+import math
 import pickle, subprocess, time
 from dateutil import parser
 from pathlib import Path
@@ -17,18 +19,74 @@ class BackupHost:
     lastAccess: str
     lastSnap: str
     isRemote: bool
-    newerSnaps: List[str] = field(default_factory=list)
+    newerSnaps: List[sharedSummaryClasses.SnapshotInfo] = field(default_factory=list)
+    bareSnapSizes: List[str] = field(default_factory=list)
     incremSnapSizes: List[str] = field(default_factory=list)
     destUser: str = ""
     destPool: str = ""
     fileFormat: str = ""
     uuid: str = ""
+    inProgress: str = ""
 
+class BackupJob:
+    hostUuid: str
+    expectedSize: int
+    completionLastSnap: str
+    completionLastAccess: str
+    sendProcess: subprocess.Popen
+    recvProcess: subprocess.Popen
+    recvDirPath: str
+    killed = False
+
+    def __init__(self, hostUuid, expectedSize, newLastSnap, newLastAccess, sendProcess, recvProcess = None, recvDirPath = None):
+        self.hostUuid = hostUuid
+        self.expectedSize = expectedSize
+        self.completionLastSnap = newLastSnap
+        self.completionLastAccess = newLastAccess
+        self.sendProcess = sendProcess
+        self.recvProcess = recvProcess
+        self.recvDirPath = recvDirPath
+
+    def getCompletionPercent(self) -> str:
+        self.sendProcess.stderr.flush()
+        lastReport = self.sendProcess.stderr.readline().decode().split('\t')
+        if len(lastReport) < 2 or not lastReport[1].isnumeric():
+            return "0"
+        return str(math.floor(100.0 * float(lastReport[1]) / float(self.expectedSize)))
+    
+    def cancel(self):
+        self.recvProcess.kill()
+        self.sendProcess.kill()
+        self.killed = True
+        if self.recvDirPath != None:
+            artifact = Path(self.recvDirPath)
+            if artifact.is_file():
+                try:
+                    artifact.unlink()
+                except OSError as e:
+                    logging.error("Failed to cleanup canceled backup file at " + self.recvDirPath)
+            else:
+                logging.warn("Local backup could not be cleaned up because destination was not a file")
+    
+    def pollReturnCode(self) -> int | None:
+        if self.killed:
+            return 1
+        sendRetCode = self.sendProcess.poll()
+        if self.recvProcess is not None:
+            recvRetCode = self.recvProcess.poll()
+            if recvRetCode is not None:
+                if sendRetCode is not None:
+                    # Receiving process terminated, but sender will hang until killed
+                    self.sendProcess.kill()
+                return recvRetCode
+        return sendRetCode
 
 class ZfsInterface:
-    storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = []
+    storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = {}
+    snapSizes: Dict[str, Dict[str, Dict[str, str]]] = {}
     statusUpdated = time.time()
     backupHosts: List[BackupHost] = []
+    backupJobs: List[BackupJob] = []
 
     workspace = ""
 
@@ -164,34 +222,60 @@ class ZfsInterface:
             self.backupHosts = pickle.load(f)
         self.updateHostAvailableSnaps()
         # Check for latest snap on host
+
+    def updatePoolSnapSizes(self):
+        for pool in self.storageStatus.keys():
+            self.snapSizes[pool] = {}
+            self.snapSizes[pool][""] = {}
+            for s in self.storageStatus[pool].snapshots:
+                self.snapSizes[pool][s.name] = {}
+            numSnaps = len(self.storageStatus[pool].snapshots)
+            for i in range(numSnaps):
+                fromName = self.storageStatus[pool].snapshots[i].name
+                bareSize = ZfsInterface.getSendSize(pool, "", fromName)
+                self.snapSizes[pool][""][fromName] = bareSize
+                self.snapSizes[pool][fromName][""] = bareSize
+                for j in range(i + 1, numSnaps):
+                    toName = self.storageStatus[pool].snapshots[j].name
+                    size = ZfsInterface.getSendSize(pool, fromName, toName)
+                    self.snapSizes[pool][fromName][toName] = size
+                    self.snapSizes[pool][toName][fromName] = size
                 
     def updateHostAvailableSnaps(self):
+        self.updatePoolSnapSizes()
         for host in self.backupHosts:
             latestSnap = self.getReferencedSnapshot(host.pool, host.lastSnap[1:])
-            print("Latest snap: " + latestSnap.name)
             if latestSnap == None:
                 host.newerSnaps = [snap for snap in self.storageStatus[host.pool].snapshots if snap.origin == ""]
             else:
                 host.newerSnaps = self.getNewerSnaps(host.pool, parser.parse(latestSnap.creationTime))
-                host.incremSnapSizes = [ZfsInterface.getIncrementalSnapSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
-
+                host.incremSnapSizes = [ZfsInterface.getSendSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
+            host.bareSnapSizes = [ZfsInterface.getSendSize(host.pool, "", snap.name) for snap in host.newerSnaps]
                 
-    def getIncrementalSnapSize(pool: str, lastSnap: str, newerSnap: str) -> str:
-        sendDryProc = subprocess.run(['zfs', 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap], stdout=subprocess.PIPE)
+    def getSendSize(pool: str, lastSnap: str, newerSnap: str) -> str:
+        cmd = ['zfs', 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
+            ['zfs', 'send', '-Rnv', pool + '@' + newerSnap]
+        sendDryProc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         dryRunOut = sendDryProc.stdout.decode()
-        return dryRunOut.split(' ')[-1]
+        return dryRunOut.split(' ')[-1].strip()
 
     def addBackupHost(self, pool: str, type: str, location: str, isRemote: bool,
                       destUser: str, destPool: str, fileFormat: str):
         allSnaps = [snap for snap in self.storageStatus[pool].snapshots if snap.origin == ""]
         self.backupHosts.append(BackupHost(
-            pool, type, location, "", "", isRemote, allSnaps, [snap.referStr for snap in allSnaps],
-            [], destUser, destPool, fileFormat, str(uuid.uuid4())))
+            pool, type, location, "", "", isRemote, allSnaps, [ZfsInterface.getSendSize(pool, "", snap.name) for snap in allSnaps],
+            [], destUser, destPool, fileFormat, str(uuid.uuid4()), ""))
         self.saveBackupHosts()
 
     def removeBackupHostById(self, uuid: str):
         self.backupHosts = [host for host in self.backupHosts if not host.uuid == uuid]
         self.saveBackupHosts()
+
+    def getBackupHostById(self, uuid: str) -> BackupHost:
+        for host in self.backupHosts:
+            if host.uuid == uuid:
+                return host
+        return None
         
     def saveBackupHosts(self):
         with open(self.workspace + "/backupHosts.pkl", "wb") as f:
@@ -239,79 +323,155 @@ class ZfsInterface:
         if targetHost == None:
             return
         
+        sendProcess, recvProcess, recvDirPath = None, None, None
         incrementalFromSnapName = "" if not incremental else (targetHost.pool + targetHost.lastSnap)
         if targetHost.type == "ZFS":
-            errMsg = self.sendSnapToSSH(targetHost.pool, snapName, incrementalFromSnapName,
+            errMsg, sendProcess, recvProcess = self.sendSnapToSSH(targetHost.pool, snapName, incrementalFromSnapName,
                                targetHost.location, targetHost.destUser, targetHost.destPool, password)
             if errMsg != None:
                 return errMsg
         elif targetHost.type == "Directory":
-            errMsg = self.sendSnapToLocalDir(targetHost.pool, snapName, incrementalFromSnapName,
+            recvDirPath = ZfsInterface.getLocalBackupPath(snapName, incrementalFromSnapName, targetHost.location, targetHost.fileFormat)
+            errMsg, sendProcess, recvProcess = self.sendSnapToLocalDir(targetHost.pool, snapName, incrementalFromSnapName,
                                              targetHost.location, targetHost.fileFormat, password)
             if errMsg != None:
                 return errMsg
+            
+        estimatedSize = 0
+        for i in range(len(host.newerSnaps)):
+            if host.newerSnaps[i].name == snapName:
+                if incremental:
+                    estimatedSize = int(host.incremSnapSizes[i]) if host.incremSnapSizes[i][-1].isdigit() else \
+                        int(float(host.incremSnapSizes[i][:-1]) * sharedSummaryClasses.DATA_UNITS[host.incremSnapSizes[i][-1]])
+                else:
+                    estimatedSize = int(host.bareSnapSizes[i]) if host.bareSnapSizes[i][-1].isdigit() else \
+                        int(float(host.bareSnapSizes[i][:-1]) * sharedSummaryClasses.DATA_UNITS[host.bareSnapSizes[i][-1]])
 
-        targetHost.lastSnap = '@' + snapName
-        targetHost.lastAccess = datetime.datetime.now().isoformat()
+        targetHost.inProgress = snapName
+        self.backupJobs.append(BackupJob(targetHost.uuid, estimatedSize, '@' + snapName,
+                                         datetime.datetime.now().isoformat(), sendProcess, recvProcess, recvDirPath))
         self.saveBackupHosts()
         self.updateHostAvailableSnaps()
 
-    def sendSnapToSSH(self, pool: str, snapName: str, incrementalFromSnapName: str, remoteHost: str, remoteUser: str, remotePool: str, password: str) -> str:
+    def sendSnapToSSH(self, pool: str, snapName: str, incrementalFromSnapName: str, remoteHost: str, remoteUser: str, remotePool: str, password: str) \
+            -> tuple[str, subprocess.Popen, subprocess.Popen]:
         sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', remoteUser + '@' + remoteHost])
         if sshTest.returncode != 0:
-            return "SSH not configured on server, or password-less authentication has not been enabled"
+            return "SSH not configured on server, or password-less authentication has not been enabled", None, None
 
         sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
+            return "Wrong sudo password", None, None
         
-        sendCmd = ['zfs', 'send', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
-                ['zfs', 'send', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendCmd = ['zfs', 'send', '-V', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                ['zfs', 'send', '-V', '-i', incrementalFromSnapName, pool + '@' + snapName]
         sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        sshProc = subprocess.run(['ssh', remoteUser + '@' + remoteHost, 'zfs', 'recv', '-F', remotePool],
+        sshProc = subprocess.Popen(['ssh', remoteUser + '@' + remoteHost, 'zfs', 'recv', '-F', remotePool],
                                  stdin=sendProc.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        
+        # Disallowing seems fine after the send process is started. Keep an eye on this though
         sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
-        print(stderr.decode())
+        return None, sendProc, sshProc
+
+    def getLocalBackupPath(snapName: str, incrementalFromSnapName: str, directory: str, fileFormat: str) -> str:
+        filename = (directory + '/' + snapName) if len(incrementalFromSnapName) == 0 else \
+            (directory + '/' + incrementalFromSnapName.split('@')[1] + '--' + snapName)
+        if fileFormat == "Uncompressed":
+            return filename + ".backup"
+        elif fileFormat == "Gzip":
+            return filename + ".gz"
+        else:
+            logging.warn("Unrecognized file format. Backup will default to uncompressed .backup file")
+            return filename + ".backup"
 
     def sendSnapToLocalDir(self, pool: str, snapName: str, incrementalFromSnapName: str,
-                           directory: str, fileFormat: str, password: str) -> str:
+                           directory: str, fileFormat: str, password: str) -> tuple[str, subprocess.Popen, subprocess.Popen]:
         if not Path(directory).is_dir():
             Path(directory).mkdir(mode=0o777)
             if not Path(directory).is_dir():
-                return "Directory does not exist and failed to create it"
-        backupFilename = (directory + '/' + snapName) if len(incrementalFromSnapName) == 0 else \
-            (directory + '/' + incrementalFromSnapName.split('@')[1] + '--' + snapName)
-        if Path(backupFilename + ".backup").exists() or Path(backupFilename + ".gz").exists():
-            return "Backup file already exists"
+                return "Directory does not exist and failed to create it", None, None
+        backupFilename = ZfsInterface.getLocalBackupPath(snapName, incrementalFromSnapName, directory, fileFormat)
+        if Path(backupFilename).exists():
+            return "Backup file already exists", None, None
 
         sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
+            return "Wrong sudo password", None, None
 
-        sendCmd = ['zfs', 'send', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
-                ['zfs', 'send', '-i', incrementalFromSnapName, pool + '@' + snapName]
-        if fileFormat == "Uncompressed":
-            with open(backupFilename + ".backup", "w") as f:
+        sendCmd = ['zfs', 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                ['zfs', 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendProc, recvProc = None, None
+        with open(backupFilename, "w") as f:
+            if fileFormat != "Gzip":
                 sendProc = subprocess.Popen(sendCmd, stdout=f)
-        elif fileFormat == "Gzip":
-            with open(backupFilename + ".gz", "wb") as f:
+            else:
                 sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                gzipProc = subprocess.run(['gzip'], stdin=sendProc.stdout, stdout=f, stderr=subprocess.PIPE)
+                recvProc = subprocess.Popen(['gzip'], stdin=sendProc.stdout, stdout=f, stderr=subprocess.PIPE)
+
+        # Disallowing seems fine after the send process is started. Keep an eye on this though
+        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, stderr = sudoProc.communicate(password.encode())
+        return None, sendProc, recvProc
+    
+    def sendSnapToStream(self, pool: str, snapName: str, incrementalFromSnapName: str, password: str) -> subprocess.Popen:
+        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, stderr = sudoProc.communicate(password.encode())
+        stderr = stderr.decode()
+        if "incorrect" in stderr or "no password" in stderr:
+            return "Wrong sudo password", None, None
+        
+        sendCmd = ['zfs', 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                ['zfs', 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        compressProc = subprocess.Popen(['gzip'], stdin=sendProc.stdout, stdout=subprocess.PIPE)
         
         sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
+        return compressProc
         
-
+    def pollBackupJob(self, hostUuid: str) -> str:
+        for job in self.backupJobs:
+            if job.hostUuid == hostUuid:
+                retCode = job.pollReturnCode()
+                if retCode == None:
+                    return job.getCompletionPercent()
+                elif retCode == 0:
+                    self.backupJobs = [j for j in self.backupJobs if j.hostUuid != hostUuid]
+                    host = self.getBackupHostById(hostUuid)
+                    host.inProgress = ""
+                    host.lastAccess = job.completionLastAccess
+                    host.lastSnap = job.completionLastSnap
+                    self.saveBackupHosts()
+                    self.updateHostAvailableSnaps()
+                    return "Done"
+                else:
+                    # Revert host state change
+                    self.backupJobs = [j for j in self.backupJobs if j.hostUuid != hostUuid]
+                    host = self.getBackupHostById(hostUuid)
+                    host.inProgress = ""
+                    self.saveBackupHosts()
+                    self.updateHostAvailableSnaps()
+                    return "Fail"
+        host = self.getBackupHostById(hostUuid)
+        host.inProgress = ""
+        self.saveBackupHosts()
+        self.updateHostAvailableSnaps()
+        return "Lost"
+    
+    def cancelBackupJob(self, hostUuid: str):
+        for job in self.backupJobs:
+            if job.hostUuid == hostUuid:
+                job.cancel()
 
     def getBackupHosts(self):
         return self.backupHosts
