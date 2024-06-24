@@ -13,6 +13,7 @@ from os import path
 from MonitorJob import sharedSummaryClasses
 sys.path.append(path.abspath("MonitorJob"))
 from MonitorJob.CommandParsers.ZfsSnapshotParser import SnapshotParser
+from MonitorJob.CommandParsers.ZfsListParser import ZfsListParser
 
 
 @dataclass
@@ -32,6 +33,7 @@ class BackupHost:
     uuid: str = ""
     inProgress: str = ""
     available = True
+    unavailableMsg = ""
 
 class BackupJob:
     hostUuid: str
@@ -57,7 +59,7 @@ class BackupJob:
         lastReport = self.sendProcess.stderr.readline().decode().split('\t')
         if len(lastReport) < 2 or not lastReport[1].isnumeric():
             return "0"
-        return str(math.floor(100.0 * float(lastReport[1]) / float(self.expectedSize)))
+        return str(math.min(100.0, math.floor(100.0 * float(lastReport[1]) / float(self.expectedSize))))
     
     def cancel(self):
         self.recvProcess.kill()
@@ -264,6 +266,9 @@ class ZfsInterface:
                 destination = Path(host.location)
                 host.available = destination.is_dir()
                 host.lastSnap = ""
+                if not host.available:
+                    host.unavailableMsg = "Directory is not mounted or does not exist"
+                    continue
                 for toSnap in self.storageStatus[host.pool].snapshots:
                     bareSnapPath = ZfsInterface.getLocalBackupPath(toSnap.name, "", host.location, host.fileFormat)
                     toSnapExists = Path(bareSnapPath).is_file()
@@ -275,15 +280,33 @@ class ZfsInterface:
                     if toSnapExists:
                         host.lastSnap = "@" + toSnap.name
             elif host.type == "ZFS":
-                sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', host.destUser + '@' + host.location])
-                host.available = sshTest.returncode == 0
+                host.available = True
+                host.lastSnap = ""
+                sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', host.destUser + '@' + host.location],
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if sshTest.returncode != 0:
+                    host.available = False
+                    host.unavailableMsg = "SSH connection could not be established"
+                    continue
+
+                datasetTest = subprocess.Popen(['ssh', host.destUser + '@' + host.location, "zfs", "list", "-o", "name,used,avail,refer,origin,mountpoint"],
+                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                zfsListOutput = datasetTest.communicate()[0].decode().split('\n')
+                listParser = ZfsListParser("")
+                listInfo = listParser.parsePoolList(zfsListOutput)
+                targetPoolname = host.destPool.split('/')[0]
+                if targetPoolname not in listInfo.keys():
+                    host.available = False
+                    host.unavailableMsg = "Pool " + targetPoolname + " does not exist on target host"
+                    continue
+
                 if host.available:
                     host.lastSnap = ""
                     sshProc = subprocess.Popen(['ssh', host.destUser + '@' + host.location, "zfs", "list", "-t", "snapshot", "-o", "name,used,refer,creation"],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                    output = sshProc.communicate()[0].decode().split('\n')
+                    snapshotOutput = sshProc.communicate()[0].decode().split('\n')
                     snapParser = SnapshotParser("")
-                    snapshotInfo = snapParser.parseSnapshots(output)
+                    snapshotInfo = snapParser.parseSnapshots(snapshotOutput)
 
                     latestSnap = ""
                     latestTime = None
@@ -294,7 +317,14 @@ class ZfsInterface:
                                     latestTime = parser.parse(localSnap.creationTime)
                                     latestSnap = snapInfo.name
                                 break
-                    host.lastSnap = '@' + latestSnap
+                    host.lastSnap = '@' + latestSnap if len(latestSnap) > 0 else ""
+
+                for clone in listInfo[targetPoolname][1]:
+                    if clone.name == '/'.join(host.destPool.split('/')[1:]) and len(host.lastSnap) == 0:
+                        host.available = False
+                        host.unavailableMsg = "Target dataset " + '/'.join(host.destPool.split('/')[1:]) + " already exists in pool " + \
+                            targetPoolname + ", but does not have snapshots in common"
+                        continue
                 
     def getSendSize(pool: str, lastSnap: str, newerSnap: str) -> str:
         cmd = ['zfs', 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \

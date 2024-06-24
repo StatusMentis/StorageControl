@@ -241,6 +241,9 @@ def addBackupHost():
     if not ZfsInterface.isValidBackupLocation(hostType, hostLoc):
         return poolBackupsWithToast("Failed Adding Host",
             "Host location invalid. Must be either an absolute path (starting with \'/\') with existing parent directory or (for remote ZFS) a valid IPv4/6 address")
+    if hostType == "ZFS" and '/' not in hostDestPool:
+        return poolBackupsWithToast("Failed Adding Host",
+            "Target dataset is invalid. Must target a new dataset within an existing pool. E.g. ExistingPool/NewDataset")
     if zfsHandler.similarHostExists(hostType, hostLoc, hostDestPool):
         return poolBackupsWithToast("Failed Adding Host",
             "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")

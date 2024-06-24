@@ -35,16 +35,20 @@ class ZfsListParser:
                     index != self.EXPECTED_COLUMNS[header.upper()]):
                 return False
         return True
-
-    def parsePoolList(self) -> Optional[Dict[str, Tuple[ZfsListInfo, List[CloneInfo]]]]:
+    
+    def readAndParse(self) -> Optional[Dict[str, Tuple[ZfsListInfo, List[CloneInfo]]]]:
         lines = []
         with open(self.listFilepath) as f:
             lines = f.readlines()
         if not self.verifyListFormat(lines):
             return None
-        
+        return self.parsePoolList(lines)
+
+    def parsePoolList(self, lines) -> Optional[Dict[str, Tuple[ZfsListInfo, List[CloneInfo]]]]:
         poolListInfos: Dict[str, Tuple[ZfsListInfo, List[CloneInfo]]] = {}
         for entry in lines[1:]:
+            if len(entry) == 0:
+                continue
             values = entry.strip().split()
             name = values[self.EXPECTED_COLUMNS["NAME"]]
             isClone = '/' in name
