@@ -59,7 +59,7 @@ class BackupJob:
         lastReport = self.sendProcess.stderr.readline().decode().split('\t')
         if len(lastReport) < 2 or not lastReport[1].isnumeric():
             return "0"
-        return str(math.min(100, math.floor(100.0 * float(lastReport[1]) / float(self.expectedSize))))
+        return str(math.floor(min(100.0, 100.0 * float(lastReport[1]) / float(self.expectedSize))))
     
     def cancel(self):
         self.recvProcess.kill()
@@ -262,6 +262,17 @@ class ZfsInterface:
 
     def updateHostStatus(self):
         for host in self.backupHosts:
+            jobRunning = False
+            for job in self.backupJobs:
+                if job.hostUuid == host.uuid:
+                    host.available = True
+                    host.lastSnap = job.completionLastSnap
+                    jobRunning = True
+                    break
+            if jobRunning:
+                continue
+
+
             if host.type == "Directory":
                 destination = Path(host.location)
                 host.available = destination.is_dir()
