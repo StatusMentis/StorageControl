@@ -29,8 +29,8 @@ if __name__ == "__main__":
     snapshotParser = SnapshotParser(workspace + "/snapshots.txt")
 
     statuses = statusParser.parseStatusFile()
-    usages = usageParser.parsePoolList()
-    snapshots = snapshotParser.parseSnapshots()
+    usages = usageParser.readAndParse()
+    snapshots = snapshotParser.readAndParse()
 
     poolSummaries = {}
     for poolName in statuses.keys():
