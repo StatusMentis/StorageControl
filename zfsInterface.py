@@ -59,7 +59,7 @@ class BackupJob:
         lastReport = self.sendProcess.stderr.readline().decode().split('\t')
         if len(lastReport) < 2 or not lastReport[1].isnumeric():
             return "0"
-        return str(math.min(100.0, math.floor(100.0 * float(lastReport[1]) / float(self.expectedSize))))
+        return str(math.min(100, math.floor(100.0 * float(lastReport[1]) / float(self.expectedSize))))
     
     def cancel(self):
         self.recvProcess.kill()
