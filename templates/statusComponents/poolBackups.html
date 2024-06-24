@@ -57,9 +57,7 @@
     {% endif %}
 
 
-    <div class="d-flex justify-content-center">
-        <span style="font-weight: bold; font-size: x-large">Backup Hosts for {{curPool}}</span>
-    </div>
+    <h4 style="text-align:center">Backup Hosts for {{curPool}}</h4>
 
     <div class="mt-4" style="border: 1px solid black; border-radius: 5px; padding: 1%">
         <div class="d-flex align-items-center">
@@ -78,7 +76,7 @@
                     location: document.getElementById(&quot;locationInput&quot;).value,
                     fileFormat: document.getElementById(&quot;fileFormatSelector&quot;).value,
                     destUser: document.getElementById(&quot;destUserInput&quot;).value,
-                    destPool: document.getElementById(&quot;destPoolInput&quot;).value}">Add Host</button>
+                    destPool: document.getElementById(&quot;destPoolInput&quot;).value}">Add</button>
             </div>
         </div>
         <hr>
@@ -93,16 +91,19 @@
             </div>
         </div>
         <div id="remoteInfoInput">
-            <div class="d-flex">
-                <div>
-                    Target SSH User:&nbsp;*&nbsp;
+            <div class="d-flex flex-sm-row flex-column">
+                <div class="p-2 me-auto">
+                    Target SSH User*&nbsp;&nbsp;
                     <input name="destUser" value="" type="text" id="destUserInput"><br>
-                    Target Pool:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                    Target Dataset**&nbsp;&nbsp;
                     <input name="destPool" value="" type="text" id="destPoolInput">
                 </div>
-                <div class="ms-auto" style="width:40%">
+                <div class="ms-auto p-2">
                     <span style="font-size:smaller; font-style:italic">
-                        * SSH user must be configured for password-less login and ZFS-delegated "receive", "create", and "mount" permissions for the target pool.
+                        * SSH user must be configured for password-less login and ZFS-delegated "receive", "create", and "mount" permissions for the target pool
+                    </span><br>
+                    <span style="font-size:smaller; font-style:italic">
+                        ** Must use an existing pool with a new dataset. E.g. for target Tank/Backups, the Tank pool must exist, but Backups dataset must be new
                     </span>
                 </div>
             </div>
@@ -142,16 +143,17 @@
                     <div class="d-inline-block ms-auto">
                         <button class="btn btn-danger" type="button"
                                 hx-post="/RemoveHost?pool={{curPool}}" hx-target="#poolBackups"
-                                hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove Host</button>
+                                hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
                     </div>
                 </div>
                 <hr>
                 
+                {% if backupHost.available %}
                 <div class="d-flex">
                     <div>
                         {% if backupHost.isRemote %}
-                            <span>Target pool: {{backupHost.destPool}}</span><br>
-                            <span>Target user: {{backupHost.destUser}}</span>
+                            <span>Dataset: {{backupHost.destPool}}</span><br>
+                            <span>User: {{backupHost.destUser}}</span>
                         {% else %}
                             <span>File format: {{backupHost.fileFormat}}</span>
                         {% endif %}
@@ -168,10 +170,10 @@
                             <div>
                                 {% if backupHost.lastSnap|length == 0 %}
                                     <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" disabled>
-                                    <label class="form-check-label" for="incrementalCheck">No Prior Snapshot to Increment</label>
+                                    <label class="form-check-label" for="incrementalCheck">No Prior Snapshot</label>
                                 {% else %}
                                     <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" checked>
-                                    <label class="form-check-label" for="incrementalCheck">Incremental From Latest: {{backupHost.lastSnap}}</label>
+                                    <label class="form-check-label" for="incrementalCheck">Increment: {{backupHost.lastSnap}}</label>
                                 {% endif %}
                             </div>
                             {% if backupHost.newerSnaps|length == 0 %}
@@ -182,7 +184,7 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <button class="btn btn-secondary" type="button" disabled>Send Snapshot</button>
+                                        <button class="btn btn-secondary" type="button" disabled>Send</button>
                                     </div>
                                 </div>
                             {% else %}
@@ -229,7 +231,7 @@
                                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
                                             hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
                                             snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">
-                                            Send Snapshot
+                                            Send
                                         </button>
                                     </div>
                                 </div>
@@ -237,6 +239,11 @@
                         {% endif %}
                     </div>
                 </div>
+                {% else %}
+                <div class="d-flex">
+                    <span style="font-weight:bold">Host is currently unreachable</span>
+                </div>
+                {% endif %}
             </div>
         {% endif %}
     {% endfor %}

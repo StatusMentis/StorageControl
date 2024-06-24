@@ -30,7 +30,7 @@ if __name__ == "__main__":
 
     statuses = statusParser.parseStatusFile()
     usages = usageParser.parsePoolList()
-    snapshots = snapshotParser.parseSnapshots()
+    snapshots = snapshotParser.readAndParse()
 
     poolSummaries = {}
     for poolName in statuses.keys():

@@ -7,8 +7,12 @@ from dateutil import parser
 from pathlib import Path
 from typing import Dict, List
 import uuid
+import sys
+from os import path
 
 from MonitorJob import sharedSummaryClasses
+sys.path.append(path.abspath("MonitorJob"))
+from MonitorJob.CommandParsers.ZfsSnapshotParser import SnapshotParser
 
 
 @dataclass
@@ -27,6 +31,7 @@ class BackupHost:
     fileFormat: str = ""
     uuid: str = ""
     inProgress: str = ""
+    available = True
 
 class BackupJob:
     hostUuid: str
@@ -220,6 +225,7 @@ class ZfsInterface:
             return
         with open(hostsFile, "rb") as f:
             self.backupHosts = pickle.load(f)
+        self.updateHostStatus()
         self.updateHostAvailableSnaps()
         # Check for latest snap on host
 
@@ -251,6 +257,44 @@ class ZfsInterface:
                 host.newerSnaps = self.getNewerSnaps(host.pool, parser.parse(latestSnap.creationTime))
                 host.incremSnapSizes = [ZfsInterface.getSendSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
             host.bareSnapSizes = [ZfsInterface.getSendSize(host.pool, "", snap.name) for snap in host.newerSnaps]
+
+    def updateHostStatus(self):
+        for host in self.backupHosts:
+            if host.type == "Directory":
+                destination = Path(host.location)
+                host.available = destination.is_dir()
+                host.lastSnap = ""
+                for toSnap in self.storageStatus[host.pool].snapshots:
+                    bareSnapPath = ZfsInterface.getLocalBackupPath(toSnap.name, "", host.location, host.fileFormat)
+                    toSnapExists = Path(bareSnapPath).is_file()
+                    for fromSnap in self.storageStatus[host.pool].snapshots:
+                        if toSnapExists:
+                            break
+                        incremSnapPath = ZfsInterface.getLocalBackupPath(toSnap.name, "@" + fromSnap.name, host.location, host.fileFormat)
+                        toSnapExists = Path(incremSnapPath).is_file()
+                    if toSnapExists:
+                        host.lastSnap = "@" + toSnap.name
+            elif host.type == "ZFS":
+                sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', host.destUser + '@' + host.location])
+                host.available = sshTest.returncode == 0
+                if host.available:
+                    host.lastSnap = ""
+                    sshProc = subprocess.Popen(['ssh', host.destUser + '@' + host.location, "zfs", "list", "-t", "snapshot", "-o", "name,used,refer,creation"],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    output = sshProc.communicate()[0].decode().split('\n')
+                    snapParser = SnapshotParser("")
+                    snapshotInfo = snapParser.parseSnapshots(output)
+
+                    latestSnap = ""
+                    latestTime = None
+                    for snapInfo in snapshotInfo.get(host.destPool.split('/')[0], []):
+                        for localSnap in self.storageStatus[host.pool].snapshots:
+                            if localSnap.name == snapInfo.name:
+                                if latestTime == None or parser.parse(localSnap.creationTime) > latestTime:
+                                    latestTime = parser.parse(localSnap.creationTime)
+                                    latestSnap = snapInfo.name
+                                break
+                    host.lastSnap = '@' + latestSnap
                 
     def getSendSize(pool: str, lastSnap: str, newerSnap: str) -> str:
         cmd = ['zfs', 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
@@ -295,6 +339,7 @@ class ZfsInterface:
             return location[0] == '/' and (Path(location).parent.is_dir() or Path(location).is_dir())
         elif type == "ZFS":
             if '.' in location:
+                return True
                 # IPV4
                 splitLocation = location.split('.')
                 if len(splitLocation) != 4:
@@ -304,6 +349,7 @@ class ZfsInterface:
                         return False
                 return True
             elif ':' in location:
+                return True
                 # IPV6
                 splitLocation = location.split(':')
                 if len(splitLocation) != 8 and '::' not in location:
@@ -366,8 +412,8 @@ class ZfsInterface:
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password", None, None
         
-        sendCmd = ['zfs', 'send', '-V', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
-                ['zfs', 'send', '-V', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendCmd = ['zfs', 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                ['zfs', 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
         sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         sshProc = subprocess.Popen(['ssh', remoteUser + '@' + remoteHost, 'zfs', 'recv', '-F', remotePool],
                                  stdin=sendProc.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

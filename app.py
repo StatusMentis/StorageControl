@@ -1,3 +1,4 @@
+import logging
 import os
 
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
@@ -246,6 +247,7 @@ def addBackupHost():
     
     zfsHandler.addBackupHost(selectedPool, hostType, hostLoc, hostType == "ZFS",
                              hostDestUser, hostDestPool, hostFileFormat)
+    zfsHandler.updateHostStatus()
     return poolBackups()
 
 @app.route("/RemoveHost", methods = ['POST'])
@@ -261,9 +263,6 @@ def sendHostSnapshot():
     snapshot = request.form.get("snap", "")
     incremental = request.form.get("incremental", None) == 'true'
     cryptPass = request.form.get("cryptPass", b'')
-    print(cryptPass)
-    if len(cryptPass) == 0:
-        print("Password field not found")
     password = passwordHandler.decrypt(cryptPass)
     
     if password == None:
@@ -283,6 +282,7 @@ def pollBackupJob():
     host = zfsHandler.getBackupHostById(hostUuid)
     if completionPercent == "Fail" or completionPercent == "Lost":
         # Send failure toast
+        logging.error("Backup job failed")
         return render_template("/templates/statusComponents/jobProgressBar.html",
                            backupHost=host,
                            percentComplete="Done",
@@ -344,15 +344,9 @@ def backupsSudoModal():
 @app.route("/downloadBackupFile", methods = ['POST'])
 def downloadBackupFile():
     selectedPool = request.json["pool"]
-    print(selectedPool)
     snapshot = request.json["snap"]
-    print(snapshot)
     fromSnap = request.json["fromSnap"]
-    print(fromSnap)
     cryptPass = request.json["cryptPass"]
-    print(cryptPass)
-    if len(cryptPass) == 0:
-        print("Password field not found")
     password = passwordHandler.decrypt(cryptPass)
     backupProc = zfsHandler.sendSnapToStream(selectedPool, snapshot, fromSnap, password)
     def generateBackupStream():
