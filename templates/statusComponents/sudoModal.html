@@ -20,7 +20,7 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
           <button id="subSudoPass" type="button" class="btn btn-success" data-bs-dismiss="modal"
-                hx-post="{{completionURL}}?pool={{pool}}" hx-target="{{sudoSwapTarget}}" hx-swap="outerHTML" hx-vals="js:{pool:'{{pool}}', uuid: '{{uuid}}', snap: '{{snap}}', incremental: '{{incremental}}', cryptPass:encryptPass()}">Confirm</button>
+                hx-post="{{completionURL}}" hx-target="{{sudoSwapTarget}}" hx-swap="outerHTML" hx-vals="js:{pool:'{{pool}}', uuid: '{{uuid}}', snap: '{{snap}}', incremental: '{{incremental}}', cryptPass:encryptPass()}">Confirm</button>
       </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/node-forge@1.0.0/dist/forge.min.js"></script>

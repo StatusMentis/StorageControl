@@ -40,7 +40,7 @@
     <h4 style="text-align:center">Health Summary</h4>
     <div class="table-container">
         <table class="table table-bordered">
-            <thead>
+            <thead class="table-dark">
                 <tr>
                     <th scope="col" colspan="2" style="text-align:center">Device</th>
                     <th scope="col" colspan="3" style="text-align:center">Errors</th>
@@ -53,30 +53,66 @@
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <th scope="row">{{curPool}}</th>
-                    <td>{{poolStatuses[curPool].state}}</td>
-                    <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
-                    <td>{{poolStatuses[curPool].checksumErrors}}</td>
-                </tr>
-                {% for vdev in poolStatuses[curPool].vdevsStatus %}
-                    <tr class="table-active">
-                        <th scope="row">{{vdev.name}}</th>
-                        <td>{{vdev.state}}</td>
-                        <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
-                        <td>{{vdev.checksumErrors}}</td>
+                {% if poolStatuses[curPool].readErrors > 0 or poolStatuses[curPool].writeErrors > 0 or poolStatuses[curPool].checksumErrors > 0 %}
+                    <tr class="table-danger">
+                        <th scope="row">{{curPool}}</th>
+                        <td>{{poolStatuses[curPool].state}}</td>
+                        <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
+                        <td>{{poolStatuses[curPool].checksumErrors}}</td>
                     </tr>
-                    {% for dev in vdev.devs %}
-                        <tr>
-                            <th scope="row">{{dev.name}}</th>
-                            <td>{{dev.state}}</td>
-                            <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
-                            <td>{{dev.checksumErrors}}</td>
+                {% else %}
+                    <tr>
+                        <th scope="row">{{curPool}}</th>
+                        <td>{{poolStatuses[curPool].state}}</td>
+                        <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
+                        <td>{{poolStatuses[curPool].checksumErrors}}</td>
+                    </tr>
+                {% endif %}
+                {% for vdev in poolStatuses[curPool].vdevsStatus %}
+                    {% if vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0 %}
+                        <tr class="table-active table-danger">
+                            <th scope="row">{{vdev.name}}</th>
+                            <td>{{vdev.state}}</td>
+                            <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
+                            <td>{{vdev.checksumErrors}}</td>
                         </tr>
+                    {% else %}
+                        <tr class="table-active">
+                            <th scope="row">{{vdev.name}}</th>
+                            <td>{{vdev.state}}</td>
+                            <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
+                            <td>{{vdev.checksumErrors}}</td>
+                        </tr>
+                    {% endif %}
+                    {% for dev in vdev.devs %}
+                        {% if dev.readErrors > 0 or dev.writeErrors > 0 or dev.checksumErrors > 0 %}
+                            <tr class="table-danger">
+                                <th scope="row">{{dev.name}}</th>
+                                <td>{{dev.state}}</td>
+                                <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
+                                <td>{{dev.checksumErrors}}</td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <th scope="row">{{dev.name}}</th>
+                                <td>{{dev.state}}</td>
+                                <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
+                                <td>{{dev.checksumErrors}}</td>
+                            </tr>
+                        {% endif %}
                     {% endfor %}
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    
+
+    <br><br>
+
+    <h4 style="text-align:center">Fault History</h4>
+
+    {% if not hasPriorFaults %}
+        <h6 style="text-align: center; font-style: italic;">No Prior Faults Observed</h6>
+    {% else %}
+
+    {% endif %}
 </div>

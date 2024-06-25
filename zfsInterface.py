@@ -111,6 +111,12 @@ class ZfsInterface:
         self.readStorageStatus()
         self.parseBackupHosts()
 
+    def getUsageDataStr(self, pool: str):
+        if pool not in self.storageStatus.keys():
+            return ""
+        summary = self.storageStatus[pool]
+        return str(summary.avail / 1000000000) + ", " + str(summary.refer / 1000000000) + ", " + str((summary.used - summary.refer) / 1000000000)
+
     def getSubprocessUser() -> str:
         return subprocess.run(['id', '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
     
