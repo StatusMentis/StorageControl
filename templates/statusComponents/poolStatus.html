@@ -113,6 +113,16 @@
     {% if not hasPriorFaults %}
         <h6 style="text-align: center; font-style: italic;">No Prior Faults Observed</h6>
     {% else %}
+        {% for item in historyJsons %}
+            {% for dev, histJson in item %}
+                <div>
+                    <canvas id="faultHist-{{dev}}"></canvas>
+                </div>
 
+                <script>
+                    const dataJson = JSON.parse("{{histJson}}");
+                </script>
+            {% endfor %}
+        {% endfor %}
     {% endif %}
 </div>

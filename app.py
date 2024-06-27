@@ -1,6 +1,7 @@
 import logging
 import os
 
+from errorHistory import StatusHistory
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
 from rsaUtil import RSAUtil
@@ -8,6 +9,7 @@ from zfsInterface import ZfsInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
+eventHistory: StatusHistory = StatusHistory(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
 zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
 passwordHandler: RSAUtil = RSAUtil()
 
@@ -53,9 +55,16 @@ def status():
 def poolStatus():
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    historyJsons, hasFault = eventHistory.getHistoryJson(selectedPool)
+    anyPriorFaults = False
+    for dev in hasFault.keys():
+        if hasFault[dev]:
+            anyPriorFaults = True
+            break
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=selectedPool, poolNames=storageStatus.keys(),
-                           poolStatuses=storageStatus, hasPriorFaults=False)
+                           historyJsons=historyJsons, hasFault=hasFault,
+                           poolStatuses=storageStatus, hasPriorFaults=anyPriorFaults)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
