@@ -1,6 +1,7 @@
 import logging
 import os
 
+from errorHistory import StatusHistory
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
 from rsaUtil import RSAUtil
@@ -8,7 +9,8 @@ from zfsInterface import ZfsInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
-zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
+eventHistory: StatusHistory = StatusHistory(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
+zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'), eventHistory)
 passwordHandler: RSAUtil = RSAUtil()
 
 
@@ -22,7 +24,7 @@ def usage():
     selPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/UsageTemplate.html", page="Usage", pool=selPool)
 
-@app.route("/UsageGraph/<string:graphName>")
+@app.route("/StaticUsageGraph/<string:graphName>")
 def usageGraph(graphName):
     return send_from_directory(zfsHandler.getUsageGraphDir(), graphName)
 
@@ -32,7 +34,7 @@ def poolUsage():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     directories = storageStatus[selectedPool].dirTree.getNodesAtDepth(3)
     directories.sort(key=lambda dir : dir.usage, reverse=True)
-    return render_template("templates/statusComponents/poolUsage.html", curPool=selectedPool,
+    return render_template("templates/statusComponents/poolUsage.html", curPool=selectedPool, usageDataString=zfsHandler.getUsageDataStr(selectedPool),
                            poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount,
                            directories=directories, statusSalt=str(zfsHandler.getUpdatedTime()))
 
@@ -53,9 +55,10 @@ def status():
 def poolStatus():
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    historyJsons, _ = eventHistory.getHistoryJson(selectedPool)
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=selectedPool, poolNames=storageStatus.keys(),
-                           poolStatuses=storageStatus)
+                           historyJsons=historyJsons, poolStatuses=storageStatus)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
@@ -73,7 +76,9 @@ def snapshots():
 @app.route("/PoolSnapshots")
 def poolSnapshots():
     storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    selectedPool = request.args.get("pool", "")
+    if len(selectedPool) == 0:
+        selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolSnapshots.html",
                            curPool=selectedPool, poolNames=storageStatus.keys(),
                            snapshots=storageStatus[selectedPool].snapshots,
@@ -177,19 +182,20 @@ def snapshotsSudoModal():
     completionUrl = ""
     commandStatement = ""
     if reqType == "deleteSnap":
-        completionUrl = "/DeleteSnapshot?name=" + name + "&pool=" + selectedPool
+        completionUrl = "/DeleteSnapshot?name=" + name
         commandStatement = "delete snapshot " + name
     elif reqType == "deleteClone":
-        completionUrl = "/DeleteClone?name=" + name + "&pool=" + selectedPool
+        completionUrl = "/DeleteClone?name=" + name
         commandStatement = "delete clone " + name
     elif reqType == "createSnap":
-        completionUrl = "/CreateSnapshot?name=" + name + "&pool=" + selectedPool
+        completionUrl = "/CreateSnapshot?name=" + name
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
-        completionUrl = "/CloneSnapshot?name=" + name + "&pool=" + selectedPool
+        completionUrl = "/CloneSnapshot?name=" + name
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + ZfsInterface.getSubprocessUser() + "\"",
+                           pool=selectedPool,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",

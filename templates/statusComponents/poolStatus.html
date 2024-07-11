@@ -40,7 +40,7 @@
     <h4 style="text-align:center">Health Summary</h4>
     <div class="table-container">
         <table class="table table-bordered">
-            <thead>
+            <thead class="table-dark">
                 <tr>
                     <th scope="col" colspan="2" style="text-align:center">Device</th>
                     <th scope="col" colspan="3" style="text-align:center">Errors</th>
@@ -53,30 +53,153 @@
                 </tr>
             </thead>
             <tbody>
-                <tr>
-                    <th scope="row">{{curPool}}</th>
-                    <td>{{poolStatuses[curPool].state}}</td>
-                    <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
-                    <td>{{poolStatuses[curPool].checksumErrors}}</td>
-                </tr>
-                {% for vdev in poolStatuses[curPool].vdevsStatus %}
-                    <tr class="table-active">
-                        <th scope="row">{{vdev.name}}</th>
-                        <td>{{vdev.state}}</td>
-                        <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
-                        <td>{{vdev.checksumErrors}}</td>
+                {% if poolStatuses[curPool].readErrors > 0 or poolStatuses[curPool].writeErrors > 0 or poolStatuses[curPool].checksumErrors > 0 %}
+                    <tr class="table-danger">
+                        <th scope="row">{{curPool}}</th>
+                        <td>{{poolStatuses[curPool].state}}</td>
+                        <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
+                        <td>{{poolStatuses[curPool].checksumErrors}}</td>
                     </tr>
-                    {% for dev in vdev.devs %}
-                        <tr>
-                            <th scope="row">{{dev.name}}</th>
-                            <td>{{dev.state}}</td>
-                            <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
-                            <td>{{dev.checksumErrors}}</td>
+                {% else %}
+                    <tr>
+                        <th scope="row">{{curPool}}</th>
+                        <td>{{poolStatuses[curPool].state}}</td>
+                        <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
+                        <td>{{poolStatuses[curPool].checksumErrors}}</td>
+                    </tr>
+                {% endif %}
+                {% for vdev in poolStatuses[curPool].vdevsStatus %}
+                    {% if vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0 %}
+                        <tr class="table-active table-danger">
+                            <th scope="row">{{vdev.name}}</th>
+                            <td>{{vdev.state}}</td>
+                            <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
+                            <td>{{vdev.checksumErrors}}</td>
                         </tr>
+                    {% else %}
+                        <tr class="table-active">
+                            <th scope="row">{{vdev.name}}</th>
+                            <td>{{vdev.state}}</td>
+                            <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
+                            <td>{{vdev.checksumErrors}}</td>
+                        </tr>
+                    {% endif %}
+                    {% for dev in vdev.devs %}
+                        {% if dev.readErrors > 0 or dev.writeErrors > 0 or dev.checksumErrors > 0 %}
+                            <tr class="table-danger">
+                                <th scope="row">{{dev.name}}</th>
+                                <td>{{dev.state}}</td>
+                                <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
+                                <td>{{dev.checksumErrors}}</td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <th scope="row">{{dev.name}}</th>
+                                <td>{{dev.state}}</td>
+                                <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
+                                <td>{{dev.checksumErrors}}</td>
+                            </tr>
+                        {% endif %}
                     {% endfor %}
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    
+
+    <br><br>
+
+    <h4 style="text-align:center">Fault History</h4>
+
+    <div class="row">
+        {% for dev, histJson in historyJsons.items() %}
+            <div class="col-xxl-4 col-lg-6 col-sm-12" style="aspect-ratio: 2 / 1;">
+                <canvas id="faultHist-{{dev}}"></canvas>
+            </div>
+
+            <script>
+                (function () {
+                    var histJson = "{{histJson}}";
+                    histJson = histJson.replaceAll("&#34;", "\"");
+                    console.log(histJson);
+                    let histData = Array.from(JSON.parse(histJson));
+                    let ctx = document.getElementById("faultHist-{{dev}}");
+
+                    var readErrHist = [];
+                    var writeErrHist = [];
+                    var checkErrHist = [];
+
+                    histData.forEach(dataPt => {
+                        readErrHist.push({y: dataPt[0], x: Date.parse(dataPt[3])});
+                        writeErrHist.push({y: dataPt[1], x: Date.parse(dataPt[3])});
+                        checkErrHist.push({y: dataPt[2], x: Date.parse(dataPt[3])});
+                    });
+
+                    new Chart(ctx, {
+                        type: "line",
+                        data: {
+                            datasets: [
+                                {
+                                    data: readErrHist,
+                                    label: "Read",
+                                    backgroundColor: "#fc3d03",
+                                    borderColor: "#fc3d03"
+                                },
+                                {
+                                    data: writeErrHist,
+                                    label: "Write",
+                                    backgroundColor: "#0352fc",
+                                    borderColor: "#0352fc"
+                                },
+                                {
+                                    data: checkErrHist,
+                                    label: "Checksum",
+                                    backgroundColor: "#03fc45",
+                                    borderColor: "#03fc45"
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                title: {
+                                    text: "{{dev}}",
+                                    display: true,
+                                    font: {
+                                        size: 20
+                                    }
+                                },
+                                tooltip: {
+                                    titleFont: {
+                                        size: 18
+                                    },
+                                    bodyFont: {
+                                        size: 18
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    type: 'time',
+                                    time: {
+                                        // Luxon format string
+                                        tooltipFormat: 'LLL d, H:mm'
+                                    },
+                                    title: {
+                                        display: true,
+                                        text: 'Date'
+                                    }
+                                },
+                                y: {
+                                    title: {
+                                        display: true,
+                                        text: 'Error Incidence'
+                                    }
+                                }
+                            }
+                        }
+                    })
+                })();
+            </script>
+        {% endfor %}
+    </div>
 </div>

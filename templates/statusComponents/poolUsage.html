@@ -40,8 +40,155 @@
     <div class="row">
         <div class="col-xxl-6 col-lg-12 col-md-12 col-sm-12 col-xs-12">
             <h4 style="text-align:center">Availability Overview</h4>
-            <div class="d-flex justify-content-center">
-                <img src="/UsageGraph/usageGraph{{curPool}}.png?salt={{statusSalt}}" width="90%">
+            <div style="margin: 2% 2% 2% 2%; aspect-ratio: 1 / 1;">
+                <canvas id="UsageChart" width="100%"></canvas>
+                <script>
+                    function drawUsageChart() {
+                        let ctx = document.getElementById("UsageChart")
+
+                        // https://stackoverflow.com/questions/20966817/how-to-add-text-inside-the-doughnut-chart-using-chart-js
+                        Chart.register({
+                                id: 'doughnut-centertext',
+                            beforeDraw: function(chart) {
+                                if (chart.config.options.elements.center) {
+                                    // Get ctx from string
+                                    var ctx = chart.ctx;
+
+                                    // Get options from the center object in options
+                                    var centerConfig = chart.config.options.elements.center;
+                                    var fontStyle = centerConfig.fontStyle || 'Arial';
+                                    var txt = centerConfig.text;
+                                    var color = centerConfig.color || '#000';
+                                    var maxFontSize = centerConfig.maxFontSize || 75;
+                                    var sidePadding = centerConfig.sidePadding || 20;
+                                    var sidePaddingCalculated = (sidePadding / 100) * (chart._metasets[chart._metasets.length-1].data[0].innerRadius * 2)
+                                    // Start with a base font of 30px
+                                    ctx.font = "30px " + fontStyle;
+
+                                    // Get the width of the string and also the width of the element minus 10 to give it 5px side padding
+                                    var stringWidth = ctx.measureText(txt).width;
+                                    var elementWidth = (chart._metasets[chart._metasets.length-1].data[0].innerRadius * 2) - sidePaddingCalculated;            
+
+                                    // Find out how much the font can grow in width.
+                                    var widthRatio = elementWidth / stringWidth;
+                                    var newFontSize = Math.floor(30 * widthRatio);
+                                    var elementHeight = (chart._metasets[chart._metasets.length-1].data[0].innerRadius * 2);
+
+                                    // Pick a new font size so it will not be larger than the height of label.
+                                    var fontSizeToUse = Math.min(newFontSize, elementHeight, maxFontSize);
+                                    var minFontSize = centerConfig.minFontSize;
+                                    var lineHeight = centerConfig.lineHeight || 25;
+                                    var wrapText = false;
+
+                                    if (minFontSize === undefined) {
+                                        minFontSize = 20;
+                                    }
+
+                                    if (minFontSize && fontSizeToUse < minFontSize) {
+                                        fontSizeToUse = minFontSize;
+                                        wrapText = true;
+                                    }
+
+                                    // Set font settings to draw it correctly.
+                                    ctx.textAlign = 'center';
+                                    ctx.textBaseline = 'middle';
+                                    var centerX = ((chart.chartArea.left + chart.chartArea.right) / 2);
+                                    var centerY = ((chart.chartArea.top + chart.chartArea.bottom) / 2);
+                                    ctx.font = fontSizeToUse + "px " + fontStyle;
+                                    ctx.fillStyle = color;
+
+                                    if (!wrapText) {
+                                        ctx.fillText(txt, centerX, centerY);
+                                        return;
+                                    }
+
+                                    var words = txt.split(' ');
+                                    var line = '';
+                                    var lines = [];
+
+                                    // Break words up into multiple lines if necessary
+                                    for (var n = 0; n < words.length; n++) {
+                                        var testLine = line + words[n] + ' ';
+                                        var metrics = ctx.measureText(testLine);
+                                        var testWidth = metrics.width;
+                                        if (testWidth > elementWidth && n > 0) {
+                                            lines.push(line);
+                                            line = words[n] + ' ';
+                                        } else {
+                                            line = testLine;
+                                        }
+                                    }
+
+                                    // Move the center up depending on line height and number of lines
+                                    centerY -= (lines.length / 2) * lineHeight;
+
+                                    for (var n = 0; n < lines.length; n++) {
+                                        ctx.fillText(lines[n], centerX, centerY);
+                                        centerY += lineHeight;
+                                    }
+                                    //Draw text in center
+                                    ctx.fillText(line, centerX, centerY);
+                                }
+                            }
+                            });
+
+                        var usageJson = '[{{usageDataString}}]';
+                        var useBreak = Array.from(JSON.parse(usageJson));
+
+                        new Chart(ctx, {
+                                type: 'doughnut',
+                                data: {
+                                    labels: ['Available', 'Referenced', 'Snapshots'],
+                                    datasets: [{
+                                        data: useBreak,
+                                        backgroundColor: [
+                                            '#7edb6e', '#6eb5db', '#dbaa6e'
+                                        ],
+                                        borderWidth: 1
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                //maintainAspectRatio: false,
+                                elements: {
+                                    center: {
+                                    text: '{{curPool}}',
+                                    fontStyle: 'Arial', // Default is Arial
+                                    sidePadding: 20, // Default is 20 (as a percentage)
+                                    minFontSize: 18, // Default is 20 (in px), set to false and text will not wrap.
+                                    lineHeight: 25 // Default is 25 (in px), used for when text wraps
+                                    }
+                                },
+                                plugins: {
+                                    legend: {
+                                        position: 'bottom',
+                                        labels: {
+                                            font: {
+                                                size: 20
+                                            }
+                                        }
+                                    },
+                                    tooltip: {
+                                        titleFont: {
+                                            size: 18
+                                        },
+                                        bodyFont: {
+                                            size: 18
+                                        },
+                                        callbacks: {
+                                            label: (item) => ` ${item.formattedValue} GB`
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+
+                    drawUsageChart();
+                </script>
+                <!--<div class="d-flex justify-content-center">
+                    <img src="/UsageGraph/usageGraph{{curPool}}.png?salt={{statusSalt}}" width="90%">
+                </div>-->
             </div>
             <hr>
         </div>
@@ -50,7 +197,7 @@
             <br>
             <div class="table-container">
                 <table class="table table-striped table-bordered">
-                    <thead>
+                    <thead class="table-dark">
                         <tr>
                             <th scope="col">Directory in {{mountPoint}}</th>
                             <th scope="col">Modified</th>

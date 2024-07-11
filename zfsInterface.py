@@ -11,6 +11,7 @@ import sys
 from os import path
 
 from MonitorJob import sharedSummaryClasses
+from errorHistory import StatusHistory
 sys.path.append(path.abspath("MonitorJob"))
 from MonitorJob.CommandParsers.ZfsSnapshotParser import SnapshotParser
 from MonitorJob.CommandParsers.ZfsListParser import ZfsListParser
@@ -90,6 +91,7 @@ class BackupJob:
 
 class ZfsInterface:
     storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = {}
+    statusHistory: StatusHistory
     snapSizes: Dict[str, Dict[str, Dict[str, str]]] = {}
     statusUpdated = time.time()
     backupHosts: List[BackupHost] = []
@@ -97,8 +99,9 @@ class ZfsInterface:
 
     workspace = ""
 
-    def __init__(self, workspace):
+    def __init__(self, workspace, statusHistory):
         self.workspace = workspace
+        self.statusHistory = statusHistory
         self.updateStorageStatus()
 
     def readStorageStatus(self):
@@ -109,7 +112,20 @@ class ZfsInterface:
     def updateStorageStatus(self):
         _ = subprocess.run("./MonitorJob/updateStatus.sh")
         self.readStorageStatus()
+        for pool in self.storageStatus.keys():
+            self.statusHistory.reportStatus(pool, pool, self.storageStatus[pool].readErrors, self.storageStatus[pool].writeErrors, self.storageStatus[pool].checksumErrors)
+            for vdev in self.storageStatus[pool].vdevsStatus:
+                self.statusHistory.reportStatus(pool, vdev.name, vdev.readErrors, vdev.writeErrors, vdev.checksumErrors)
+                for dev in vdev.devs:
+                    self.statusHistory.reportStatus(pool, dev.name, dev.readErrors, dev.writeErrors, dev.checksumErrors)
+
         self.parseBackupHosts()
+
+    def getUsageDataStr(self, pool: str):
+        if pool not in self.storageStatus.keys():
+            return ""
+        summary = self.storageStatus[pool]
+        return str(summary.avail / 1000000000) + ", " + str(summary.refer / 1000000000) + ", " + str((summary.used - summary.refer) / 1000000000)
 
     def getSubprocessUser() -> str:
         return subprocess.run(['id', '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
