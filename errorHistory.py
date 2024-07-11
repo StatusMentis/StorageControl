@@ -1,10 +1,11 @@
 
+from dataclasses import dataclass
 import datetime
 from pathlib import Path
 import pickle, json
 from typing import Dict, List, Tuple
 
-
+@dataclass
 class StatusEvent:
     pool: str
     device: str
@@ -42,9 +43,9 @@ class StatusHistory:
     def readHistory(self):
         historyPath = Path(self.workspace + "/" + self.HISTORY_FILE)
         if not historyPath.is_file():
-            self.eventLog = EventLog([], False)
+            self.log = EventLog()
             return
-        with open(self.workspace + "/" + self.HISTORY_FILE, 'r') as f:
+        with open(self.workspace + "/" + self.HISTORY_FILE, 'rb') as f:
             self.log = pickle.load(f)
             trimIndex = 0
             for i in range(len(self.log.history)):
@@ -55,8 +56,8 @@ class StatusHistory:
             self.log.history = self.log.history[trimIndex:]
 
     def writeHistory(self):
-        with open(self.workspace + "/" + self.HISTORY_FILE, 'w') as f:
-            pickle.dump(self.eventLog, f)
+        with open(self.workspace + "/" + self.HISTORY_FILE, 'wb') as f:
+            pickle.dump(self.log, f)
 
     def reportStatus(self, pool: str, dev: str, readErr: int, writeErr: int, chkErr: int):
         self.readHistory()
@@ -69,12 +70,10 @@ class StatusHistory:
         for event in self.log.history:
             if event.pool not in history.keys():
                 history[event.pool] = {event.device: [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]}
-                if event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0:
-                    hasAFault[event.pool] = {event.device: True}
+                hasAFault[event.pool] = {event.device: event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0}
             elif event.device not in history[event.pool]:
                 history[event.pool][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]
-                if event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0:
-                    hasAFault[event.pool][event.device] = True
+                hasAFault[event.pool][event.device] = event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0
             else:
                 read = max(0, event.readErrors - history[event.pool][event.device][-1][0])
                 write = max(0, event.writeErrors - history[event.pool][event.device][-1][0])
@@ -82,7 +81,15 @@ class StatusHistory:
                 history[event.pool][event.device].append((read, write, check, event.timestamp))
                 if event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0:
                     hasAFault[event.pool][event.device] = True
-        historyJsons = {dev: json.dumps(history[pool][dev], default=datetimeSerializer) for dev in history[pool].keys()}
+        historyJsons = {}
+        for dev in history[pool].keys():
+            dev_hist = [history[pool][dev][0]]
+            for i in range(1, len(history[pool][dev])):
+                dev_hist.append((max(0, history[pool][dev][i][0] - history[pool][dev][i - 1][0]),
+                                max(0, history[pool][dev][i][1] - history[pool][dev][i - 1][1]),
+                                max(0, history[pool][dev][i][2] - history[pool][dev][i - 1][2]),
+                                history[pool][dev][i][3]))
+            historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
         return historyJsons, hasAFault.get(pool, {})
         
     
