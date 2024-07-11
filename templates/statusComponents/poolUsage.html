@@ -132,12 +132,15 @@
                             }
                             });
 
+                        var usageJson = '[{{usageDataString}}]';
+                        var useBreak = Array.from(JSON.parse(usageJson));
+
                         new Chart(ctx, {
                                 type: 'doughnut',
                                 data: {
                                     labels: ['Available', 'Referenced', 'Snapshots'],
                                     datasets: [{
-                                        data: [{{usageDataString}}],
+                                        data: useBreak,
                                         backgroundColor: [
                                             '#7edb6e', '#6eb5db', '#dbaa6e'
                                         ],
