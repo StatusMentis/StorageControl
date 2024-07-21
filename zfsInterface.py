@@ -102,15 +102,16 @@ class ZfsInterface:
     def __init__(self, workspace, statusHistory):
         self.workspace = workspace
         self.statusHistory = statusHistory
-        self.updateStorageStatus()
+        self.updateStorageStatus(True)
 
     def readStorageStatus(self):
         with open(self.workspace + "/summary.pkl", "rb") as f:
             self.storageStatus = SummaryUnpickler.renamed_load(f)
         self.statusUpdated = time.time()
         
-    def updateStorageStatus(self):
-        _ = subprocess.run("./MonitorJob/updateStatus.sh")
+    def updateStorageStatus(self, runDU: bool):
+        duArg = "1" if runDU else "0"
+        _ = subprocess.run(["./MonitorJob/updateStatus.sh", duArg])
         self.readStorageStatus()
         for pool in self.storageStatus.keys():
             self.statusHistory.reportStatus(pool, pool, self.storageStatus[pool].readErrors, self.storageStatus[pool].writeErrors, self.storageStatus[pool].checksumErrors)
@@ -137,7 +138,7 @@ class ZfsInterface:
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password"
-        self.updateStorageStatus()
+        self.updateStorageStatus(False)
         return None
 
     def runDestroyClone(self, name: str, password: str) -> str:
@@ -153,7 +154,7 @@ class ZfsInterface:
         stderr = stderr.decode()
         if "cannot unmount" in stderr:
             return "Cannot unmount, dataset is busy"
-        self.updateStorageStatus()
+        self.updateStorageStatus(False)
         return None
 
     def runCreateSnapshot(self, name: str, password: str) -> str:
@@ -163,7 +164,7 @@ class ZfsInterface:
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password"
-        self.updateStorageStatus()
+        self.updateStorageStatus(False)
         return None
 
     def runCloneSnapshot(self, snapName: str, cloneName: str, password: str) -> str:
@@ -175,7 +176,7 @@ class ZfsInterface:
             return "Wrong sudo password"
         if "dataset already exists" in stderr:
             return "Clone named " + cloneName + " already exists"
-        self.updateStorageStatus()
+        self.updateStorageStatus(False)
         return None
     
     def isValidSnapshotName(name: str) -> bool:
