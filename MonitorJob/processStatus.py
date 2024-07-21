@@ -23,6 +23,7 @@ def diskSpaceCritical(statuses: Dict[str, PoolSummary]) -> bool:
 
 if __name__ == "__main__":
     workspace = sys.argv[1]
+    runDU = sys.argv[2]
 
     statusParser = ZPoolStatusParser(workspace + "/status.txt")
     usageParser = ZfsListParser(workspace + "/zfsList.txt")
@@ -47,8 +48,10 @@ if __name__ == "__main__":
             if '/' + clone.name in snapOrigins:
                 clone.deletable = False
 
-        duParser = PoolDuParser(usage.mount, 3)
-        dirTree = duParser.genAndParse()
+        duParser = PoolDuParser(usage.mount, 3, workspace, poolName)
+        if not duParser.duFileExists() or runDU == "1":
+            duParser.generate()
+        dirTree = duParser.parse()
         poolSummaries[poolName] = PoolSummary(poolName, status.state, usage.used, usage.avail,
                                          usage.refer, usage.referStr, usage.mount, status.readErrors, status.writeErrors,
                                          status.checksumErrors, status.vdevs, snapshotList, clones, dirTree)
@@ -57,7 +60,6 @@ if __name__ == "__main__":
     with open(workspace + "/summary.pkl", "wb") as f:
         pickle.dump(poolSummaries, f)
 
-    genUsageDonutCharts(workspace, poolSummaries)
     if failurePresent(poolSummaries):
         exit(2)
     elif diskSpaceCritical(poolSummaries):

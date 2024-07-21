@@ -40,7 +40,7 @@ def poolUsage():
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
-    zfsHandler.updateStorageStatus()
+    zfsHandler.updateStorageStatus(True)
     return poolUsage()
 
 
@@ -62,7 +62,7 @@ def poolStatus():
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
-    zfsHandler.updateStorageStatus()
+    zfsHandler.updateStorageStatus(False)
     return poolStatus()
 
 
@@ -88,7 +88,7 @@ def poolSnapshots():
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
-    zfsHandler.updateStorageStatus()
+    zfsHandler.updateStorageStatus(False)
     return poolSnapshots()
 
 @app.route("/CreateSnapshot", methods = ['POST'])
@@ -226,7 +226,7 @@ def poolBackupsWithToast(toastCause: str, toastMsg: str):
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
-    zfsHandler.updateStorageStatus()
+    zfsHandler.updateStorageStatus(False)
     return poolBackups()
 
 @app.route("/AddBackupHost", methods = ['POST'])

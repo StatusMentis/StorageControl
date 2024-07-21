@@ -8,6 +8,7 @@ from sharedSummaryClasses import PoolSummary
 
 def genUsageDonutCharts(outputDir: str, poolInfo: Dict[str, PoolSummary]):
     for summary in poolInfo.values():
+        print("Generating status graphics")
         usageBreakdown = [summary.avail, summary.refer, summary.used - summary.refer]
 
         labels = ["Available\n" + convertDataQuantityToString(usageBreakdown[0]),

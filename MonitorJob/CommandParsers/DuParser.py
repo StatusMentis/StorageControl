@@ -1,5 +1,8 @@
 
+import logging
+from pathlib import Path
 import subprocess
+import os
 from typing import List
 from sharedSummaryClasses import DirectoryTreeNode, DATA_UNITS
 
@@ -11,16 +14,26 @@ class PoolDuParser:
         "NAME": 3,
     }
 
-    def __init__(self, mountpoint: str, max_depth):
+    def __init__(self, mountpoint: str, maxDepth: int, workspace: str, poolName: str):
         self.dir = mountpoint
-        self.max_depth = max_depth
+        self.maxDepth = maxDepth
+        self.duFile = os.path.join(workspace, "du-" + poolName + ".txt")
 
-    def genAndParse(self) -> DirectoryTreeNode:
-        duOutput = subprocess.run(["du", "-hx", "--max-depth=" + str(self.max_depth), "--time", self.dir],
-                                  stdout=subprocess.PIPE).stdout.decode('utf-8').split('\n')
+    def generate(self):
+        with open(self.duFile, 'w') as f:
+            f.writelines(subprocess.run(["du", "-hx", "--max-depth=" + str(self.maxDepth), "--time", self.dir],
+                    stdout=subprocess.PIPE).stdout.decode('utf-8'))
+            
+    def duFileExists(self):
+        return Path(self.duFile).is_file()
+
+    def parse(self) -> DirectoryTreeNode:
+        duLines: List[str] = []
+        with open(self.duFile, 'r') as f:
+            duLines = f.readlines()
 
         directories: List[DirectoryTreeNode] = []
-        for line in duOutput:
+        for line in duLines:
             entry = line.strip().split()
             if len(entry) == 0:
                 continue
