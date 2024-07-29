@@ -16,13 +16,9 @@
           <div class="d-flex">
             <input class="flex-fill" id="createDirName" name="createDirName" type="text">
             <button class="btn btn-outline-success"
-                hx-post="/ServerCreateDir" hx-target="#fileModal" hx-swap="outerHTML" hx-vals="js:{currentDir:'{{currentDirectory}}', addDirName:getCreateDirName(), browseTargetId:'{{browseTargetId}}'}">+</button>
+                hx-post="/ServerCreateDir" hx-target="#fileModal" hx-swap="outerHTML" hx-vals="js:{currentDir:'{{currentDirectory}}', addDirName:document.getElementById('createDirName').value, browseTargetId:'{{browseTargetId}}'}">+</button>
             <button class="btn btn-outline-danger" id="closeAddDir">-</button>
             <script>
-              function getCreateDirName() {
-                return document.getElementById("createDirName").value;
-              }
-
               document.getElementById("closeAddDir").addEventListener("click", closeCreateDir)
               function closeCreateDir() {
                 document.getElementById("createDirName").value = "";
