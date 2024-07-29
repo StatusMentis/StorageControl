@@ -6,6 +6,7 @@ from flask import Flask, Response, render_template, request, redirect, send_from
 
 from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
+from sysInterface import SysInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
@@ -202,6 +203,26 @@ def snapshotsSudoModal():
                            sudoSwapTarget="#poolSnapshots",
                            pubKey=passwordHandler.getPublicKeyPEM())
 
+@app.route("/ServerFileSelector", methods = ['POST'])
+def fileSelector():
+    curDir = request.form.get("currentDir", "/")
+    subDirs = SysInterface.getDirectoriesIn(curDir)
+    files = SysInterface.getFilesIn(curDir)
+    writeable = SysInterface.getCreatePermission(curDir)
+    browseTargetId = request.form.get("browseTargetId", "")
+    return render_template("templates/statusComponents/fileNavModal.html",
+                    currentDirectory=curDir,
+                    dirList=subDirs,
+                    fileList=files,
+                    writeable=writeable,
+                    browseTargetId=browseTargetId)
+
+@app.route("/ServerCreateDir", methods = ["POST"])
+def createServerDir():
+    curDir = request.form.get("currentDir", "/")
+    newDirName = request.form.get("addDirName", "")
+    SysInterface.createDir(curDir, newDirName)
+    return fileSelector()
 
 
 @app.route("/Backups")
@@ -234,6 +255,8 @@ def addBackupHost():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     hostType = request.form.get("type", "")
     hostLoc = request.form.get("location", "")
+    if hostType == "Directory":
+        hostLoc = request.form.get("fileLocation", "")
     hostDestUser = request.form.get("destUser", "")
     hostDestPool = request.form.get("destPool", "")
     hostFileFormat = request.form.get("fileFormat", "")

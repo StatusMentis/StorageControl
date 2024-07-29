@@ -1,0 +1,117 @@
+<div id="fileModal" class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span class="flex-fill">{{currentDirectory}}</span>
+        <button class="btn" id="upDirBtn">..</button>
+        {% if writeable %}
+          <button class="btn" data-toggle="tooltip" data-placement="top" title="Create directory" id="createBtn">+</button>
+        {% else %}
+          <button class="btn btn-outline-danger" data-toggle="tooltip" data-placement="top" title="Write permissions not available here" id="createBtn">+</button>
+        {% endif %}
+      </div>
+
+
+      <div class="modal-body" style="height: 30vh; overflow-y: scroll;">
+        <div id="dirAdder" style="display: none">
+          <div class="d-flex">
+            <input class="flex-fill" id="createDirName" name="createDirName" type="text">
+            <button class="btn btn-outline-success"
+                hx-post="/ServerCreateDir" hx-target="#fileModal" hx-swap="outerHTML" hx-vals="js:{currentDir:'{{currentDirectory}}', addDirName:getCreateDirName(), browseTargetId:'{{browseTargetId}}'}">+</button>
+            <button class="btn btn-outline-danger" id="closeAddDir">-</button>
+            <script>
+              function getCreateDirName() {
+                return document.getElementById("createDirName").value;
+              }
+
+              document.getElementById("closeAddDir").addEventListener("click", closeCreateDir)
+              function closeCreateDir() {
+                document.getElementById("createDirName").value = "";
+                document.getElementById("dirAdder").style.display = "none";
+              }
+            </script>
+          </div>
+        </div>
+        {% for file in dirList %}
+            <input type="radio" class="btn-check" name="subDirSelect" id="{{file}}" value="{{file}}" autocomplete="off">
+            <label class="btn btn-outline-primary border-0 text-start" style="width: 100%;" for="{{file}}">{{file}}</label><br>
+        {% endfor %}
+        {% for file in fileList %}
+            <input class="btn-check disabled" id="{{file}}" value="{{file}}" autocomplete="off">
+            <label class="btn btn-outline-secondary border-0 disabled text-start" style="width: 100%;" for="{{file}}">{{file}}</label><br>
+        {% endfor %}
+      </div>
+
+
+      <div class="modal-footer">
+        <button id="openFileLoc" type="button" class="me-auto btn btn-secondary"
+            hx-post="/ServerFileSelector" hx-target="#fileModal" hx-swap="outerHTML" hx-vals="js:{currentDir: getSelectedLoc(), browseTargetId:'{{browseTargetId}}'}">Open</button>
+        {% if writeable %}
+          <button id="subFileLoc" type="button" class="btn btn-success" data-bs-dismiss="modal">Select</button>
+          <script>
+            document.getElementById("subFileLoc").addEventListener("click", submitBrowsePath);
+            function submitBrowsePath() {
+              document.getElementById("{{browseTargetId}}").innerHTML = getSelectedLoc();
+            }
+          </script>
+        {% else %}
+          <button id="subFileLoc" type="button" class="btn btn-outline-danger" data-toggle="tooltip" data-placement="top"
+              title="Write permissions not available here">Select</button>
+        {% endif %}
+        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Cancel</button>
+      </div>
+
+
+      <script>
+        var upBtn = document.getElementById("upDirBtn");
+        var addBtn = document.getElementById("createBtn");
+        var selBtn = document.getElementById("subFileLoc")
+        new bootstrap.Tooltip(addBtn);
+        new bootstrap.Tooltip(selBtn);
+
+        upBtn.addEventListener("click", goUpDir);
+        addBtn.addEventListener("click", showCreate);
+
+        function getSelectedLoc() {
+          const currentDir = "{{currentDirectory}}";
+          var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+          if (selectedFileBtn == null) {
+            return currentDir;
+          }
+
+          if (currentDir == "/") {
+            return currentDir + selectedFileBtn.value;
+          } else {
+            return currentDir + "/" + selectedFileBtn.value;
+          }
+        }
+        
+        
+        function goUpDir() {
+          const currentDir = "{{currentDirectory}}";
+          if (currentDir == "/") {
+            return;
+          }
+
+          var splitDirString = currentDir.split("/");
+          splitDirString.pop();
+          var aboveDir = splitDirString.join("/");
+          if (aboveDir.length == 0) {
+            aboveDir = "/";
+          }
+          var body = {
+            "currentDir": aboveDir,
+            browseTargetId:'{{browseTargetId}}'
+          };
+          htmx.ajax('POST', '/ServerFileSelector', {target:'#fileModal', swap:'outerHTML', values:body});
+        }
+        
+
+        function showCreate() {
+          var allowShow = "{{writeable}}";
+          if (allowShow == "True") {
+            document.getElementById("dirAdder").style.display = "block";
+          }
+        }
+      </script>
+    </div>
+  </div>

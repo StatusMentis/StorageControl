@@ -69,14 +69,16 @@
             </div>
             &nbsp;&nbsp;at&nbsp;&nbsp;
             <input name="location" id="locationInput" value="" type="text" placeholder="e.g. 192.168.1.1" style="min-width:25%; max-width:35%">
+            <button class="btn btn-outline-secondary" id="dirSelectBtn" hx-post="/ServerFileSelector" hx-target="#modalContainer" hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer" hx-vals="js:{browseTargetId:'dirSelectBtn'}">Browse</button>
             <div class="d-inline-block ms-auto">
-                <button class="btn btn-success" type="button"
+                <button class="btn btn-outline-success" type="button"
                     hx-post="/AddBackupHost?pool={{curPool}}" hx-target="#poolBackups" hx-swap="outerHTML"
                     hx-vals="js:{type: document.getElementById(&quot;newHostTypeDropdown&quot;).value, 
                     location: document.getElementById(&quot;locationInput&quot;).value,
+                    fileLocation: document.getElementById(&quot;dirSelectBtn&quot;).textContent || document.getElementById(&quot;dirSelectBtn&quot;).innerText,
                     fileFormat: document.getElementById(&quot;fileFormatSelector&quot;).value,
                     destUser: document.getElementById(&quot;destUserInput&quot;).value,
-                    destPool: document.getElementById(&quot;destPoolInput&quot;).value}">Add</button>
+                    destPool: document.getElementById(&quot;destPoolInput&quot;).value}">+</button>
             </div>
         </div>
         <hr>
@@ -111,19 +113,22 @@
 
         <script>
             var typeSelector = document.getElementById("newHostTypeDropdown");
-            typeSelector.addEventListener('change', updateSelectedHostType)
+            typeSelector.addEventListener('change', updateSelectedHostType);
 
             function updateSelectedHostType() {
                 if (typeSelector.value == "ZFS") {
                     document.getElementById("fileFormatDropdown").style.display = "none";
+                    document.getElementById("dirSelectBtn").style.display = "none";
                     document.getElementById("remoteInfoInput").style.display = "block";
-                    document.getElementById("locationInput").placeholder = "e.g. 192.168.1.1";
+                    document.getElementById("locationInput").style.display = "block";
                 } else {
                     document.getElementById("fileFormatDropdown").style.display = "block";
+                    document.getElementById("dirSelectBtn").style.display = "block";
                     document.getElementById("remoteInfoInput").style.display = "none";
-                    document.getElementById("locationInput").placeholder = "e.g. /home/me/backups";
+                    document.getElementById("locationInput").style.display = "none";
                 }
             }
+            updateSelectedHostType();
         </script>
     </div>
 
@@ -141,7 +146,7 @@
                         {% endif %}
                     </div>
                     <div class="d-inline-block ms-auto">
-                        <button class="btn btn-danger" type="button"
+                        <button class="btn btn-outline-danger" type="button"
                                 hx-post="/RemoveHost?pool={{curPool}}" hx-target="#poolBackups"
                                 hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
                     </div>
