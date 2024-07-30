@@ -206,8 +206,8 @@ def snapshotsSudoModal():
 @app.route("/ServerFileSelector", methods = ['POST'])
 def fileSelector():
     curDir = request.form.get("currentDir", "/")
-    subDirs = SysInterface.getDirectoriesIn(curDir)
-    files = SysInterface.getFilesIn(curDir)
+    subDirs = SysInterface.getDirectoryInfoIn(curDir)
+    files = SysInterface.getFileInfoIn(curDir)
     writeable = SysInterface.getCreatePermission(curDir)
     browseTargetId = request.form.get("browseTargetId", "")
     return render_template("templates/statusComponents/fileNavModal.html",
