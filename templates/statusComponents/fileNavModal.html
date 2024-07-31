@@ -29,7 +29,7 @@
         </div>
         <div id="dirBrowser">
           {% for file in dirList %}
-              <input type="radio" class="btn-check {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}" name="subDirSelect" id="{{file.name}}" value="{{file.name}}" autocomplete="off">
+              <input type="radio" class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}" name="subDirSelect" id="{{file.name}}" value="{{file.name}}" autocomplete="off">
               <label class="btn btn-outline-primary border-0 text-start dir-btn" id="{{file.name}}-btn" style="width: 100%;" for="{{file.name}}"><span>{{file.name}}</span><span class="float-end">{{file.size}}</span></label><br>
           {% endfor %}
           {% for file in fileList %}
@@ -72,10 +72,13 @@
 
         upBtn.addEventListener("click", goUpDir);
         addBtn.addEventListener("click", showCreate);
-        var dirSelBtns = document.querySelectorAll(".btn-check");
-        for (var i = 0; i < dirSelBtns.length; i++) {
-          dirSelBtns[i].addEventListener("change", updateSelDir);
+        var dirSelGrps = document.querySelectorAll(".dir-grp");
+        var dirSelBtns = document.querySelectorAll(".dir-btn");
+        for (var i = 0; i < dirSelGrps.length; i++) {
+          dirSelGrps[i].addEventListener("change", updateSelDir);
+          dirSelBtns[i].addEventListener("dblclick", onDirDblClick);
         }
+        var dirSel
         document.getElementById("fileModal").addEventListener("click", clearSelDir);
 
         function getSelectedLoc() {
@@ -164,6 +167,24 @@
           }
           selectedFileBtn.checked = false;
           updateSelDir();
+        }
+
+        function onDirDblClick() {
+          const currentDir = "{{currentDirectory}}";
+          var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+          if (selectedFileBtn == null) {
+            return;
+          }
+          if (selectedFileBtn.classList.contains("readable")) {
+            var selDir = currentDir;
+            if (currentDir == "/") {
+              selDir += selectedFileBtn.value;
+            } else {
+              selDir += "/" + selectedFileBtn.value;
+            }
+
+            htmx.ajax('POST', '/ServerFileSelector', {target:'#fileModal', swap:'outerHTML', values:{currentDir: selDir, browseTargetId:'{{browseTargetId}}'}});
+          }
         }
       </script>
     </div>
