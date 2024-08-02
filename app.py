@@ -423,15 +423,19 @@ def chronoFileBrowser():
     leftSnapSplit = leftSnap.split('@')
     if len(leftSnapSplit) < 2:
         leftSnapDir = poolMnt + currentDir
+        lSnapName = "Current"
     else:
         leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
         leftSnapDir = os.path.join(poolMnt, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + currentDir)
+        lSnapName = leftSnapSplit[1]
     rightSnapSplit = rightSnap.split('@')
     if len(rightSnapSplit) < 2:
         rightSnapDir = poolMnt + currentDir
+        rSnapName = "Current"
     else:
         rightSnapMntExt = "" if len(rightSnapSplit[0].split('/')) < 2 else '/'.join(rightSnapSplit[0].split('/')[1:])
         rightSnapDir = os.path.join(poolMnt, rightSnapMntExt, ".zfs/snapshot", rightSnapSplit[1] + currentDir)
+        rSnapName = rightSnapSplit[1]
     
     leftSubDirs = []
     leftFiles = []
@@ -472,7 +476,7 @@ def chronoFileBrowser():
             files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
 
     return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
-                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, rightSnap=rightSnap, dirList=dirs.values(), fileList=files.values())
+                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, lSnapName=lSnapName, rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
 
 
 @app.route('/favicon.ico')

@@ -82,9 +82,10 @@
             curDir = event.detail;
         }
 
-        function loadBrowser(directory, browserSide) {
+        function loadBrowser(directory) {
             htmx.ajax('POST', '/ChronoFileBrowser', {target:"#dualBrowser", swap:'innerHTML', values:
                 {pool: '{{curPool}}', leftSnap: leftSnapName, rightSnap: rightSnapName, currentDir: directory}});
         }
+        loadBrowser("/");
     </script>
 </div>
