@@ -422,13 +422,13 @@ def chronoFileBrowser():
     poolMnt = storageStatus[selectedPool].mount
     leftSnapSplit = leftSnap.split('@')
     if len(leftSnapSplit) < 2:
-        leftSnapDir = poolMnt
+        leftSnapDir = poolMnt + currentDir
     else:
         leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
         leftSnapDir = os.path.join(poolMnt, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + currentDir)
     rightSnapSplit = rightSnap.split('@')
     if len(rightSnapSplit) < 2:
-        rightSnapDir = poolMnt
+        rightSnapDir = poolMnt + currentDir
     else:
         rightSnapMntExt = "" if len(rightSnapSplit[0].split('/')) < 2 else '/'.join(rightSnapSplit[0].split('/')[1:])
         rightSnapDir = os.path.join(poolMnt, rightSnapMntExt, ".zfs/snapshot", rightSnapSplit[1] + currentDir)

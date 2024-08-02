@@ -7,58 +7,79 @@
 
     <div class="dir-scroller" style="height: 30vh; overflow-y: scroll;">
         {% for file in dirList %}
-            <div class="row">
+        <div class="row">
+            <div class="col">
                 <input type="radio"
-                        class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
-                        name="subDirSelect" id="{{file.name}}" value="{{file.name}}" autocomplete="off">
-                <div class="col">
-                    <label class="btn btn-outline-primary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
-                            style="width: 100%;" for="{{file.name}}">
-                        {% if file.leftExists %}
-                            <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
-                        {% else %}
-                            <span>-</span><span class="float-end">-</span>
-                        {% endif %}
-                    </label>
-                </div>
-                <div class="col">
-                    <label class="btn btn-outline-primary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
-                            style="width: 100%;" for="{{file.name}}">
-                        {% if file.rightExists %}
-                            <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
-                        {% else %}
-                            <span>-</span><span class="float-end">-</span>
-                        {% endif %}
-                    </label>    
-                </div>
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-l" value="{{file.name}}" autocomplete="off">
+                {% if file.leftExists %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn disabled" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
             </div>
+            <div class="col">
+                <input type="radio"
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-r" value="{{file.name}}" autocomplete="off">
+                {% if file.rightExists %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn disabled" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+                </label>
+            </div>
+        </div>
         {% endfor %}
         {% for file in fileList %}
-            <div class="row">
+        <div class="row">
+            <div class="col">
                 <input type="radio"
-                        class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
-                        name="subDirSelect" id="{{file.name}}" value="{{file.name}}" autocomplete="off">
-                <div class="col">
-                    <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
-                            style="width: 100%;" for="{{file.name}}">
-                        {% if file.leftExists %}
-                            <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
-                        {% else %}
-                            <span>-</span><span class="float-end">-</span>
-                        {% endif %}
-                    </label>
-                </div>
-                <div class="col">
-                    <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
-                            style="width: 100%;" for="{{file.name}}">
-                        {% if file.rightExists %}
-                            <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
-                        {% else %}
-                            <span>-</span><span class="float-end">-</span>
-                        {% endif %}
-                    </label>
-                </div>
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-l" value="{{file.name}}" autocomplete="off">
+                {% if file.leftExists %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn disabled" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+                </label>
             </div>
+            <div class="col">
+                <input type="radio"
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-r" value="{{file.name}}" autocomplete="off">
+                {% if file.rightExists %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn disabled" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+                </label>
+            </div>
+        </div>
         {% endfor %}
     </div>
     <hr>
@@ -151,7 +172,6 @@
         }
 
         function loadSelDir() {
-            console.log("seen dblclick");
             const currentDir = "{{currentDirectory}}";
             var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
             if (selectedFileBtn == null) {
@@ -170,9 +190,9 @@
         }
 
         function loadDir(dir) {
-            var e = new CustomEvent("changeDir", {bubbles: true, detail: dir});
+            var e = new CustomEvent("changeDir", { bubbles: true, detail: dir });
             document.getElementById("chronoBrowser").dispatchEvent(e);
-            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoBrowser', swap: 'outerHTML', values: { currentDir: dir, pool: '{{pool}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}', browserSide:'{{browserSide}}' } });
+            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoBrowser', swap: 'outerHTML', values: { currentDir: dir, pool: '{{pool}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
         }
     </script>
 </div>
