@@ -1,0 +1,90 @@
+<div id="timeBrowser" class="mt-2 mb-2">
+    <div class="d-flex align-items-center">
+        <span class="fs-2 fw-bold">ChronoBrowser</span>
+        <div class="d-inline-block ms-auto">
+            <button id="updateButton"
+                class="btn btn-secondary"
+                hx-get="/UpdatedTimeBrowser?pool={{curPool}}"
+                hx-target="#timeBrowser"
+                hx-swap="outerHTML">
+                Update
+            </button>
+            <script>
+                var updateButton = document.getElementById("updateButton")
+                updateButton.addEventListener("click", indicateLoadingPage)
+            
+                function indicateLoadingPage() {
+                    document.getElementById("timeBrowser").style.display = "none"
+                }
+            </script>
+
+            <div class="dropdown d-inline-block">
+                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                Pool
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                    {% for pool in poolNames %}
+                        {% if curPool == pool %}
+                            <li><a class="dropdown-item active" href="/TimeBrowser?pool={{pool}}">{{pool}}</a></li>
+                        {% else %}
+                            <li><a class="dropdown-item" href="/TimeBrowser?pool={{pool}}">{{pool}}</a></li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <hr>
+
+    <div id="modalContainer"
+            class="modal modal-blur"
+            style="display: none"
+            aria-hidden="false"
+            tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+            <div class="modal-content"></div>
+        </div>
+    </div>
+    {% if toast != None %}
+        <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header bg-warning">
+                <strong class="me-auto">{{toastCause}}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">{{toast}}</div>
+        </div>
+    {% endif %}
+
+    <div id="snapshotBrowser" hx-post="/SnapshotBrowser" hx-trigger="load" hx-swap="innerHTML" hx-vals="js:{format:'table', pool: '{{curPool}}'}"></div>
+
+    <div id="dualBrowser"></div>
+
+    <script>
+        document.getElementById("snapshotBrowser").addEventListener("left-snap-select", selSnapLeft);
+        document.getElementById("snapshotBrowser").addEventListener("right-snap-select", selSnapRight);
+        document.getElementById("dualBrowser").addEventListener("changeDir", changeDir);
+
+        var curDir = "/";
+        var leftSnapName = "";
+        var rightSnapName = "";
+
+        function selSnapLeft() {
+            leftSnapName = event.detail;
+            loadBrowser(curDir, leftSnapName, "left");
+        }
+
+        function selSnapRight() {
+            rightSnapName = event.detail;
+            loadBrowser(curDir, rightSnapName, "right");
+        }
+
+        function changeDir() {
+            curDir = event.detail;
+        }
+
+        function loadBrowser(directory, browserSide) {
+            htmx.ajax('POST', '/ChronoFileBrowser', {target:"#dualBrowser", swap:'innerHTML', values:
+                {pool: '{{curPool}}', leftSnap: leftSnapName, rightSnap: rightSnapName, currentDir: directory}});
+        }
+    </script>
+</div>

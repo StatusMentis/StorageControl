@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import os
 from pathlib import Path
-from typing import List
+from typing import Dict, List
 from MonitorJob.sharedSummaryClasses import DATA_UNITS
 
 @dataclass
@@ -15,6 +15,24 @@ class DirectoryInfo:
 class FileInfo:
     name: str
     size: str
+
+@dataclass
+class CompDirInfo:
+    name: str
+    leftExists: bool
+    rightExists: bool
+    leftSize: str
+    rightSize: str
+    readable: bool
+    writeable: bool
+
+@dataclass
+class CompFileInfo:
+    name: str
+    leftExists: bool
+    rightExists: bool
+    leftSize: str
+    rightSize: str
 
 class SysInterface:
     def getDirectoriesIn(parentDir: str) -> List[str]:

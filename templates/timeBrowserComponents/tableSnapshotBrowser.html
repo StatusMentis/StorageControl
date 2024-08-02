@@ -1,0 +1,53 @@
+
+
+<style>
+    .table-container {
+        overflow-x: scroll;
+
+    }
+</style>
+<h4 style="text-align:center">Snapshots of {{curPool}}</h4>
+<div class="table-container">
+    <table class="table table-striped table-bordered">
+        <thead class="table-dark">
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Created</th>
+                <th scope="col">Origin</th>
+                <th scope="col">Unique</th>
+                <th scope="col">Refer</th>
+                <th style="min-width: 165px; width: 165px"></th>
+            </tr>
+        </thead>
+        <tbody class="align-middle">
+            {% for snap in snapshots %}
+                <tr>
+                    <th scope="row">{{snap.name}}</th>
+                    <td>{{snap.creationTime}}</td>
+                    {% if snap.origin == "" %}
+                        <td>/</td>
+                    {% else %}
+                        <td>{{snap.origin}}</td>
+                    {% endif %}
+                    <td>{{snap.usedStr}}</td>
+                    <td>{{snap.referStr}}</td>
+                    <td>
+                        <button class="btn btn-secondary" id="{{snap.name}}-lSelBtn">Left</button>
+                        <button class="btn btn-secondary" id="{{snap.name}}-rSelBtn">Right</button>
+                        <script>
+                            var lSelBtn = document.getElementById("{{snap.name}}-lSelBtn").addEventListener("click", () => {
+                                var e = new CustomEvent("left-snap-select", {bubbles: true, detail: '{{curPool}}{{snap.origin}}@{{snap.name}}'});
+                                document.getElementById("{{snap.name}}-lSelBtn").dispatchEvent(e);
+                            });
+
+                            var lSelBtn = document.getElementById("{{snap.name}}-rSelBtn").addEventListener("click", () => {
+                                var e = new CustomEvent("right-snap-select", {bubbles: true, detail: '{{curPool}}{{snap.origin}}@{{snap.name}}'});
+                                document.getElementById("{{snap.name}}-rSelBtn").dispatchEvent(e);
+                            });
+                        </script>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

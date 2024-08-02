@@ -6,7 +6,7 @@ from flask import Flask, Response, render_template, request, redirect, send_from
 
 from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
-from sysInterface import SysInterface
+from sysInterface import CompDirInfo, CompFileInfo, SysInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
@@ -386,6 +386,93 @@ def downloadBackupFile():
             yield line
     return app.response_class(generateBackupStream(), mimetype='application/gzip')
 
+
+
+@app.route("/TimeBrowser")
+def timeBrowser():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/timeBrowserTemplate.html", page="TimeBrowser", pool=selectedPool)
+
+@app.route("/PoolTimeBrowser")
+def poolTimeBrowser():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/timeBrowserComponents/timeBrowser.html", curPool=selectedPool, poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
+
+@app.route("/UpdatedTimeBrowser")
+def updatedTimeBrowser():
+    zfsHandler.updateStorageStatus(False)
+    return poolTimeBrowser()
+
+@app.route("/SnapshotBrowser", methods = ["POST"])
+def snapshotBrowser():
+    selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
+    storageStatus = zfsHandler.getStorageStatus()
+    snapshots = storageStatus[selectedPool].snapshots
+    return render_template("templates/timeBrowserComponents/tableSnapshotBrowser.html", curPool=selectedPool,
+                           snapshots=snapshots)
+
+@app.route('/ChronoFileBrowser', methods=['POST'])
+def chronoFileBrowser():
+    storageStatus = zfsHandler.getStorageStatus()
+    selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
+    leftSnap = request.form.get("leftSnap", "")
+    rightSnap = request.form.get("rightSnap", "")
+    currentDir = request.form.get("currentDir")
+
+    poolMnt = storageStatus[selectedPool].mount
+    leftSnapSplit = leftSnap.split('@')
+    if len(leftSnapSplit) < 2:
+        leftSnapDir = poolMnt
+    else:
+        leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
+        leftSnapDir = os.path.join(poolMnt, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + currentDir)
+    rightSnapSplit = rightSnap.split('@')
+    if len(rightSnapSplit) < 2:
+        rightSnapDir = poolMnt
+    else:
+        rightSnapMntExt = "" if len(rightSnapSplit[0].split('/')) < 2 else '/'.join(rightSnapSplit[0].split('/')[1:])
+        rightSnapDir = os.path.join(poolMnt, rightSnapMntExt, ".zfs/snapshot", rightSnapSplit[1] + currentDir)
+    
+    leftSubDirs = []
+    leftFiles = []
+    try:
+        leftSubDirs = SysInterface.getDirectoryInfoIn(leftSnapDir)
+        leftFiles = SysInterface.getFileInfoIn(leftSnapDir)
+    except:
+        pass
+
+    rightSubDirs = []
+    rightFiles = []
+    try:
+        rightSubDirs = SysInterface.getDirectoryInfoIn(rightSnapDir)
+        rightFiles = SysInterface.getFileInfoIn(rightSnapDir)
+    except:
+        pass
+
+    dirs = {}
+    for file in leftSubDirs:
+        dirs[file.name] = CompDirInfo(file.name, True, False, file.size, "", file.readable, file.writeable)
+    for file in rightSubDirs:
+        if file.name in dirs.keys():
+            dirs[file.name].rightExists = True
+            dirs[file.name].rightSize = file.size
+            dirs[file.name].readble = dirs[file.name].readable or file.readable
+            dirs[file.name].writeable = dirs[file.name].writeable or file.writeable
+        else:
+            dirs[file.name] = CompDirInfo(file.name, False, True, "", file.size, file.readable, file.writeable)
+
+    files = {}
+    for file in leftFiles:
+        files[file.name] = CompFileInfo(file.name, True, False, file.size, "")
+    for file in rightFiles:
+        if file.name in files.keys():
+            files[file.name].rightExists = True
+            files[file.name].rightSize = file.size
+        else:
+            files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
+
+    return render_template("/templates/timeBrowserComponents/chronoFileBrowser.html",
+                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, rightSnap=rightSnap, dirList=dirs.values(), fileList=files.values())
 
 
 @app.route('/favicon.ico')
