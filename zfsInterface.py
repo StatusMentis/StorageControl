@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 import datetime
 import logging
 import math
+import os
 import pickle, subprocess, time
 from dateutil import parser
 from pathlib import Path
@@ -236,6 +237,15 @@ class ZfsInterface:
             if snap.name == name:
                 return snap
         return None
+    
+    def getDirInSnapshot(self, pool, snapName, dir):
+        poolMnt = self.storageStatus[pool].mount
+        leftSnapSplit = snapName.split('@')
+        if len(leftSnapSplit) < 2:
+            return poolMnt + dir
+        else:
+            leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
+            return os.path.join(poolMnt, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + dir)
     
     def parseBackupHosts(self):
         hostsFile = Path(self.workspace + "/backupHosts.pkl")

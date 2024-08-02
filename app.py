@@ -6,7 +6,7 @@ from flask import Flask, Response, render_template, request, redirect, send_from
 
 from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
-from sysInterface import CompDirInfo, CompFileInfo, SysInterface
+from sysInterface import SysInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
@@ -396,7 +396,8 @@ def chronoBrowser():
 @app.route("/PoolChronoBrowser")
 def poolChronoBrowser():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=selectedPool, poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
+    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=selectedPool,
+                           poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
@@ -413,70 +414,23 @@ def snapshotBrowser():
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
 def chronoFileBrowser():
-    storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
     leftSnap = request.form.get("leftSnap", "")
     rightSnap = request.form.get("rightSnap", "")
     currentDir = request.form.get("currentDir")
 
-    poolMnt = storageStatus[selectedPool].mount
-    leftSnapSplit = leftSnap.split('@')
-    if len(leftSnapSplit) < 2:
-        leftSnapDir = poolMnt + currentDir
-        lSnapName = "Current"
-    else:
-        leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
-        leftSnapDir = os.path.join(poolMnt, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + currentDir)
-        lSnapName = leftSnapSplit[1]
-    rightSnapSplit = rightSnap.split('@')
-    if len(rightSnapSplit) < 2:
-        rightSnapDir = poolMnt + currentDir
-        rSnapName = "Current"
-    else:
-        rightSnapMntExt = "" if len(rightSnapSplit[0].split('/')) < 2 else '/'.join(rightSnapSplit[0].split('/')[1:])
-        rightSnapDir = os.path.join(poolMnt, rightSnapMntExt, ".zfs/snapshot", rightSnapSplit[1] + currentDir)
-        rSnapName = rightSnapSplit[1]
+    lSnapName = leftSnap.split('@')[1] if '@' in leftSnap else "Current"
+    leftSnapDir = zfsHandler.getDirInSnapshot(selectedPool, leftSnap, currentDir)
+    rSnapName = rightSnap.split('@')[1] if '@' in rightSnap else "Current"
+    rightSnapDir = zfsHandler.getDirInSnapshot(selectedPool, rightSnap, currentDir)
     
-    leftSubDirs = []
-    leftFiles = []
-    try:
-        leftSubDirs = SysInterface.getDirectoryInfoIn(leftSnapDir)
-        leftFiles = SysInterface.getFileInfoIn(leftSnapDir)
-    except:
-        pass
-
-    rightSubDirs = []
-    rightFiles = []
-    try:
-        rightSubDirs = SysInterface.getDirectoryInfoIn(rightSnapDir)
-        rightFiles = SysInterface.getFileInfoIn(rightSnapDir)
-    except:
-        pass
-
-    dirs = {}
-    for file in leftSubDirs:
-        dirs[file.name] = CompDirInfo(file.name, True, False, file.size, "", file.readable, file.writeable)
-    for file in rightSubDirs:
-        if file.name in dirs.keys():
-            dirs[file.name].rightExists = True
-            dirs[file.name].rightSize = file.size
-            dirs[file.name].readble = dirs[file.name].readable or file.readable
-            dirs[file.name].writeable = dirs[file.name].writeable or file.writeable
-        else:
-            dirs[file.name] = CompDirInfo(file.name, False, True, "", file.size, file.readable, file.writeable)
-
-    files = {}
-    for file in leftFiles:
-        files[file.name] = CompFileInfo(file.name, True, False, file.size, "")
-    for file in rightFiles:
-        if file.name in files.keys():
-            files[file.name].rightExists = True
-            files[file.name].rightSize = file.size
-        else:
-            files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
+    leftDirInfo, leftFileInfo = SysInterface.getDirContents(leftSnapDir)
+    rightDirInfo, rightFileInfo = SysInterface.getDirContents(rightSnapDir)
+    dirs, files = SysInterface.compareDirAndFiles(leftDirInfo, rightDirInfo, leftFileInfo, rightFileInfo)
 
     return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
-                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, lSnapName=lSnapName, rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
+                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, lSnapName=lSnapName,
+                           rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
 
 
 @app.route('/favicon.ico')
