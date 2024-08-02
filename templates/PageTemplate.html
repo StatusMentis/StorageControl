@@ -81,6 +81,13 @@
                 <a class="nav-link" href="/Backups?pool={{pool}}">Backups</a>
                 {% endif %}
               </li>
+              <li class="nav-item">
+                {% if page == "ChronoBrowser" %}
+                <a class="nav-link active" aria-current="page" href="/ChronoBrowser">ChronoBrowser</a>
+                {% else %}
+                <a class="nav-link" href="/ChronoBrowser?pool={{pool}}">ChronoBrowser</a>
+                {% endif %}
+              </li>
             </ul>
           </div>
         </div>

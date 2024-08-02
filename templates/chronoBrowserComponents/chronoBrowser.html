@@ -1,11 +1,11 @@
-<div id="timeBrowser" class="mt-2 mb-2">
+<div id="chronoBrowser" class="mt-2 mb-2">
     <div class="d-flex align-items-center">
         <span class="fs-2 fw-bold">ChronoBrowser</span>
         <div class="d-inline-block ms-auto">
             <button id="updateButton"
                 class="btn btn-secondary"
-                hx-get="/UpdatedTimeBrowser?pool={{curPool}}"
-                hx-target="#timeBrowser"
+                hx-get="/UpdatedChronoBrowser?pool={{curPool}}"
+                hx-target="#chronoBrowser"
                 hx-swap="outerHTML">
                 Update
             </button>
@@ -14,7 +14,7 @@
                 updateButton.addEventListener("click", indicateLoadingPage)
             
                 function indicateLoadingPage() {
-                    document.getElementById("timeBrowser").style.display = "none"
+                    document.getElementById("chronoBrowser").style.display = "none"
                 }
             </script>
 
@@ -25,9 +25,9 @@
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
                     {% for pool in poolNames %}
                         {% if curPool == pool %}
-                            <li><a class="dropdown-item active" href="/TimeBrowser?pool={{pool}}">{{pool}}</a></li>
+                            <li><a class="dropdown-item active" href="/ChronoBrowser?pool={{pool}}">{{pool}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" href="/TimeBrowser?pool={{pool}}">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/ChronoBrowser?pool={{pool}}">{{pool}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>

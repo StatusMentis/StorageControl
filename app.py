@@ -388,27 +388,27 @@ def downloadBackupFile():
 
 
 
-@app.route("/TimeBrowser")
-def timeBrowser():
+@app.route("/ChronoBrowser")
+def chronoBrowser():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/timeBrowserTemplate.html", page="TimeBrowser", pool=selectedPool)
+    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", pool=selectedPool)
 
-@app.route("/PoolTimeBrowser")
-def poolTimeBrowser():
+@app.route("/PoolChronoBrowser")
+def poolChronoBrowser():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/timeBrowserComponents/timeBrowser.html", curPool=selectedPool, poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
+    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=selectedPool, poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
 
-@app.route("/UpdatedTimeBrowser")
-def updatedTimeBrowser():
+@app.route("/UpdatedChronoBrowser")
+def updatedChronoBrowser():
     zfsHandler.updateStorageStatus(False)
-    return poolTimeBrowser()
+    return poolChronoBrowser()
 
 @app.route("/SnapshotBrowser", methods = ["POST"])
 def snapshotBrowser():
     selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
     storageStatus = zfsHandler.getStorageStatus()
     snapshots = storageStatus[selectedPool].snapshots
-    return render_template("templates/timeBrowserComponents/tableSnapshotBrowser.html", curPool=selectedPool,
+    return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=selectedPool,
                            snapshots=snapshots)
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
@@ -471,7 +471,7 @@ def chronoFileBrowser():
         else:
             files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
 
-    return render_template("/templates/timeBrowserComponents/chronoFileBrowser.html",
+    return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
                            currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, rightSnap=rightSnap, dirList=dirs.values(), fileList=files.values())
 
 

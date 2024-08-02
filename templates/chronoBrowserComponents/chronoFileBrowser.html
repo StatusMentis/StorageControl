@@ -1,4 +1,4 @@
-<div id="chronoBrowser">
+<div id="chronoFileBrowser">
     <div class="d-flex">
         <span class="flex-fill">{{currentDirectory}}<span id="path-preview" style="color:#0d6efd"></span></span>
         <button class="btn" id="upDirBtn">..</button>
@@ -105,7 +105,7 @@
             dirSelBtns[i].addEventListener("dblclick", loadSelDir);
         }
         var dirSel
-        document.getElementById("chronoBrowser").addEventListener("click", clearSelDir);
+        document.getElementById("chronoFileBrowser").addEventListener("click", clearSelDir);
 
         function getSelectedLoc() {
             const currentDir = "{{currentDirectory}}";
@@ -191,8 +191,8 @@
 
         function loadDir(dir) {
             var e = new CustomEvent("changeDir", { bubbles: true, detail: dir });
-            document.getElementById("chronoBrowser").dispatchEvent(e);
-            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoBrowser', swap: 'outerHTML', values: { currentDir: dir, pool: '{{pool}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
+            document.getElementById("chronoFileBrowser").dispatchEvent(e);
+            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoFileBrowser', swap: 'outerHTML', values: { currentDir: dir, pool: '{{pool}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
         }
     </script>
 </div>
