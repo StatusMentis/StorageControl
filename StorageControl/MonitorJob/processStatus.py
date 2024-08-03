@@ -1,7 +1,6 @@
 import sys
 import pickle
 from typing import Dict
-from generateStatusGraphics import genUsageDonutCharts
 from CommandParsers.ZfsListParser import ZfsListParser
 from CommandParsers.ZPoolStatusParser import ZPoolStatusParser
 from CommandParsers.DuParser import PoolDuParser

@@ -12,7 +12,7 @@ import sys
 from os import path
 
 from MonitorJob import sharedSummaryClasses
-from errorHistory import StatusHistory
+from StorageControl.errorHistory import StatusHistory
 sys.path.append(path.abspath("MonitorJob"))
 from MonitorJob.CommandParsers.ZfsSnapshotParser import SnapshotParser
 from MonitorJob.CommandParsers.ZfsListParser import ZfsListParser

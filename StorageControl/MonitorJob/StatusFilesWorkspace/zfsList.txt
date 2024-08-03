@@ -1,0 +1,4 @@
+NAME                        USED  AVAIL     REFER  ORIGIN                MOUNTPOINT
+DeepStorage                2.46T  7.99T     2.44T  -                     /DeepStorage
+MirroredStorage            51.0G   848G     50.6G  -                     /MirroredStorage
+MirroredStorage/InitClone   616K   848G     32.8G  MirroredStorage@Init  /MirroredStorage/InitClone

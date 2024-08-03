@@ -1,7 +1,7 @@
 import logging
 import os
 
-from errorHistory import StatusHistory
+from StorageControl.errorHistory import StatusHistory
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
 from rsaUtil import RSAUtil
