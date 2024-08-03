@@ -1,0 +1,200 @@
+<div id="chronoFileBrowser">
+    <div class="d-flex justify-content-between align-items-end">
+        <span style="width:15vw; font-weight:bold">{{lSnapName}}</span>
+        <div class="d-flex ps-3 pe-2 align-items-center" style="min-width:30vw; max-width:70vw; border: 1px; border-style: solid; border-radius: 2em">
+            <div class="flex-fill align-items-center" style="vertical-align:middle">{{currentDirectory}}<span id="path-preview" style="color:#0d6efd"></span></div>
+            <button class="btn" id="upDirBtn">..</button>
+        </div>
+        <span style="width:15vw; text-align:right; font-weight:bold">{{rSnapName}}</span>
+    </div>
+
+    <div class="dir-scroller mt-1 mb-1" style="height: 30vh; overflow-y: scroll; overflow-x:hidden; border: 1px; border-style: solid none">
+        {% for file in dirList %}
+        <div class="row flex-nowrap">
+            <div class="col">
+                <input type="radio"
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-l" value="{{file.name}}" autocomplete="off">
+                {% if file.leftExists %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn disabled" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+            </div>
+            <div class="col">
+                <input type="radio"
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-r" value="{{file.name}}" autocomplete="off">
+                {% if file.rightExists %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-primary border-0 text-start dir-btn disabled" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+                </label>
+            </div>
+        </div>
+        {% endfor %}
+        {% for file in fileList %}
+        <div class="row">
+            <div class="col">
+                <input type="radio"
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-l" value="{{file.name}}" autocomplete="off">
+                {% if file.leftExists %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn disabled" id="left-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-l">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+                </label>
+            </div>
+            <div class="col">
+                <input type="radio"
+                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
+                    name="subDirSelect" id="{{file.name}}-r" value="{{file.name}}" autocomplete="off">
+                {% if file.rightExists %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
+                </label>
+                {% else %}
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn disabled" id="right-{{file.name}}-btn"
+                    style="width: 100%;" for="{{file.name}}-r">
+                    <span>-</span><span class="float-end">-</span>
+                </label>
+                {% endif %}
+                </label>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+
+    <div class="d-flex">
+        <button id="openFileLoc" type="button" class="me-auto btn btn-secondary">Open</button>
+    </div>
+
+
+    <script>
+        var upBtn = document.getElementById("upDirBtn");
+        var openBtn = document.getElementById("openFileLoc")
+
+        upBtn.addEventListener("click", goUpDir);
+        openBtn.addEventListener("click", loadSelDir);
+        var dirSelGrps = document.querySelectorAll(".dir-grp");
+        for (var i = 0; i < dirSelGrps.length; i++) {
+            dirSelGrps[i].addEventListener("change", updateSelDir);
+        }
+        var dirSelBtns = document.querySelectorAll(".dir-btn");
+        for (var i = 0; i < dirSelBtns.length; i++) {
+            dirSelBtns[i].addEventListener("dblclick", loadSelDir);
+        }
+        var dirSel
+        document.getElementById("chronoFileBrowser").addEventListener("click", clearSelDir);
+
+        function getSelectedLoc() {
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            if (selectedFileBtn == null) {
+                return currentDir;
+            }
+
+            if (currentDir == "/") {
+                return currentDir + selectedFileBtn.value;
+            } else {
+                return currentDir + "/" + selectedFileBtn.value;
+            }
+        }
+
+
+        function goUpDir() {
+            const currentDir = "{{currentDirectory}}";
+            if (currentDir == "/") {
+                return;
+            }
+
+            var splitDirString = currentDir.split("/");
+            splitDirString.pop();
+            var aboveDir = splitDirString.join("/");
+            if (aboveDir.length == 0) {
+                aboveDir = "/";
+            }
+            loadDir(aboveDir);
+        }
+
+        function updateSelDir() {
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            if (selectedFileBtn == null) {
+                var defaultWriteable = "{{writeable}}" == "True";
+                setSelectionReadable(false);
+                document.getElementById("path-preview").textContent = "";
+                return;
+            }
+            setSelectionReadable(selectedFileBtn.classList.contains("readable"));
+            if (currentDir.endsWith("/")) {
+                document.getElementById("path-preview").textContent = selectedFileBtn.value;
+            } else {
+                document.getElementById("path-preview").textContent = "/" + selectedFileBtn.value;
+            }
+        }
+        updateSelDir();
+
+        function setSelectionReadable(isReadable) {
+            document.getElementById("openFileLoc").disabled = !isReadable;
+        }
+
+        function clearSelDir() {
+            if (event.target.tagName != "DIV") {
+                return;
+            }
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            if (selectedFileBtn == null) {
+                return;
+            }
+            selectedFileBtn.checked = false;
+            updateSelDir();
+        }
+
+        function loadSelDir() {
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            if (selectedFileBtn == null) {
+                return;
+            }
+            if (selectedFileBtn.classList.contains("readable")) {
+                var selDir = currentDir;
+                if (currentDir == "/") {
+                    selDir += selectedFileBtn.value;
+                } else {
+                    selDir += "/" + selectedFileBtn.value;
+                }
+
+                loadDir(selDir)
+            }
+        }
+
+        function loadDir(dir) {
+            var e = new CustomEvent("changeDir", { bubbles: true, detail: dir });
+            document.getElementById("chronoFileBrowser").dispatchEvent(e);
+            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoFileBrowser', swap: 'outerHTML', values: { currentDir: dir, pool: '{{pool}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
+        }
+    </script>
+</div>

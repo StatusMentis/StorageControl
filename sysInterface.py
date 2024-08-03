@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import os
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Tuple
 from MonitorJob.sharedSummaryClasses import DATA_UNITS
 
 @dataclass
@@ -15,6 +15,24 @@ class DirectoryInfo:
 class FileInfo:
     name: str
     size: str
+
+@dataclass
+class CompDirInfo:
+    name: str
+    leftExists: bool
+    rightExists: bool
+    leftSize: str
+    rightSize: str
+    readable: bool
+    writeable: bool
+
+@dataclass
+class CompFileInfo:
+    name: str
+    leftExists: bool
+    rightExists: bool
+    leftSize: str
+    rightSize: str
 
 class SysInterface:
     def getDirectoriesIn(parentDir: str) -> List[str]:
@@ -65,3 +83,41 @@ class SysInterface:
     
     def createDir(parentDir: str, newDirName: str):
         Path(os.path.join(parentDir, newDirName)).mkdir()
+
+    def getDirContents(path: str) -> Tuple[List[DirectoryInfo], List[FileInfo]]:
+        contentDirs = []
+        contentFiles = []
+        try:
+            contentDirs = SysInterface.getDirectoryInfoIn(path)
+            contentFiles = SysInterface.getFileInfoIn(path)
+        except:
+            pass
+        return contentDirs, contentFiles
+
+    def compareDirAndFiles(leftSubDirs: List[DirectoryInfo], rightSubDirs: List[DirectoryInfo],
+                           leftFiles: List[FileInfo], rightFiles: List[FileInfo]) \
+                            -> Tuple[Dict[str, CompDirInfo], Dict[str, CompFileInfo]]:
+        dirs = {}
+        for file in leftSubDirs:
+            dirs[file.name] = CompDirInfo(file.name, True, False, file.size, "", file.readable, file.writeable)
+        for file in rightSubDirs:
+            if file.name in dirs.keys():
+                dirs[file.name].rightExists = True
+                dirs[file.name].rightSize = file.size
+                dirs[file.name].readble = dirs[file.name].readable or file.readable
+                dirs[file.name].writeable = dirs[file.name].writeable or file.writeable
+            else:
+                dirs[file.name] = CompDirInfo(file.name, False, True, "", file.size, file.readable, file.writeable)
+
+        files = {}
+        for file in leftFiles:
+            files[file.name] = CompFileInfo(file.name, True, False, file.size, "")
+        for file in rightFiles:
+            if file.name in files.keys():
+                files[file.name].rightExists = True
+                files[file.name].rightSize = file.size
+            else:
+                files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
+
+        return dirs, files
+    

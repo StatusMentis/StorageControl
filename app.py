@@ -388,6 +388,51 @@ def downloadBackupFile():
 
 
 
+@app.route("/ChronoBrowser")
+def chronoBrowser():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", pool=selectedPool)
+
+@app.route("/PoolChronoBrowser")
+def poolChronoBrowser():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=selectedPool,
+                           poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
+
+@app.route("/UpdatedChronoBrowser")
+def updatedChronoBrowser():
+    zfsHandler.updateStorageStatus(False)
+    return poolChronoBrowser()
+
+@app.route("/SnapshotBrowser", methods = ["POST"])
+def snapshotBrowser():
+    selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
+    storageStatus = zfsHandler.getStorageStatus()
+    snapshots = storageStatus[selectedPool].snapshots
+    return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=selectedPool,
+                           snapshots=snapshots)
+
+@app.route('/ChronoFileBrowser', methods=['POST'])
+def chronoFileBrowser():
+    selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
+    leftSnap = request.form.get("leftSnap", "")
+    rightSnap = request.form.get("rightSnap", "")
+    currentDir = request.form.get("currentDir")
+
+    lSnapName = leftSnap.split('@')[1] if '@' in leftSnap else "Current"
+    leftSnapDir = zfsHandler.getDirInSnapshot(selectedPool, leftSnap, currentDir)
+    rSnapName = rightSnap.split('@')[1] if '@' in rightSnap else "Current"
+    rightSnapDir = zfsHandler.getDirInSnapshot(selectedPool, rightSnap, currentDir)
+    
+    leftDirInfo, leftFileInfo = SysInterface.getDirContents(leftSnapDir)
+    rightDirInfo, rightFileInfo = SysInterface.getDirContents(rightSnapDir)
+    dirs, files = SysInterface.compareDirAndFiles(leftDirInfo, rightDirInfo, leftFileInfo, rightFileInfo)
+
+    return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
+                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, lSnapName=lSnapName,
+                           rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
+
+
 @app.route('/favicon.ico')
 def favicon():
     return send_from_directory(os.path.join(app.root_path, 'static'), 'favicon.ico')
