@@ -1,10 +1,10 @@
-Source: chronobrowser
+Source: storagecontrol
 X-Python3-Version: >= 3.10
 Build-Depends: python3-all, debhelper, dh-python
 Maintainer: Z G <zg@statusmentis.org>
 
-Package: chronobrowser
+Package: storagecontrol
 Architecture: all
-Depends: ${python:Depends}, ${misc:Depends}, python3-all, dh-python
+Depends: ${python:Depends}, ${misc:Depends}, zfsutils-linux (>=2.2.0), gzip, openssh-client
 Description: Storage Management Control Server
   A web server for management of storage pools over LAN in the browser

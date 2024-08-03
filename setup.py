@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-    name='chronobrowser',
+    name='storagecontrol',
     version='0.1',
     packages=find_packages("./.."),
     install_requires=[
@@ -12,8 +12,8 @@ setup(
     ],
     entry_points={
         'console_scripts': [
-            'ChronoBrowserServe = StorageControl.wsgi:main',
-            'ChronoBrowserUpdate = StorageControl.updateStatus:main'
+            'StorageControlServe = StorageControl.wsgi:main',
+            'StorageControlUpdate = StorageControl.updateStatus:main'
         ],
     }
 )

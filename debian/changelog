@@ -1,4 +1,4 @@
-chronobrowser (0.1) UNRELEASED; urgency=low
+storagecontrol (0.1) UNRELEASED; urgency=low
 
     * Initial release.
     * Debian packaging test.
