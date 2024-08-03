@@ -1,11 +1,9 @@
 # Runtime generated files and logging
-MonitorJob/StatusFilesWorkspace/
+StorageControl/MonitorJob/StatusFilesWorkspace/
 *nohup.out
 
 # Bytecode
-MonitorJob/__pycache__/
-MonitorJob/CommandParsers/__pycache__/
-__pycache__
+*__pycache__
 
 # Development
 .vscode

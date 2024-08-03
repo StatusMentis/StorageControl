@@ -1,9 +1,0 @@
-NAME                                  USED     REFER  CREATION
-DeepStorage@Init                     21.1G     72.4G  Sun Jan 21 20:08 2024
-DeepStorage@6-22-24                  2.38M     2.23T  Sat Jun 22 17:18 2024
-DeepStorage@8-1-24                   2.29M     2.44T  Thu Aug  1 17:33 2024
-MirroredStorage@Init                  105M     32.8G  Sun Jan 21 20:08 2024
-MirroredStorage@6-25-24              83.8M     50.6G  Tue Jun 25  0:40 2024
-MirroredStorage@8-1-24               53.9M     50.6G  Thu Aug  1 17:05 2024
-MirroredStorage@8-2-24               53.9M     50.6G  Fri Aug  2 17:41 2024
-MirroredStorage/InitClone@CloneSnap   168K     32.8G  Thu Aug  1 15:08 2024

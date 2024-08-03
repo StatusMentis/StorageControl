@@ -1,3 +1,0 @@
-NAME              SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
-DeepStorage      14.5T  3.38T  11.2T        -         -     0%    23%  1.00x    ONLINE  -
-MirroredStorage   928G  51.0G   877G        -         -     0%     5%  1.00x    ONLINE  -
