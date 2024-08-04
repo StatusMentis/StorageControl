@@ -1,0 +1,28 @@
+from setuptools import setup, find_packages
+from setuptools.command.install import install
+import shutil
+
+class PostInstBehavior(install):
+    def copyPostInst(self):
+        install.run(self)
+        shutil.copyfile("./debian/postinst", "./debian/storagecontrol/DEBIAN/postinst")
+
+setup(
+    name='storagecontrol',
+    version='0.1',
+    packages=find_packages(),
+    install_requires=[
+        'Flask>=2.0.0',
+        'gunicorn>=22.0.0',
+        'python-dateutil>=2.9.0.post0',
+        'pycryptodome>=3.20.0'
+    ],
+    entry_points={
+        'console_scripts': [
+            'StorageControlServe = StorageControl.wsgi:main',
+            'StorageControlUpdate = StorageControl.updateStatus:main'
+        ],
+    },
+    package_data={'StorageControl':['StorageControl/templates', 'StorageControl/static']},
+    cmdclass={'install': PostInstBehavior}
+)

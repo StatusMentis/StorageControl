@@ -1,11 +1,10 @@
 import sys
 import pickle
 from typing import Dict
-from generateStatusGraphics import genUsageDonutCharts
-from CommandParsers.ZfsListParser import ZfsListParser
-from CommandParsers.ZPoolStatusParser import ZPoolStatusParser
-from CommandParsers.DuParser import PoolDuParser
-from CommandParsers.ZfsSnapshotParser import SnapshotParser
+from ZfsListParser import ZfsListParser
+from ZPoolStatusParser import ZPoolStatusParser
+from DuParser import PoolDuParser
+from ZfsSnapshotParser import SnapshotParser
 from sharedSummaryClasses import PoolSummary
 
 def failurePresent(statuses: Dict[str, PoolSummary]) -> bool:
@@ -21,10 +20,7 @@ def diskSpaceCritical(statuses: Dict[str, PoolSummary]) -> bool:
             return True
     return False
 
-if __name__ == "__main__":
-    workspace = sys.argv[1]
-    runDU = sys.argv[2]
-
+def process(workspace: str, runDU: str):
     statusParser = ZPoolStatusParser(workspace + "/status.txt")
     usageParser = ZfsListParser(workspace + "/zfsList.txt")
     snapshotParser = SnapshotParser(workspace + "/snapshots.txt")
@@ -61,8 +57,11 @@ if __name__ == "__main__":
         pickle.dump(poolSummaries, f)
 
     if failurePresent(poolSummaries):
-        exit(2)
+        return 2
     elif diskSpaceCritical(poolSummaries):
-        exit(3)
+        return 3
     else:
-        exit(0)
+        return 0
+
+if __name__ == "__main__":
+    exit(process(sys.argv[1], sys.argv[2]))

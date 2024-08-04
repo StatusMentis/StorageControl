@@ -1,0 +1,7 @@
+#!/usr/bin/make -f
+DH_VERBOSE=1
+
+export PYBUILD_NAME=storagecontrol
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild

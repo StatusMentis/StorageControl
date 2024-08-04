@@ -1,8 +1,8 @@
 from dataclasses import dataclass
-import os
+import os, logging, shutil
 from pathlib import Path
 from typing import Dict, List, Tuple
-from MonitorJob.sharedSummaryClasses import DATA_UNITS
+from sharedSummaryClasses import DATA_UNITS
 
 @dataclass
 class DirectoryInfo:
@@ -34,7 +34,44 @@ class CompFileInfo:
     leftSize: str
     rightSize: str
 
+command_binds_populated = False
+command_binds = {}
+
 class SysInterface:
+    def checkServerVarPathAndPermissions(varPath: str) -> bool:
+        vp = Path(varPath)
+        if not vp.exists():
+            try:
+                vp.mkdir()
+            except:
+                logging.error("Workspace " + varPath + " does not exist and failed to create it")
+                return False
+        if not Path(varPath).is_dir():
+            logging.error("Workspace " + varPath + " is not a directory")
+            return False
+        if not (SysInterface.getCreatePermission(varPath) and SysInterface.getReadPermission(varPath)):
+            logging.error("Workspace " + varPath + " does not have read and write permissions")
+            return False
+        return True
+    
+    def checkExpectedExecutables() -> bool:
+        commands = ['zfs', 'zpool', 'ssh', 'gzip', 'sudo', 'id', 'du']
+        zfsLoc = shutil.which('zfs')
+        command_binds['zfs'] = zfsLoc
+        for command in commands:
+            loc = shutil.which(command)
+            if loc is None:
+                logging.error("Required command '" + command + "' not found")
+                return False
+            command_binds[command] = loc
+        command_binds_populated = True
+        return True
+
+    def getCommandLoc(command: str) -> str:
+        if not command_binds_populated:
+            SysInterface.checkExpectedExecutables()
+        return command_binds.get(command, None)
+
     def getDirectoriesIn(parentDir: str) -> List[str]:
         dirNames = [f for f in os.listdir(parentDir) if Path(os.path.join(parentDir, f)).is_dir()]
         return dirNames

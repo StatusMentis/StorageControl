@@ -8,13 +8,22 @@ from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
 from sysInterface import SysInterface
 
+varPath = "/var/lib/storagecontrol"
+if not SysInterface.checkServerVarPathAndPermissions(varPath):
+    exit(1)
+if not SysInterface.checkExpectedExecutables():
+    exit(1)
+
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
-eventHistory: StatusHistory = StatusHistory(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
-zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'), eventHistory)
+eventHistory: StatusHistory = StatusHistory(varPath)
+zfsHandler: ZfsInterface = ZfsInterface(varPath, eventHistory)
 passwordHandler: RSAUtil = RSAUtil()
 
-
+@app.before_request
+def update_status_first():
+    app.before_request_funcs[None].remove(update_status_first)
+    zfsHandler.updateStorageStatus(True)
 
 @app.route("/")
 def home():
@@ -349,7 +358,7 @@ def backupsSudoModal():
     swapTarget = ""
     redType = ""
     if reqType == "sendSnap":
-        completionUrl = "/SendHostSnapshot" #?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
+        completionUrl = "/SendHostSnapshot?pool=" + selectedPool #?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
         commandStatement = "send snapshot " + snapshot
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
         swapTarget="#poolBackups"

@@ -1,0 +1,6 @@
+storagecontrol (0.1) UNRELEASED; urgency=low
+
+    * Initial release.
+    * Debian packaging test.
+
+    -- Z G <zg@statusmentis.org> Sat, 3 Aug 2024 00:00:00 +0300
