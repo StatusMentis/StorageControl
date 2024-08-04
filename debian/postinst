@@ -2,4 +2,4 @@
 
 echo "Setting up /var/lib workspace..."
 mkdir /var/lib/storagecontrol
-chmod -R 766 /var/lib/storagecontrol
+chmod -R 777 /var/lib/storagecontrol

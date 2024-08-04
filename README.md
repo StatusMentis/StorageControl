@@ -53,6 +53,7 @@ First, you'll the non-python system dependencies listed below, all of which you'
 - zfsutils-linux (>=2.1.0)
 - gzip
 - openssh-client
+- sudo
 
 The easiest way for most systems to install StorageControl is by grabbing the source and using pip to install from the setup.py. We'll do this in a new python virtual environment below. Note that you'll need to create the server's workspace in /var/lib manually with sudo privileges. 
 
@@ -62,7 +63,7 @@ cd StorageControl
 python3 -m venv ~/.virtualenvs/StorageControl
 ~/.virtualenvs/StorageControl/activate
 pip3 install .
-sudo mkdir -m 766 /var/lib/storagecontrol
+sudo mkdir -m 777 /var/lib/storagecontrol
 ```
 
 ### Usage

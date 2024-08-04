@@ -3,6 +3,7 @@ import subprocess
 import os
 from typing import List
 from sharedSummaryClasses import DirectoryTreeNode, DATA_UNITS
+from sysInterface import SysInterface
 
 class PoolDuParser:
     EXPECTED_COLUMNS = {
@@ -19,7 +20,7 @@ class PoolDuParser:
 
     def generate(self):
         with open(self.duFile, 'w') as f:
-            f.writelines(subprocess.run(["du", "-hx", "--max-depth=" + str(self.maxDepth), "--time", self.dir],
+            f.writelines(subprocess.run([SysInterface.getCommandLoc('du'), "-hx", "--max-depth=" + str(self.maxDepth), "--time", self.dir],
                     stdout=subprocess.PIPE).stdout.decode('utf-8'))
             
     def duFileExists(self):

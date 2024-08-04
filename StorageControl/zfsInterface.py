@@ -14,6 +14,7 @@ import sharedSummaryClasses
 from errorHistory import StatusHistory
 from ZfsSnapshotParser import SnapshotParser
 from ZfsListParser import ZfsListParser
+from sysInterface import SysInterface
 import updateStatus
 
 
@@ -129,10 +130,10 @@ class ZfsInterface:
         return str(summary.avail / 1000000000) + ", " + str(summary.refer / 1000000000) + ", " + str((summary.used - summary.refer) / 1000000000)
 
     def getSubprocessUser() -> str:
-        return subprocess.run(['id', '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
+        return subprocess.run([SysInterface.getCommandLoc('id'), '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
     
     def runDestroySnap(self, name: str, password: str) -> str:
-        sudoProc = subprocess.Popen(['sudo', '-kS', 'zfs', 'destroy', name],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
@@ -142,13 +143,13 @@ class ZfsInterface:
         return None
 
     def runDestroyClone(self, name: str, password: str) -> str:
-        sudoProc = subprocess.Popen(['sudo', '-kS', 'zfs', 'unmount', '-f', name],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'unmount', '-f', name],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password"
-        sudoProc = subprocess.Popen(['sudo', '-kS', 'zfs', 'destroy', name], stdin=subprocess.PIPE,
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
@@ -158,7 +159,7 @@ class ZfsInterface:
         return None
 
     def runCreateSnapshot(self, name: str, password: str) -> str:
-        sudoProc = subprocess.Popen(['sudo', '-kS', 'zfs', 'snapshot', name], stdin=subprocess.PIPE,
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'snapshot', name], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
@@ -168,7 +169,7 @@ class ZfsInterface:
         return None
 
     def runCloneSnapshot(self, snapName: str, cloneName: str, password: str) -> str:
-        sudoProc = subprocess.Popen(['sudo', '-kS', 'zfs', 'clone', snapName, cloneName],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'clone', snapName, cloneName],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
@@ -321,14 +322,14 @@ class ZfsInterface:
             elif host.type == "ZFS":
                 host.available = True
                 host.lastSnap = ""
-                sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', host.destUser + '@' + host.location],
+                sshTest = subprocess.run([SysInterface.getCommandLoc('ssh'), '-n', '-o', 'PasswordAuthentication=no', host.destUser + '@' + host.location],
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if sshTest.returncode != 0:
                     host.available = False
                     host.unavailableMsg = "SSH connection could not be established"
                     continue
 
-                datasetTest = subprocess.Popen(['ssh', host.destUser + '@' + host.location, "zfs", "list", "-o", "name,used,avail,refer,origin,mountpoint"],
+                datasetTest = subprocess.Popen([SysInterface.getCommandLoc('ssh'), host.destUser + '@' + host.location, "zfs", "list", "-o", "name,used,avail,refer,origin,mountpoint"],
                                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 zfsListOutput = datasetTest.communicate()[0].decode().split('\n')
                 listParser = ZfsListParser("")
@@ -341,7 +342,7 @@ class ZfsInterface:
 
                 if host.available:
                     host.lastSnap = ""
-                    sshProc = subprocess.Popen(['ssh', host.destUser + '@' + host.location, "zfs", "list", "-t", "snapshot", "-o", "name,used,refer,creation"],
+                    sshProc = subprocess.Popen([SysInterface.getCommandLoc('ssh'), host.destUser + '@' + host.location, "zfs", "list", "-t", "snapshot", "-o", "name,used,refer,creation"],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                     snapshotOutput = sshProc.communicate()[0].decode().split('\n')
                     snapParser = SnapshotParser("")
@@ -366,8 +367,8 @@ class ZfsInterface:
                         continue
                 
     def getSendSize(pool: str, lastSnap: str, newerSnap: str) -> str:
-        cmd = ['zfs', 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
-            ['zfs', 'send', '-Rnv', pool + '@' + newerSnap]
+        cmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Rnvi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
+            [SysInterface.getCommandLoc('zfs'), 'send', '-Rnv', pool + '@' + newerSnap]
         sendDryProc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         dryRunOut = sendDryProc.stdout.decode()
         return dryRunOut.split(' ')[-1].strip()
@@ -470,24 +471,24 @@ class ZfsInterface:
 
     def sendSnapToSSH(self, pool: str, snapName: str, incrementalFromSnapName: str, remoteHost: str, remoteUser: str, remotePool: str, password: str) \
             -> tuple[str, subprocess.Popen, subprocess.Popen]:
-        sshTest = subprocess.run(['ssh', '-n', '-o', 'PasswordAuthentication=no', remoteUser + '@' + remoteHost])
+        sshTest = subprocess.run([SysInterface.getCommandLoc('ssh'), '-n', '-o', 'PasswordAuthentication=no', remoteUser + '@' + remoteHost])
         if sshTest.returncode != 0:
             return "SSH not configured on server, or password-less authentication has not been enabled", None, None
 
-        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password", None, None
         
-        sendCmd = ['zfs', 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
-                ['zfs', 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendCmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
         sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        sshProc = subprocess.Popen(['ssh', remoteUser + '@' + remoteHost, 'zfs', 'recv', '-F', remotePool],
+        sshProc = subprocess.Popen([SysInterface.getCommandLoc('ssh'), remoteUser + '@' + remoteHost, 'zfs', 'recv', '-F', remotePool],
                                  stdin=sendProc.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         # Disallowing seems fine after the send process is started. Keep an eye on this though
-        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         return None, sendProc, sshProc
@@ -513,43 +514,43 @@ class ZfsInterface:
         if Path(backupFilename).exists():
             return "Backup file already exists", None, None
 
-        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password", None, None
 
-        sendCmd = ['zfs', 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
-                ['zfs', 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendCmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
         sendProc, recvProc = None, None
         with open(backupFilename, "w") as f:
             if fileFormat != "Gzip":
                 sendProc = subprocess.Popen(sendCmd, stdout=f)
             else:
                 sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                recvProc = subprocess.Popen(['gzip'], stdin=sendProc.stdout, stdout=f, stderr=subprocess.PIPE)
+                recvProc = subprocess.Popen(SysInterface.getCommandLoc('gzip'), stdin=sendProc.stdout, stdout=f, stderr=subprocess.PIPE)
 
         # Disallowing seems fine after the send process is started. Keep an eye on this though
-        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         return None, sendProc, recvProc
     
     def sendSnapToStream(self, pool: str, snapName: str, incrementalFromSnapName: str, password: str) -> subprocess.Popen:
-        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "allow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password", None, None
         
-        sendCmd = ['zfs', 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
-                ['zfs', 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
+        sendCmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', pool + '@' + snapName] if len(incrementalFromSnapName) == 0 else \
+                [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', '-i', incrementalFromSnapName, pool + '@' + snapName]
         sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        compressProc = subprocess.Popen(['gzip'], stdin=sendProc.stdout, stdout=subprocess.PIPE)
+        compressProc = subprocess.Popen([SysInterface.getCommandLoc('gzip')], stdin=sendProc.stdout, stdout=subprocess.PIPE)
         
-        sudoProc = subprocess.Popen(["sudo", "-kS", "zfs", "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "unallow", ZfsInterface.getSubprocessUser(), "send,snapshot,hold", pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = sudoProc.communicate(password.encode())
         return compressProc
