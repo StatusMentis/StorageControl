@@ -2,8 +2,8 @@ import subprocess, sys, os, pathlib, logging
 from processStatus import process
 
 def main():
-    workspace = os.path.join(os.path.dirname(os.path.realpath(__file__)), "StatusFilesWorkspace")
-    run(workspace, sys.argv[1])
+    workspace = os.path.join(sys.argv[1], "StatusFilesWorkspace")
+    run(workspace, sys.argv[2])
 
 def run(workspace: str, runDU: str):
     if not pathlib.Path(workspace).exists():

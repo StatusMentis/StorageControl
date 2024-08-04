@@ -10,5 +10,6 @@ StorageControl/StatusFilesWorkspace
 .venv
 
 # Build and packaging
+build
 .pybuild
 *.egg-info
