@@ -8,14 +8,13 @@ from dateutil import parser
 from pathlib import Path
 from typing import Dict, List
 import uuid
-import sys
 from os import path
 
-from MonitorJob import sharedSummaryClasses
-from StorageControl.errorHistory import StatusHistory
-sys.path.append(path.abspath("MonitorJob"))
-from MonitorJob.CommandParsers.ZfsSnapshotParser import SnapshotParser
-from MonitorJob.CommandParsers.ZfsListParser import ZfsListParser
+import sharedSummaryClasses
+from errorHistory import StatusHistory
+from ZfsSnapshotParser import SnapshotParser
+from ZfsListParser import ZfsListParser
+import updateStatus
 
 
 @dataclass
@@ -103,16 +102,16 @@ class ZfsInterface:
     def __init__(self, workspace, statusHistory):
         self.workspace = workspace
         self.statusHistory = statusHistory
-        self.updateStorageStatus(True)
+        #self.updateStorageStatus(True)
 
     def readStorageStatus(self):
         with open(self.workspace + "/summary.pkl", "rb") as f:
-            self.storageStatus = SummaryUnpickler.renamed_load(f)
+            self.storageStatus = pickle.load(f)
         self.statusUpdated = time.time()
         
     def updateStorageStatus(self, runDU: bool):
         duArg = "1" if runDU else "0"
-        _ = subprocess.run(["./MonitorJob/updateStatus.sh", duArg])
+        updateStatus.run(self.workspace, duArg)
         self.readStorageStatus()
         for pool in self.storageStatus.keys():
             self.statusHistory.reportStatus(pool, pool, self.storageStatus[pool].readErrors, self.storageStatus[pool].writeErrors, self.storageStatus[pool].checksumErrors)
@@ -251,6 +250,8 @@ class ZfsInterface:
         hostsFile = Path(self.workspace + "/backupHosts.pkl")
         if not hostsFile.is_file():
             self.backupHosts = []
+            self.updateHostStatus()
+            self.updateHostAvailableSnaps()
             return
         with open(hostsFile, "rb") as f:
             self.backupHosts = pickle.load(f)
@@ -601,16 +602,3 @@ class ZfsInterface:
     
     def getStorageStatus(self):
         return self.storageStatus
-
-
-
-class SummaryUnpickler(pickle.Unpickler):
-    def find_class(self, module, name):
-        renamed_module = module
-        if module == "sharedSummaryClasses":
-            renamed_module = "MonitorJob.sharedSummaryClasses"
-        return super(SummaryUnpickler, self).find_class(renamed_module, name)
-
-
-    def renamed_load(file_obj):
-        return SummaryUnpickler(file_obj).load()

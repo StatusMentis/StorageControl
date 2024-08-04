@@ -1,7 +1,7 @@
 import logging
 import os
 
-from StorageControl.errorHistory import StatusHistory
+from errorHistory import StatusHistory
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
 from rsaUtil import RSAUtil
@@ -10,11 +10,14 @@ from sysInterface import SysInterface
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
-eventHistory: StatusHistory = StatusHistory(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'))
-zfsHandler: ZfsInterface = ZfsInterface(os.path.join(app.root_path, 'MonitorJob/StatusFilesWorkspace'), eventHistory)
+eventHistory: StatusHistory = StatusHistory("/var/lib/storagecontrol")
+zfsHandler: ZfsInterface = ZfsInterface("/var/lib/storagecontrol", eventHistory)
 passwordHandler: RSAUtil = RSAUtil()
 
-
+@app.before_request
+def update_status_first():
+    app.before_request_funcs[None].remove(update_status_first)
+    zfsHandler.updateStorageStatus(True)
 
 @app.route("/")
 def home():

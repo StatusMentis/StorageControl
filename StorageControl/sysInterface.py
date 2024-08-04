@@ -2,7 +2,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 from typing import Dict, List, Tuple
-from MonitorJob.sharedSummaryClasses import DATA_UNITS
+from sharedSummaryClasses import DATA_UNITS
 
 @dataclass
 class DirectoryInfo:

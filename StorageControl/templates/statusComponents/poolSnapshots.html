@@ -143,7 +143,8 @@
                                 hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool}}/{{clone.name}}&type=deleteClone&pool={{curPool}}"
                                 hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
                         {% else %}
-                            <td><button class="btn btn-danger" disabled>Delete</button></td>
+                            <td><span data-toggle="tooltip" data-placement="top" title="Snapshot exists of this clone" id="{{clone.name}}-delbtn"><button class="btn btn-outline-danger" disabled>Delete</button></span></td>
+                            <script>new bootstrap.Tooltip(document.getElementById("{{clone.name}}-delbtn"))</script>
                         {% endif %}
                     </tr>
                 {% endfor %}

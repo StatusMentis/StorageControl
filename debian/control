@@ -1,10 +1,11 @@
 Source: storagecontrol
+Section: python
 X-Python3-Version: >= 3.10
 Build-Depends: python3-all, debhelper, dh-python
 Maintainer: Z G <zg@statusmentis.org>
 
 Package: storagecontrol
 Architecture: all
-Depends: ${python:Depends}, ${misc:Depends}, zfsutils-linux (>=2.2.0), gzip, openssh-client
+Depends: ${python3:Depends}, ${misc:Depends}, zfsutils-linux (>=2.1.0), gzip, openssh-client, python3-flask, python3-gunicorn, python3-pycryptodome, python3-dateutil
 Description: Storage Management Control Server
   A web server for management of storage pools over LAN in the browser

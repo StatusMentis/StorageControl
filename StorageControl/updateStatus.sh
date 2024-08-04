@@ -14,10 +14,10 @@ timestamp() {
 }
 
 if ! [ -d $WORKSPACE ]; then
-    echo "Workspace $WORKSPACE does not exist. Creating it..."
+    echo "$(timestamp): Workspace $WORKSPACE does not exist. Creating it..."
     mkdir -m 777 $WORKSPACE
     if [ $? == 1 ]; then
-        echo "Failed to create workspace directory. Aborting status update"
+        echo "$(timestamp): Failed to create workspace directory. Aborting status update"
         exit 1
     fi
 fi
@@ -30,7 +30,7 @@ zpool status > $STATUS_FILE 2>&1
 zfs list -t snapshot -o name,used,refer,creation > $SNAPSHOTS_FILE 2>&1
 
 if ! [[ -f $USAGE_LIST_FILE  && -f $STATUS_FILE && -f $SNAPSHOTS_FILE ]]; then
-    echo "Failed to create ZFS command output files. Aborting status update"
+    echo "$(timestamp): Failed to create ZFS command output files. Aborting status update"
     exit 1
 fi
 
