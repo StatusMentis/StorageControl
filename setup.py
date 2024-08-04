@@ -11,7 +11,6 @@ setup(
     name='storagecontrol',
     version='0.1',
     packages=find_packages(),
-    scripts=["StorageControl/updateStatus.sh"],
     install_requires=[
         'Flask>=2.0.0',
         'gunicorn>=22.0.0',
