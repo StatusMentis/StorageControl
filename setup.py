@@ -24,6 +24,7 @@ setup(
             'StorageControlUpdate = StorageControl.updateStatus:main'
         ],
     },
-    package_data={'StorageControl':['StorageControl/templates', 'StorageControl/static']},
+    include_package_data=True,
+    package_data={'StorageControl':['StorageControl/templates/*', 'StorageControl/templates/statusComponents/*', 'StorageControl/templates/chronoBrowserComponents/*', 'StorageControl/static/*']},
     cmdclass={'install': PostInstBehavior}
 )
