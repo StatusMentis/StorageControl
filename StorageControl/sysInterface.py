@@ -34,10 +34,40 @@ class CompFileInfo:
     leftSize: str
     rightSize: str
 
-command_binds_populated = False
-command_binds = {}
+class SysConfig:
+    config_loaded = False
+    command_binds = {}
+    default_host = "0.0.0.0"
+    default_port = 5001
+    workspace = "/var/lib/storagecontrol"
+config = SysConfig()
 
 class SysInterface:
+    def loadSystemConfig():
+        conf_path = "/etc/storagecontrol/conf"
+        if not Path(conf_path).exists():
+            return
+        with open(conf_path, 'r') as f:
+            lines = f.readlines()
+            for line in lines:
+                if len(line) == 0 or line[0] == '#':
+                    continue
+                splitLine = line.split('=')
+                if len(splitLine) != 2:
+                    continue
+                optName = splitLine[0]
+                if optName.lower() == "workspace":
+                    config.workspace = splitLine[1]
+                    continue
+                elif optName.lower() == "default_port":
+                    config.default_port = int(splitLine[1])
+                elif optName.lower() == "default_host":
+                    config.default_host = int(splitLine[1])
+        config_ok = SysInterface.checkServerVarPathAndPermissions(config.workspace)
+        config_ok = config_ok and SysInterface.checkExpectedExecutables()
+        config.config_loaded = True
+        return config_ok
+
     def checkServerVarPathAndPermissions(varPath: str) -> bool:
         vp = Path(varPath)
         if not vp.exists():
@@ -57,20 +87,34 @@ class SysInterface:
     def checkExpectedExecutables() -> bool:
         commands = ['zfs', 'zpool', 'ssh', 'gzip', 'sudo', 'id', 'du']
         zfsLoc = shutil.which('zfs')
-        command_binds['zfs'] = zfsLoc
+        config.command_binds['zfs'] = zfsLoc
         for command in commands:
             loc = shutil.which(command)
             if loc is None:
                 logging.error("Required command '" + command + "' not found")
                 return False
-            command_binds[command] = loc
-        command_binds_populated = True
+            config.command_binds[command] = loc
         return True
 
     def getCommandLoc(command: str) -> str:
-        if not command_binds_populated:
-            SysInterface.checkExpectedExecutables()
-        return command_binds.get(command, None)
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.command_binds.get(command, None)
+    
+    def getWorkspace() -> str:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.workspace
+    
+    def getHost() -> str:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.default_host
+    
+    def getPort() -> int:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.default_port
 
     def getDirectoriesIn(parentDir: str) -> List[str]:
         dirNames = [f for f in os.listdir(parentDir) if Path(os.path.join(parentDir, f)).is_dir()]

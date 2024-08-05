@@ -1,5 +1,17 @@
 #!/bin/bash
 
-echo "Setting up /var/lib workspace..."
-mkdir /var/lib/storagecontrol
-chmod -R 777 /var/lib/storagecontrol
+if [ ! -d /var/lib/storagecontrol ]; then
+    echo "Setting up /var/lib workspace..."
+    mkdir /var/lib/storagecontrol
+    chmod -R 777 /var/lib/storagecontrol
+fi
+if [ ! -d /etc/storagecontrol ]; then
+    echo "Setting up /etc/storagecontrol configuration directory..."
+    mkdir /etc/storagecontrol
+    chmod -R 777 /etc/storagecontrol
+    echo "# Persistent storage location for storage status and application state" > /etc/storagecontrol/conf
+    echo "workspace=/var/lib/storagecontrol" >> /etc/storagecontrol/conf
+    echo "# Command line arguments override these default host and port settings" >> /etc/storagecontrol/conf
+    echo "default_port=5001" >> /etc/storagecontrol/conf
+    echo "default_host=0.0.0.0" >> /etc/storagecontrol/conf
+fi

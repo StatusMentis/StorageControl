@@ -40,7 +40,7 @@ Everyone just clears those disk errors, right? Well maybe, but a graph of failur
 
 #### Debian/Ubuntu Install
 
-Release .deb packages will be provided in GitHub releases. TheyVERSION with the release version you've downloaded. can be downloaded and installed like any other package, replacing the path below with wherever you've downloaded the package. If the package enforces newer dependency versions than your system can provide, I'm happy to consider and test backwards compatibility. Otherwise, feel free to follow general installation as well
+Release .deb packages will be provided in GitHub releases. They can be downloaded and installed like any other package, replacing the path below with wherever you've downloaded the package. If the package enforces newer dependency versions than your system can provide, I'm happy to consider and test backwards compatibility. Otherwise, feel free to go through general installation
 
 ```
 $ sudo apt install /path/to/storagecontrol.deb
@@ -48,14 +48,14 @@ $ sudo apt install /path/to/storagecontrol.deb
 
 #### General Install
 
-First, you'll the non-python system dependencies listed below, all of which you're likely to have.
+First, you'll need the non-python system dependencies listed below, all of which you're likely to have already.
 
 - zfsutils-linux (>=2.1.0)
 - gzip
 - openssh-client
 - sudo
 
-The easiest way for most systems to install StorageControl is by grabbing the source and using pip to install from the setup.py. We'll do this in a new python virtual environment below. Note that you'll need to create the server's workspace in /var/lib manually with sudo privileges. 
+The easiest way for most systems to install StorageControl is by grabbing the source and using pip to install from the setup.py. We'll do this in a new python virtual environment below. Note that the workspace will need to be setup manually. Creation of the default /var/lib/storagecontrol directory is shown, but see [configuration](#shared-conf-file) for configuring an alternate workspace via /etc/storagecontrol/conf. 
 
 ```
 git clone https://github.com/StatusMentis/StorageControl.git
@@ -68,15 +68,32 @@ sudo mkdir -m 777 /var/lib/storagecontrol
 
 ### Usage
 
+#### Server
+
 Run the server as below. Since there can be inconsistencies in gunicorn installation, there is an option to test using the '--flask' argument. However, this is slow and insecure, and I recommend addressing this issue with a system-level gunicorn install instead
 
 ```
 StorageControlServe                                 # When installed via debian package
 ~/.virtualenvs/StorageControl/StorageControlServe   # If following above venv naming
+StorageControlServe --host 0.0.0.0 --port 5001      # These values are default without a conf file
 ```
 
-Storage status updates can be run separately and automated with cron as below (along with the above command pathing). The first argument will soon be synchronized and configurable, but is currently necessary. The second controls whether the pool directory tree is walked to generate a usage breakdown. For a monitoring cronjob, it is not necessary and can be omitted by changing the argument to 0 if desired
+When connecting to the server, hopefully you have either a static IP configured or a hostname routable from within your LAN (as you should already if you have a network drive, Jellyfin, or anything of that nature). If not, the IP address of your server will be subject to change. In either case, you can connect in the browser with e.g. http://192.168.1.1:5001 or http://nas.local:5001
+
+#### Monitoring
+
+Storage status updates can be run separately and automated with cron as below (along with the above command pathing). The --du argument controls whether the pool directory tree is walked to generate a usage breakdown. For a monitoring cronjob, it is not necessary and can be omitted if desired
 
 ```
-StorageControlUpdate /var/lib/storagecontrol 1
+StorageControlUpdate --du
+```
+
+#### Shared Conf File
+
+Configuration can be changed with the /etc/storagecontrol/conf file. Below is the default state. The application workspace can be placed anywhere with general read and write permissions, but it should be kept consistent. Command line arguments override the default host and port settings
+
+```
+workspace=/var/lib/storagecontrol
+default_port=5001
+default_host=0.0.0.0
 ```
