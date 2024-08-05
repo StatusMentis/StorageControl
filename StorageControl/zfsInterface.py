@@ -11,7 +11,6 @@ import uuid
 from os import path
 
 import sharedSummaryClasses
-from errorHistory import StatusHistory
 from ZfsSnapshotParser import SnapshotParser
 from ZfsListParser import ZfsListParser
 from sysInterface import SysInterface
@@ -92,7 +91,6 @@ class BackupJob:
 
 class ZfsInterface:
     storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = {}
-    statusHistory: StatusHistory
     snapSizes: Dict[str, Dict[str, Dict[str, str]]] = {}
     statusUpdated = time.time()
     backupHosts: List[BackupHost] = []
@@ -100,9 +98,8 @@ class ZfsInterface:
 
     workspace = ""
 
-    def __init__(self, workspace, statusHistory):
+    def __init__(self, workspace):
         self.workspace = workspace
-        self.statusHistory = statusHistory
 
     def readStorageStatus(self):
         with open(self.workspace + "/summary.pkl", "rb") as f:
@@ -112,13 +109,6 @@ class ZfsInterface:
     def updateStorageStatus(self, runDU: bool):
         updateStatus.run(self.workspace, runDU)
         self.readStorageStatus()
-        for pool in self.storageStatus.keys():
-            self.statusHistory.reportStatus(pool, pool, self.storageStatus[pool].readErrors, self.storageStatus[pool].writeErrors, self.storageStatus[pool].checksumErrors)
-            for vdev in self.storageStatus[pool].vdevsStatus:
-                self.statusHistory.reportStatus(pool, vdev.name, vdev.readErrors, vdev.writeErrors, vdev.checksumErrors)
-                for dev in vdev.devs:
-                    self.statusHistory.reportStatus(pool, dev.name, dev.readErrors, dev.writeErrors, dev.checksumErrors)
-
         self.parseBackupHosts()
 
     def getUsageDataStr(self, pool: str):

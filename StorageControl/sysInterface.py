@@ -52,7 +52,7 @@ class SysInterface:
             for line in lines:
                 if len(line) == 0 or line[0] == '#':
                     continue
-                splitLine = line.split('=')
+                splitLine = line.strip().split('=')
                 if len(splitLine) != 2:
                     continue
                 optName = splitLine[0]
@@ -60,9 +60,9 @@ class SysInterface:
                     config.workspace = splitLine[1]
                     continue
                 elif optName.lower() == "default_port":
-                    config.default_port = int(splitLine[1])
+                    config.default_port = splitLine[1]
                 elif optName.lower() == "default_host":
-                    config.default_host = int(splitLine[1])
+                    config.default_host = splitLine[1]
         config_ok = SysInterface.checkServerVarPathAndPermissions(config.workspace)
         config_ok = config_ok and SysInterface.checkExpectedExecutables()
         config.config_loaded = True

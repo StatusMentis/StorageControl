@@ -105,10 +105,14 @@
                             {% if snap.deletable %}
                                 <button class="btn btn-danger inline-block"
                                 hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool}}{{snap.origin}}@{{snap.name}}&type=deleteSnap&pool={{curPool}}"
-                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
+                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button>
                             {% else %}
-                                <button class="btn btn-danger inline-block" disabled>Delete</button></td>
+                                <span data-toggle="tooltip" data-placement="top" title="Clone exists of this snapshot" id="{{snap.name}}-delbtn">
+                                    <button class="btn btn-danger inline-block" disabled>Delete</button>
+                                </span>
+                                <script>new bootstrap.Tooltip(document.getElementById("{{snap.name}}-delbtn"))</script>
                             {% endif %}
+                        </td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -143,7 +147,9 @@
                                 hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool}}/{{clone.name}}&type=deleteClone&pool={{curPool}}"
                                 hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
                         {% else %}
-                            <td><span data-toggle="tooltip" data-placement="top" title="Snapshot exists of this clone" id="{{clone.name}}-delbtn"><button class="btn btn-outline-danger" disabled>Delete</button></span></td>
+                            <td><span data-toggle="tooltip" data-placement="top" title="Snapshot exists of this clone" id="{{clone.name}}-delbtn">
+                                <button class="btn btn-outline-danger" disabled>Delete</button>
+                            </span></td>
                             <script>new bootstrap.Tooltip(document.getElementById("{{clone.name}}-delbtn"))</script>
                         {% endif %}
                     </tr>

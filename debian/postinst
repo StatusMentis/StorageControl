@@ -16,6 +16,10 @@ if [ ! -d /etc/storagecontrol ]; then
     echo "default_host=0.0.0.0" >> /etc/storagecontrol/conf
 fi
 if [ ! -f /etc/cron.d/storagecontrol ]; then
+    echo "Setting up /etc/cron.d/storagecontrol hourly crontab..."
     echo "# Run storage status update at the top of the hour" > /etc/cron.d/storagecontrol
-    echo "00 * * * * StorageControlUpdate" >> /etc/cron.d/storagecontrol
+    echo "00 * * * * root StorageControlUpdate" >> /etc/cron.d/storagecontrol
+    echo "" >> /etc/cron.d/storagecontrol
+    chown root:root /etc/cron.d/storagecontrol
+    chmod 644 /etc/cron.d/storagecontrol
 fi
