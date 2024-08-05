@@ -68,7 +68,7 @@ pip3 install .
 sudo mkdir -m 777 /var/lib/storagecontrol
 ```
 
-While the debian package also installs an hourly monitoring crontab, this will also have to be done manually. It is technically optional, but recommended. This can be achieved as below, substituting your virtual env path
+While the Debian package also installs an hourly monitoring crontab, this will also have to be done manually. It is technically optional, but recommended. This can be achieved as below, substituting your virtual env path
 
 ```
 echo "00 * * * * ~/.virtualenvs/StorageControl/StorageControlUpdate" > /etc/cron.d/storagecontrol
@@ -90,7 +90,7 @@ When connecting to the server, hopefully you have either a static IP configured 
 
 #### Monitoring
 
-Storage status updates can be run separately and automated with cron as below (along with the above command pathing). The --du argument controls whether the pool directory tree is walked to generate a usage breakdown. For a monitoring cronjob, it is not necessary and can be omitted if desired
+Storage status updates can be run separately and automated with cron using the entrypoint below. This is done automatically in Debian installation. The --du argument controls whether the pool directory tree is walked to generate a usage breakdown. For a monitoring cronjob, it is not necessary and can be omitted if desired
 
 ```
 StorageControlUpdate --du
