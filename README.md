@@ -46,6 +46,8 @@ Release .deb packages will be provided in GitHub releases. They can be downloade
 $ sudo apt install /path/to/storagecontrol.deb
 ```
 
+This installation will also automatically create a crontab for running status updates once an hour in /etc/cron.d/storagecontrol, a configuration file at /etc/storagecontrol/conf, and a defualt workspace directory at /var/lib/storagecontrol.
+
 #### General Install
 
 First, you'll need the non-python system dependencies listed below, all of which you're likely to have already.
@@ -64,6 +66,12 @@ python3 -m venv ~/.virtualenvs/StorageControl
 ~/.virtualenvs/StorageControl/activate
 pip3 install .
 sudo mkdir -m 777 /var/lib/storagecontrol
+```
+
+While the debian package also installs an hourly monitoring crontab, this will also have to be done manually. It is technically optional, but recommended. This can be achieved as below, substituting your virtual env path
+
+```
+echo "00 * * * * ~/.virtualenvs/StorageControl/StorageControlUpdate" > /etc/cron.d/storagecontrol
 ```
 
 ### Usage
