@@ -6,6 +6,7 @@ class PostInstBehavior(install):
     def copyPostInst(self):
         install.run(self)
         shutil.copyfile("./debian/postinst", "./debian/storagecontrol/DEBIAN/postinst")
+        shutil.copyfile("./debian/prerm", "./debian/storagecontrol/DEBIAN/prerm")
 
 setup(
     name='storagecontrol',
