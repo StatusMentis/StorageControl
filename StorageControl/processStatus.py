@@ -20,7 +20,7 @@ def diskSpaceCritical(statuses: Dict[str, PoolSummary]) -> bool:
             return True
     return False
 
-def process(workspace: str, runDU: str):
+def process(workspace: str, runDU: bool):
     statusParser = ZPoolStatusParser(workspace + "/status.txt")
     usageParser = ZfsListParser(workspace + "/zfsList.txt")
     snapshotParser = SnapshotParser(workspace + "/snapshots.txt")
@@ -45,7 +45,7 @@ def process(workspace: str, runDU: str):
                 clone.deletable = False
 
         duParser = PoolDuParser(usage.mount, 3, workspace, poolName)
-        if not duParser.duFileExists() or runDU == "1":
+        if not duParser.duFileExists() or runDU:
             duParser.generate()
         dirTree = duParser.parse()
         poolSummaries[poolName] = PoolSummary(poolName, status.state, usage.used, usage.avail,

@@ -103,7 +103,6 @@ class ZfsInterface:
     def __init__(self, workspace, statusHistory):
         self.workspace = workspace
         self.statusHistory = statusHistory
-        #self.updateStorageStatus(True)
 
     def readStorageStatus(self):
         with open(self.workspace + "/summary.pkl", "rb") as f:
@@ -111,8 +110,7 @@ class ZfsInterface:
         self.statusUpdated = time.time()
         
     def updateStorageStatus(self, runDU: bool):
-        duArg = "1" if runDU else "0"
-        updateStatus.run(self.workspace, duArg)
+        updateStatus.run(self.workspace, runDU)
         self.readStorageStatus()
         for pool in self.storageStatus.keys():
             self.statusHistory.reportStatus(pool, pool, self.storageStatus[pool].readErrors, self.storageStatus[pool].writeErrors, self.storageStatus[pool].checksumErrors)
