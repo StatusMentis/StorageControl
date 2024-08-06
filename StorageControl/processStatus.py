@@ -33,33 +33,34 @@ def healthCheck(statuses: Dict[str, PoolSummary]) -> List[StorageStatusMessage]:
     statusMessages = []
     for pool in statuses.values():
         if pool.state != "ONLINE":
-            statusMessages.append(StorageStatusMessage(StorageStatusCode.POOL_FAILURE,
+            statusMessages.append(StorageStatusMessage(pool.name, StorageStatusCode.POOL_FAILURE,
                                                        "Critical pool failure of " + pool.name))
         elif pool.readErrors > 0 or pool.writeErrors > 0 or pool.checksumErrors > 0:
-            statusMessages.append(StorageStatusMessage(StorageStatusCode.CORRECTABLE_ERRORS,
+            statusMessages.append(StorageStatusMessage(pool.name, StorageStatusCode.CORRECTABLE_ERRORS,
                                                        "Correctable errors present in " + pool.name))
         for vdev in pool.vdevsStatus:
             if vdev.state != "ONLINE":
-                return StorageStatusMessage(StorageStatusCode.POOL_FAILURE, 
+                return StorageStatusMessage(pool.name, StorageStatusCode.POOL_FAILURE, 
                                             "Critical failure in pool " + pool.name + " of virtual device " + vdev.name)
             elif vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0:
-                statusMessages.append(StorageStatusMessage(StorageStatusCode.CORRECTABLE_ERRORS,
+                statusMessages.append(StorageStatusMessage(pool.name, StorageStatusCode.CORRECTABLE_ERRORS,
                                                            "Correctable errors present in " + pool.name))
             for dev in vdev.devs:
                 if dev.state != "ONLINE":
-                    return StorageStatusMessage(StorageStatusCode.DEVICE_FAILURE,
+                    return StorageStatusMessage(pool.name, StorageStatusCode.DEVICE_FAILURE,
                                                 "Failure in pool " + pool.name + " of physical device " + dev.name)
                 elif dev.readErrors > 0 or dev.writeErrors > 0 or dev.checksumErrors > 0:
-                   statusMessages.append(StorageStatusMessage(StorageStatusCode.CORRECTABLE_ERRORS,
+                   statusMessages.append(StorageStatusMessage(pool.name, StorageStatusCode.CORRECTABLE_ERRORS,
                                                               "Correctable errors present in " + pool.name))
     return statusMessages
 
 def diskSpaceCheck(statuses: Dict[str, PoolSummary]) -> List[StorageStatusMessage]:
     statusMessages = []
     for pool in statuses.values():
-        if (float(pool.used) / float(pool.used + pool.avail) * 100.0 > SysInterface.getCriticalDiskUsage()):
+        usage = (float(pool.used) / float(pool.used + pool.avail)) * 100.0
+        if (usage > SysInterface.getCriticalDiskUsage()):
             statusMessages.append(StorageStatusMessage(pool.name, StorageStatusCode.CRITICAL_DISK_USAGE,
-                                                       "Critical disk usage exceeded in pool " + pool.name))
+                                                       "Critical disk usage exceeded in pool " + pool.name + " [{:.1f}%]".format(usage)))
     return statusMessages
 
 def process(workspace: str, runDU: bool) -> Tuple[bool, List[StorageStatusMessage]]:
@@ -108,7 +109,7 @@ def process(workspace: str, runDU: bool) -> Tuple[bool, List[StorageStatusMessag
     statusMessages = healthCheck(poolSummaries)
     statusMessages += diskSpaceCheck(poolSummaries)
     if len(statusMessages) == 0:
-        statusMessages.append(StorageStatusMessage("", StorageStatusCode.OK, "All pools healthy!"))
+        statusMessages.append(StorageStatusMessage("All", StorageStatusCode.OK, "All pools healthy!"))
         return True, statusMessages
     return False, statusMessages
 

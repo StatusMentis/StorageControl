@@ -76,20 +76,20 @@ class SysInterface:
                     config.default_port = int(port)
                 elif optName.lower() == "default_host":
                     config.default_host = splitLine[1].strip()
-                elif optName.lower() == "crit_disk_usage":
+                elif optName.lower() == "crit_usage_percent":
                     perc = splitLine[1].strip()
                     if not perc.isnumeric() or int(perc) < 0 or int(perc) > 100:
                         logging.error("Critical disk usage specified in conf file of" + perc +
                                       " is not valid. Using 80%% as default threshold")
                         continue
-                    config.critical_usage_percent = perc
+                    config.critical_usage_percent = int(perc)
                 elif optName.lower() == "usage_tree_depth":
                     depth = splitLine[1].strip()
                     if not depth.isnumeric() or int(depth) < 1 or int(depth) > 10:
                         logging.error("Usage tree depth specified in conf file of" + perc +
                                       " is not valid. Using 3 as default depth")
                         continue
-                    config.usage_tree_depth = depth
+                    config.usage_tree_depth = int(depth)
                 elif optName.lower() == "days_to_keep_status":
                     days = splitLine[1].strip()
                     if not days.isnumeric() or int(days) < 1:

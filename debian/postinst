@@ -15,7 +15,7 @@ if [ ! -d /etc/storagecontrol ]; then
     echo "default_port=5001" >> /etc/storagecontrol/conf
     echo "default_host=0.0.0.0" >> /etc/storagecontrol/conf
     echo "# Control status updates and notifications" >> /etc/storagecontrol/conf
-    echo "critical_usage_percent=80" >> /etc/storagecontrol/conf
+    echo "crit_usage_percent=80" >> /etc/storagecontrol/conf
     echo "usage_tree_depth=3" >> /etc/storagecontrol/conf
     echo "days_to_keep_status=90" >> /etc/storagecontrol/conf
     echo "always_notify=False" >> /etc/storagecontrol/conf
