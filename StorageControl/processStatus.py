@@ -1,6 +1,7 @@
+from enum import Enum
 import sys
 import pickle
-from typing import Dict
+from typing import Dict, List, Tuple
 from ZfsListParser import ZfsListParser
 from ZPoolStatusParser import ZPoolStatusParser
 from DuParser import PoolDuParser
@@ -9,20 +10,59 @@ from errorHistory import StatusHistory
 from sharedSummaryClasses import PoolSummary
 from sysInterface import SysInterface
 
-def failurePresent(statuses: Dict[str, PoolSummary]) -> bool:
-    for poolStatus in statuses.values():
-        if poolStatus.state != "ONLINE":
-            return True
-    return False
+class StorageStatusCode(Enum):
+    OK = 0
+    CORRECTABLE_ERRORS = 1001
+    CRITICAL_DISK_USAGE = 1002
+    DEVICE_FAILURE = 2001
+    POOL_FAILURE = 2002
+    
 
-def diskSpaceCritical(statuses: Dict[str, PoolSummary]) -> bool:
-    for poolStatus in statuses.values():
-        if (float(poolStatus.used) /
-                float(poolStatus.used + poolStatus.avail) > .75):
-            return True
-    return False
+class StorageStatusMessage:
+    code: StorageStatusCode
+    message: str
+    poolName: str
 
-def process(workspace: str, runDU: bool):
+    def __init__(self, pool: str, code: StorageStatusCode, msg: str):
+        self.poolName = pool
+        self.code = code
+        self.message = msg
+    
+
+def healthCheck(statuses: Dict[str, PoolSummary]) -> List[StorageStatusMessage]:
+    statusMessages = []
+    for pool in statuses.values():
+        if pool.state != "ONLINE":
+            statusMessages.append(StorageStatusMessage(StorageStatusCode.POOL_FAILURE,
+                                                       "Critical pool failure of " + pool.name))
+        elif pool.readErrors > 0 or pool.writeErrors > 0 or pool.checksumErrors > 0:
+            statusMessages.append(StorageStatusMessage(StorageStatusCode.CORRECTABLE_ERRORS,
+                                                       "Correctable errors present in " + pool.name))
+        for vdev in pool.vdevsStatus:
+            if vdev.state != "ONLINE":
+                return StorageStatusMessage(StorageStatusCode.POOL_FAILURE, 
+                                            "Critical failure in pool " + pool.name + " of virtual device " + vdev.name)
+            elif vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0:
+                statusMessages.append(StorageStatusMessage(StorageStatusCode.CORRECTABLE_ERRORS,
+                                                           "Correctable errors present in " + pool.name))
+            for dev in vdev.devs:
+                if dev.state != "ONLINE":
+                    return StorageStatusMessage(StorageStatusCode.DEVICE_FAILURE,
+                                                "Failure in pool " + pool.name + " of physical device " + dev.name)
+                elif dev.readErrors > 0 or dev.writeErrors > 0 or dev.checksumErrors > 0:
+                   statusMessages.append(StorageStatusMessage(StorageStatusCode.CORRECTABLE_ERRORS,
+                                                              "Correctable errors present in " + pool.name))
+    return statusMessages
+
+def diskSpaceCheck(statuses: Dict[str, PoolSummary]) -> List[StorageStatusMessage]:
+    statusMessages = []
+    for pool in statuses.values():
+        if (float(pool.used) / float(pool.used + pool.avail) * 100.0 > SysInterface.getCriticalDiskUsage()):
+            statusMessages.append(StorageStatusMessage(pool.name, StorageStatusCode.CRITICAL_DISK_USAGE,
+                                                       "Critical disk usage exceeded in pool " + pool.name))
+    return statusMessages
+
+def process(workspace: str, runDU: bool) -> Tuple[bool, List[StorageStatusMessage]]:
     statusParser = ZPoolStatusParser(workspace + "/status.txt")
     usageParser = ZfsListParser(workspace + "/zfsList.txt")
     snapshotParser = SnapshotParser(workspace + "/snapshots.txt")
@@ -48,7 +88,7 @@ def process(workspace: str, runDU: bool):
             if '/' + clone.name in snapOrigins:
                 clone.deletable = False
 
-        duParser = PoolDuParser(usage.mount, 3, workspace, poolName)
+        duParser = PoolDuParser(usage.mount, SysInterface.getUsageTreeDepth(), workspace, poolName)
         if not duParser.duFileExists() or runDU:
             duParser.generate()
         dirTree = duParser.parse()
@@ -65,12 +105,15 @@ def process(workspace: str, runDU: bool):
     with open(workspace + "/summary.pkl", "wb") as f:
         pickle.dump(poolSummaries, f)
 
-    if failurePresent(poolSummaries):
-        return 2
-    elif diskSpaceCritical(poolSummaries):
-        return 3
-    else:
-        return 0
+    statusMessages = healthCheck(poolSummaries)
+    statusMessages += diskSpaceCheck(poolSummaries)
+    if len(statusMessages) == 0:
+        statusMessages.append(StorageStatusMessage("", StorageStatusCode.OK, "All pools healthy!"))
+        return True, statusMessages
+    return False, statusMessages
 
 if __name__ == "__main__":
-    exit(process(sys.argv[1], sys.argv[2]))
+    allOk, messages = process(sys.argv[1], sys.argv[2])
+    if not allOk:
+        exit(1)
+    exit(0)

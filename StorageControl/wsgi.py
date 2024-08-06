@@ -6,7 +6,7 @@ from argparse import ArgumentParser
 def main():
     arg_parser = ArgumentParser()
     arg_parser.add_argument("-b", "--bind", help="IP address to listen on")
-    arg_parser.add_argument("-p", "--port", help="Port number to listen on")
+    arg_parser.add_argument("-p", "--port", type=int, help="Port number to listen on")
     arg_parser.add_argument("-f", "--flask", action="store_true",
                             help="Testing utility to run StorageControl on a flask development server instead of gunicorn. Do not use regularly")
     options = arg_parser.parse_args()
@@ -29,7 +29,7 @@ def main():
             else:
                 logging.error("Could not locate gunicorn installation. Run with --flask argument to use the much slower builtin flask development server")
     if gunicorn_loc is not None:
-        subprocess.run([gunicorn_loc, '-w', '1', '-b', host + ":" + port, "StorageControl.server:app"])
+        subprocess.run([gunicorn_loc, '-w', '1', '-b', host + ":" + str(port), "StorageControl.server:app"])
 
 if __name__ == '__main__':
     main()

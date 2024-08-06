@@ -107,7 +107,7 @@ class ZfsInterface:
         self.statusUpdated = time.time()
         
     def updateStorageStatus(self, runDU: bool):
-        updateStatus.run(self.workspace, runDU)
+        updateStatus.run(self.workspace, runDU, True)
         self.readStorageStatus()
         self.parseBackupHosts()
 

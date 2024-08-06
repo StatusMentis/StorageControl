@@ -1,15 +1,22 @@
 import subprocess, os, pathlib, logging
 from argparse import ArgumentParser
+from notifier import notify
 from processStatus import process
 from sysInterface import SysInterface
 
 def main():
     arg_parser = ArgumentParser()
     arg_parser.add_argument("-d", "--du", action="store_true", help="Enable directory tree crawling to create disk usage breakdown")
+    arg_parser.add_argument("-s", "--silent", action="store_true", help="Overrides notification settings to run silently unless failure is present")
     options = arg_parser.parse_args()
-    run(SysInterface.getWorkspace(), options.du)
 
-def run(workspace: str, runDU: bool):
+    config_ok = SysInterface.loadSystemConfig()
+    if not config_ok:
+        exit(1)
+
+    run(SysInterface.getWorkspace(), options.du, options.silent)
+
+def run(workspace: str, runDU: bool, silent: bool):
     if not pathlib.Path(workspace).exists():
         logging.info("Workspace " + workspace + " does not exist. Creating it...")
         pathlib.Path(workspace).mkdir()
@@ -34,16 +41,10 @@ def run(workspace: str, runDU: bool):
         logging.error("Failed to create ZFS command output files. Aborting status update")
 
     logging.info("Processing status update...")
-    status_code = process(workspace, runDU)
-    if status_code == 0:
-        logging.info("Updated status successfully. All pools healthy")
-    elif status_code == 1:
-        logging.error("Failed to update storage status")
-    elif status_code == 2:
-        logging.warn("Updated status successfully, but storage failures present")
-    elif status_code == 3:
-        logging.warn("Updated status successfully, but disk usage critical")
-
+    allOk, statusMessages = process(workspace, runDU)
+    logging.info("Status update succeeded")
+    if not allOk or (not silent and SysInterface.getAlwaysNotify()):
+        notify(statusMessages)
 
 if __name__ == '__main__':
     main()

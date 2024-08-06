@@ -40,12 +40,19 @@ class SysConfig:
     default_host = "0.0.0.0"
     default_port = 5001
     workspace = "/var/lib/storagecontrol"
+    usage_tree_depth = 3
+    error_history_max_age = 90
+    critical_usage_percent = 80
+    always_notify = False
+    discord_webhook = ""
+    slack_webhook = ""
 config = SysConfig()
 
 class SysInterface:
     def loadSystemConfig():
         conf_path = "/etc/storagecontrol/conf"
         if not Path(conf_path).exists():
+            logging.warn("No conf file found at " + conf_path)
             return
         with open(conf_path, 'r') as f:
             lines = f.readlines()
@@ -54,15 +61,48 @@ class SysInterface:
                     continue
                 splitLine = line.strip().split('=')
                 if len(splitLine) != 2:
+                    logging.warn("Encountered invalid line in configuration file: " + line.strip())
                     continue
                 optName = splitLine[0]
                 if optName.lower() == "workspace":
-                    config.workspace = splitLine[1]
+                    config.workspace = splitLine[1].strip()
                     continue
                 elif optName.lower() == "default_port":
-                    config.default_port = splitLine[1]
+                    port = splitLine[1].strip()
+                    if not port.isnumeric():
+                        logging.error("Port specified in conf file of " + port +
+                                      " is not valid. Using 5001 as default port")
+                        continue
+                    config.default_port = int(port)
                 elif optName.lower() == "default_host":
-                    config.default_host = splitLine[1]
+                    config.default_host = splitLine[1].strip()
+                elif optName.lower() == "crit_disk_usage":
+                    perc = splitLine[1].strip()
+                    if not perc.isnumeric() or int(perc) < 0 or int(perc) > 100:
+                        logging.error("Critical disk usage specified in conf file of" + perc +
+                                      " is not valid. Using 80%% as default threshold")
+                        continue
+                    config.critical_usage_percent = perc
+                elif optName.lower() == "usage_tree_depth":
+                    depth = splitLine[1].strip()
+                    if not depth.isnumeric() or int(depth) < 1 or int(depth) > 10:
+                        logging.error("Usage tree depth specified in conf file of" + perc +
+                                      " is not valid. Using 3 as default depth")
+                        continue
+                    config.usage_tree_depth = depth
+                elif optName.lower() == "days_to_keep_status":
+                    days = splitLine[1].strip()
+                    if not days.isnumeric() or int(days) < 1:
+                        logging.error("Max status history age specified in conf file of" + perc +
+                                      " is not valid. Using 90 days as default")
+                        continue
+                    config.error_history_max_age = days
+                elif optName.lower() == "always_notify":
+                    config.always_notify = splitLine[1].strip().lower() == "true"
+                elif optName.lower() == "discord_webhook":
+                    config.discord_webhook = splitLine[1].strip()
+                elif optName.lower() == "slack_webhook":
+                    config.slack_webhook = splitLine[1].strip()
         config_ok = SysInterface.checkServerVarPathAndPermissions(config.workspace)
         config_ok = config_ok and SysInterface.checkExpectedExecutables()
         config.config_loaded = True
@@ -115,6 +155,36 @@ class SysInterface:
         if not config.config_loaded:
             SysInterface.loadSystemConfig()
         return config.default_port
+    
+    def getCriticalDiskUsage() -> int:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.critical_usage_percent
+    
+    def getUsageTreeDepth() -> int:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.usage_tree_depth
+    
+    def getMaxHistAge() -> int:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.error_history_max_age
+    
+    def getAlwaysNotify() -> bool:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.always_notify
+    
+    def getDiscordWebhook() -> str:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.discord_webhook
+    
+    def getSlackWebhook() -> str:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        return config.slack_webhook
 
     def getDirectoriesIn(parentDir: str) -> List[str]:
         dirNames = [f for f in os.listdir(parentDir) if Path(os.path.join(parentDir, f)).is_dir()]
