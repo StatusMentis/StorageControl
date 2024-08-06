@@ -3,13 +3,13 @@ import datetime
 import logging
 import math
 import os
-import pickle, subprocess, time
+import pickle, subprocess
 from dateutil import parser
 from pathlib import Path
 from typing import Dict, List
 import uuid
-from os import path
 
+from processStatus import parseCurrentStatus
 import sharedSummaryClasses
 from ZfsSnapshotParser import SnapshotParser
 from ZfsListParser import ZfsListParser
@@ -92,7 +92,6 @@ class BackupJob:
 class ZfsInterface:
     storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = {}
     snapSizes: Dict[str, Dict[str, Dict[str, str]]] = {}
-    statusUpdated = time.time()
     backupHosts: List[BackupHost] = []
     backupJobs: List[BackupJob] = []
 
@@ -102,9 +101,7 @@ class ZfsInterface:
         self.workspace = workspace
 
     def readStorageStatus(self):
-        with open(self.workspace + "/summary.pkl", "rb") as f:
-            self.storageStatus = pickle.load(f)
-        self.statusUpdated = time.time()
+        self.storageStatus = parseCurrentStatus(self.workspace, False)
         
     def updateStorageStatus(self, runDU: bool):
         updateStatus.run(self.workspace, runDU, True)
@@ -585,9 +582,6 @@ class ZfsInterface:
     
     def getDefaultPool(self):
         return next(iter(self.storageStatus.keys()))
-    
-    def getUpdatedTime(self):
-        return self.statusUpdated
     
     def getStorageStatus(self):
         return self.storageStatus

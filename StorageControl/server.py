@@ -39,8 +39,7 @@ def poolUsage():
     directories = storageStatus[selectedPool].dirTree.getNodesAtDepth(3)
     directories.sort(key=lambda dir : dir.usage, reverse=True)
     return render_template("templates/statusComponents/poolUsage.html", curPool=selectedPool, usageDataString=zfsHandler.getUsageDataStr(selectedPool),
-                           poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount,
-                           directories=directories, statusSalt=str(zfsHandler.getUpdatedTime()))
+                           poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount, directories=directories)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():

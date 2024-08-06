@@ -34,7 +34,7 @@ The backbone of copy-on-write filesystems, managing snapshots and clones is a st
 
 #### Status
 
-Everyone just clears those disk errors, right? Well maybe, but a graph of failures over time will surely inform your rush order of replacement drives. Optional integration with SMART monitoring tools is in development.
+Everyone just clears those disk errors, right? Well maybe, but a graph of corrected errors over time will surely inform your rush order of replacement drives. Optional integration with SMART monitoring tools is in development.
 
 ![Sample Pool Status](doc/SampleStatusPage.png)
 

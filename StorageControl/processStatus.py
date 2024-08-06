@@ -63,12 +63,10 @@ def diskSpaceCheck(statuses: Dict[str, PoolSummary]) -> List[StorageStatusMessag
                                                        "Critical disk usage exceeded in pool " + pool.name + " [{:.1f}%]".format(usage)))
     return statusMessages
 
-def process(workspace: str, runDU: bool) -> Tuple[bool, List[StorageStatusMessage]]:
+def parseCurrentStatus(workspace: str, runDU: bool) -> Dict[str, PoolSummary]:
     statusParser = ZPoolStatusParser(workspace + "/status.txt")
     usageParser = ZfsListParser(workspace + "/zfsList.txt")
     snapshotParser = SnapshotParser(workspace + "/snapshots.txt")
-
-    eventHistory: StatusHistory = StatusHistory(SysInterface.getWorkspace())
 
     statuses = statusParser.parseStatusFile()
     usages = usageParser.readAndParse()
@@ -96,15 +94,15 @@ def process(workspace: str, runDU: bool) -> Tuple[bool, List[StorageStatusMessag
         poolSummaries[poolName] = PoolSummary(poolName, status.state, usage.used, usage.avail,
                                          usage.refer, usage.referStr, usage.mount, status.readErrors, status.writeErrors,
                                          status.checksumErrors, status.vdevs, snapshotList, clones, dirTree)
-    
-        eventHistory.reportStatus(poolName, poolName, status.readErrors, status.writeErrors, status.checksumErrors)
-        for vdev in status.vdevs:
-            eventHistory.reportStatus(poolName, vdev.name, vdev.readErrors, vdev.writeErrors, vdev.checksumErrors)
-            for dev in vdev.devs:
-                eventHistory.reportStatus(poolName, dev.name, dev.readErrors, dev.writeErrors, dev.checksumErrors)
+    return poolSummaries    
         
-    with open(workspace + "/summary.pkl", "wb") as f:
-        pickle.dump(poolSummaries, f)
+
+def process(workspace: str, runDU: bool) -> Tuple[bool, List[StorageStatusMessage]]:
+    poolSummaries = parseCurrentStatus(workspace, runDU)
+    
+    eventHistory: StatusHistory = StatusHistory(workspace)
+    for poolSummary in poolSummaries.values():
+        eventHistory.reportAllStatus(poolSummary)
 
     statusMessages = healthCheck(poolSummaries)
     statusMessages += diskSpaceCheck(poolSummaries)
