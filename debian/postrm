@@ -1,0 +1,11 @@
+#!/bin/bash
+
+echo "Cleaning up workspace in /var/lib/storagecontrol"
+rm -rf /var/lib/storagecontrol
+echo "Cleaning up crontab in /etc/cron.d/storagecontrol"
+rm -f /etc/cron.d/storagecontrol
+
+if [ "$1" = purge ]; then
+    echo "Cleaning up /etc/storagecontrol"
+    rm -rf /etc/storagecontrol
+fi

@@ -4,7 +4,7 @@
 
 ### Features
 
-When you on-prem the big data into your living room, sometimes you need a lightweight user-space tool to manage your storage. StorageContol give you exactly that, a simple interactive suite of tools to manage your ZFS pools and the data in them on the browser, from any device on your network. It runs side-by-side with any custom environment you choose, on any distribution (as long as it's Debian/Ubuntu for now, but feel free to use [General Installation](#general-install) anywhere else!).
+When you on-prem the big data into your living room, sometimes you need a lightweight user-space tool to manage and monitor your storage. StorageContol gives you exactly that, a simple interactive suite of tools to manage your ZFS pools and the data in them on the browser, from any device on your network. It runs side-by-side with any custom environment you choose, on any distribution (as long as it's Debian/Ubuntu for now, but feel free to use [General Installation](#general-install) anywhere else!).
 
 #### ChronoBrowser
 
@@ -12,9 +12,11 @@ Sometimes you really need a time machine to track down that file you deleted six
 
 ![Sample ChronoBrowser](doc/SampleChronoBrowser.png)
 
-#### Monitoring
+#### Monitoring and Notifications
 
-Run the updater engine as a service or cronjob and you'll get emails when your disk space is critical, your pools encounter read, write, or checksum errors, or pool health degrades. Soon this will be configurable per-pool, so that you can forward email spam to whoever is munching your disk I/O!
+With the update engine running as a Cronjob, you'll get Discord or Slack notifications when your disk space is critical, your pools encounter read, write, or checksum errors, or pool health degrades. You can choose when to receive notifications, the critical space threshold, and how long to store status history. Soon you'll be able to set these per-pool, add more notification conditions, @ the user whose problem it is, and more! I also aim to support ntfy.sh and email, but these aren't free and will depend on interest.
+
+![Sample Discord Notifications](doc/SampleDiscordNotifications.png)
 
 #### Backups
 
@@ -68,10 +70,12 @@ pip3 install .
 sudo mkdir -m 777 /var/lib/storagecontrol
 ```
 
-While the Debian package also installs an hourly monitoring crontab, this will have to be done manually too. It is technically optional, but recommended. This can be achieved as below, substituting your virtual env path
+While the Debian package also installs an hourly monitoring crontab, this will have to be done manually too. It is technically optional, but recommended. This can be achieved as below, substituting your virtual env path.
 
 ```
-echo "00 * * * * ~/.virtualenvs/StorageControl/StorageControlUpdate" > /etc/cron.d/storagecontrol
+sudo -i
+echo "00 * * * * root ~/.virtualenvs/StorageControl/StorageControlUpdate" > /etc/cron.d/storagecontrol
+chmod 644 /etc/cron.d/storagecontrol
 ```
 
 ### Usage
@@ -96,12 +100,30 @@ Storage status updates can be run separately and automated with cron using the e
 StorageControlUpdate --du
 ```
 
-#### Shared Conf File
-
-Configuration can be changed with the /etc/storagecontrol/conf file. Below is the default state. The application workspace can be placed anywhere with general read and write permissions, but it should be kept consistent. Command line arguments override the default host and port settings
+Notifications are controlled by the following values in /etc/storagecontrol/conf. Check here for details on generating webhook URLs in your [Discord server](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks) and [Slack channel](https://api.slack.com/messaging/webhooks). Just paste your URLs after 'webhook=' and you're good to go! Set 'crit_usage_percent' to the usage percentage you'd like to receive notifications above. Remember ZFS can run into serious problems if your usage is too high!
 
 ```
+always_notify=False
+crit_usage_percent=80
+discord_webhook=
+slack_webhook=
+```
+
+#### Shared Conf File
+
+Configuration can be changed with the /etc/storagecontrol/conf file. Below is the default state. The application workspace can be placed anywhere with general read and write permissions, but it should be kept consistent. See [Monitoring](#monitoring) for notification settings. Usage tree depth controls how deep the directory breakdown is on your [Usage](#disk-usage) page and 'days_to_keep_status' sets how far back the graphs on your [Status](#status) page go.
+
+```
+# Persistent storage location for storage status and application state
 workspace=/var/lib/storagecontrol
+# Command line arguments override these default host and port settings
 default_port=5001
 default_host=0.0.0.0
+# Control status updates and notifications
+always_notify=False
+crit_usage_percent=80
+days_to_keep_status=90
+usage_tree_depth=3
+discord_webhook=
+slack_webhook=
 ```

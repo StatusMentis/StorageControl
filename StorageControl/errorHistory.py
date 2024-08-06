@@ -6,6 +6,8 @@ from pathlib import Path
 import pickle, json
 from typing import Dict, List, Tuple
 
+from sysInterface import SysInterface
+
 @dataclass
 class StatusEvent:
     pool: str
@@ -31,14 +33,15 @@ def datetimeSerializer(obj) -> str:
 
 class StatusHistory:
     # Days after which to throw away old status reports
-    MAX_AGE = 90
     HISTORY_FILE = "statusEventHistory.pkl"
 
-    workspace = ""
+    workspace: str
+    max_age: int
     log: EventLog
 
     def __init__(self, workspace: str):
         self.workspace = workspace
+        self.max_age = SysInterface.getMaxHistAge()
 
     def readHistory(self):
         historyPath = Path(self.workspace + "/" + self.HISTORY_FILE)
@@ -51,7 +54,7 @@ class StatusHistory:
             trimIndex = 0
             for i in range(len(self.log.history)):
                 # History is chronological. Just find the first entry new enough to keep
-                if (datetime.datetime.now() - self.log.history[i].timestamp).days < self.MAX_AGE:
+                if (datetime.datetime.now() - self.log.history[i].timestamp).days < self.max_age:
                     trimIndex = i
                     break
             self.log.history = self.log.history[trimIndex:]

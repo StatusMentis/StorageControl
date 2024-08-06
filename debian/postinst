@@ -14,6 +14,13 @@ if [ ! -d /etc/storagecontrol ]; then
     echo "# Command line arguments override these default host and port settings" >> /etc/storagecontrol/conf
     echo "default_port=5001" >> /etc/storagecontrol/conf
     echo "default_host=0.0.0.0" >> /etc/storagecontrol/conf
+    echo "# Control status updates and notifications" >> /etc/storagecontrol/conf
+    echo "crit_usage_percent=80" >> /etc/storagecontrol/conf
+    echo "usage_tree_depth=3" >> /etc/storagecontrol/conf
+    echo "days_to_keep_status=90" >> /etc/storagecontrol/conf
+    echo "always_notify=False" >> /etc/storagecontrol/conf
+    echo "discord_webhook=" >> /etc/storagecontrol/conf
+    echo "slack_webhook=" >> /etc/storagecontrol/conf
 fi
 if [ ! -f /etc/cron.d/storagecontrol ]; then
     echo "Setting up /etc/cron.d/storagecontrol hourly crontab..."
