@@ -6,6 +6,7 @@ class PostInstBehavior(install):
     def copyPostInst(self):
         install.run(self)
         shutil.copyfile("./debian/postinst", "./debian/storagecontrol/DEBIAN/postinst")
+        shutil.copyfile("./debian/prerm", "./debian/storagecontrol/DEBIAN/prerm")
 
 setup(
     name='storagecontrol',
@@ -23,6 +24,7 @@ setup(
             'StorageControlUpdate = StorageControl.updateStatus:main'
         ],
     },
-    package_data={'StorageControl':['StorageControl/templates', 'StorageControl/static']},
+    include_package_data=True,
+    package_data={'StorageControl':['StorageControl/templates/*', 'StorageControl/templates/statusComponents/*', 'StorageControl/templates/chronoBrowserComponents/*', 'StorageControl/static/*']},
     cmdclass={'install': PostInstBehavior}
 )

@@ -1,6 +1,7 @@
 
 from dataclasses import dataclass
 import datetime
+import logging
 from pathlib import Path
 import pickle, json
 from typing import Dict, List, Tuple
@@ -30,7 +31,7 @@ def datetimeSerializer(obj) -> str:
 
 class StatusHistory:
     # Days after which to throw away old status reports
-    MAX_AGE = 183
+    MAX_AGE = 90
     HISTORY_FILE = "statusEventHistory.pkl"
 
     workspace = ""
@@ -38,11 +39,11 @@ class StatusHistory:
 
     def __init__(self, workspace: str):
         self.workspace = workspace
-        self.readHistory()
 
     def readHistory(self):
         historyPath = Path(self.workspace + "/" + self.HISTORY_FILE)
         if not historyPath.is_file():
+            logging.warn("Status event history file not found at " + self.workspace + "/" + self.HISTORY_FILE + ". Starting new log")
             self.log = EventLog()
             return
         with open(self.workspace + "/" + self.HISTORY_FILE, 'rb') as f:
@@ -50,7 +51,7 @@ class StatusHistory:
             trimIndex = 0
             for i in range(len(self.log.history)):
                 # History is chronological. Just find the first entry new enough to keep
-                if (datetime.datetime.now() - self.log.history[i].timestamp).days < 183:
+                if (datetime.datetime.now() - self.log.history[i].timestamp).days < self.MAX_AGE:
                     trimIndex = i
                     break
             self.log.history = self.log.history[trimIndex:]
@@ -65,6 +66,7 @@ class StatusHistory:
         self.writeHistory()
 
     def getHistoryJson(self, pool: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, bool]]]:
+        self.readHistory()
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
         hasAFault: Dict[str, Dict[str, bool]] = {}
         for event in self.log.history:

@@ -1,19 +1,35 @@
 from server import app
 import subprocess, logging, shutil, sys, os, pathlib
+from sysInterface import SysInterface
+from argparse import ArgumentParser
 
 def main():
+    arg_parser = ArgumentParser()
+    arg_parser.add_argument("-b", "--bind", help="IP address to listen on")
+    arg_parser.add_argument("-p", "--port", help="Port number to listen on")
+    arg_parser.add_argument("-f", "--flask", action="store_true",
+                            help="Testing utility to run StorageControl on a flask development server instead of gunicorn. Do not use regularly")
+    options = arg_parser.parse_args()
+
+    config_ok = SysInterface.loadSystemConfig()
+    if not config_ok:
+        exit(1)
+
+    host = options.bind if options.bind is not None else SysInterface.getHost()
+    port = options.port if options.port is not None else SysInterface.getPort()
+
     gunicorn_loc = shutil.which('gunicorn')
     if gunicorn_loc is None:
         venv_loc = pathlib.Path(os.path.join(pathlib.Path(sys.argv[0]).parent, 'gunicorn'))
         if venv_loc.exists():
             gunicorn_loc = venv_loc
         else:
-            if '--flask' in sys.argv:
-                app.run(host='0.0.0.0', port=5001)
+            if options.flask:
+                app.run(host=host, port=port)
             else:
                 logging.error("Could not locate gunicorn installation. Run with --flask argument to use the much slower builtin flask development server")
     if gunicorn_loc is not None:
-        subprocess.run([gunicorn_loc, '-w', '1', '-b', '0.0.0.0:5001', "StorageControl.server:app"])
+        subprocess.run([gunicorn_loc, '-w', '1', '-b', host + ":" + port, "StorageControl.server:app"])
 
 if __name__ == '__main__':
     main()

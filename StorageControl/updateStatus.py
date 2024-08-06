@@ -1,12 +1,15 @@
-import subprocess, sys, os, pathlib, logging
+import subprocess, os, pathlib, logging
+from argparse import ArgumentParser
 from processStatus import process
 from sysInterface import SysInterface
 
 def main():
-    workspace = os.path.join(sys.argv[1], "StatusFilesWorkspace")
-    run(workspace, sys.argv[2])
+    arg_parser = ArgumentParser()
+    arg_parser.add_argument("-d", "--du", action="store_true", help="Enable directory tree crawling to create disk usage breakdown")
+    options = arg_parser.parse_args()
+    run(SysInterface.getWorkspace(), options.du)
 
-def run(workspace: str, runDU: str):
+def run(workspace: str, runDU: bool):
     if not pathlib.Path(workspace).exists():
         logging.info("Workspace " + workspace + " does not exist. Creating it...")
         pathlib.Path(workspace).mkdir()

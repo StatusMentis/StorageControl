@@ -1,0 +1,8 @@
+#!/bin/bash
+
+echo "Cleaning up /var/lib/storagecontrol"
+rm -rf /var/lib/storagecontrol
+echo "Cleaning up /etc/storagecontrol"
+rm -rf /etc/storagecontrol
+echo "Cleaning up /etc/cron.d/storagecontrol"
+rm -f /etc/cron.d/storagecontrol

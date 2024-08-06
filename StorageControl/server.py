@@ -8,16 +8,10 @@ from rsaUtil import RSAUtil
 from zfsInterface import ZfsInterface
 from sysInterface import SysInterface
 
-varPath = "/var/lib/storagecontrol"
-if not SysInterface.checkServerVarPathAndPermissions(varPath):
-    exit(1)
-if not SysInterface.checkExpectedExecutables():
-    exit(1)
-
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
-eventHistory: StatusHistory = StatusHistory(varPath)
-zfsHandler: ZfsInterface = ZfsInterface(varPath, eventHistory)
+eventHistory: StatusHistory = StatusHistory(SysInterface.getWorkspace())
+zfsHandler: ZfsInterface = ZfsInterface(SysInterface.getWorkspace())
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
