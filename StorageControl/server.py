@@ -39,8 +39,7 @@ def poolUsage():
     directories = storageStatus[selectedPool].dirTree.getNodesAtDepth(3)
     directories.sort(key=lambda dir : dir.usage, reverse=True)
     return render_template("templates/statusComponents/poolUsage.html", curPool=selectedPool, usageDataString=zfsHandler.getUsageDataStr(selectedPool),
-                           poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount,
-                           directories=directories, statusSalt=str(zfsHandler.getUpdatedTime()))
+                           poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount, directories=directories)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
@@ -198,7 +197,7 @@ def snapshotsSudoModal():
         completionUrl = "/CloneSnapshot?name=" + name
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + ZfsInterface.getSubprocessUser() + "\"",
+                           user="\"" + SysInterface.getSubprocessUser() + "\"",
                            pool=selectedPool,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
@@ -239,14 +238,14 @@ def poolBackups():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
                             poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
-                            snapSizes=zfsHandler.snapSizes[selectedPool], toast=None)
+                            toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
                            poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
-                           snapSizes=zfsHandler.snapSizes[selectedPool], toastCause=toastCause, toast=toastMsg)
+                           toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
@@ -363,7 +362,7 @@ def backupsSudoModal():
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
         redType = "download"
     return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + ZfsInterface.getSubprocessUser() + "\"",
+                           user="\"" + SysInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            uuid=hostUuid,

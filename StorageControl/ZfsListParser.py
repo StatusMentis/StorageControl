@@ -12,6 +12,7 @@ class ZfsListInfo:
     refer: int
     referStr: str
     mount: str
+    creation: str
 
 class ZfsListParser:
     EXPECTED_COLUMNS = {
@@ -21,6 +22,7 @@ class ZfsListParser:
         "REFER": 3,
         "ORIGIN": 4,
         "MOUNTPOINT": 5,
+        "CREATION": 6
     }
 
     def __init__(self, listFilepath: str):
@@ -60,15 +62,17 @@ class ZfsListParser:
             avail = int(availStr) if availStr[-1].isdigit() else int(float(availStr[:-1]) * DATA_UNITS[availStr[-1]])
             referStr = values[self.EXPECTED_COLUMNS["REFER"]]
             refer = int(referStr) if referStr[-1].isdigit() else int(float(referStr[:-1]) * DATA_UNITS[referStr[-1]])
+
+            creationTime = ' '.join(values[self.EXPECTED_COLUMNS["CREATION"]:])
             
             existingInfo = poolListInfos.get(poolName, (None, []))
             if isClone:
                 originCloneList = name.split('/')
                 cloneName = '/'.join(originCloneList[1:])
-                info = CloneInfo(poolName, cloneName, size, sizeStr, refer, referStr, values[self.EXPECTED_COLUMNS["ORIGIN"]], values[self.EXPECTED_COLUMNS["MOUNTPOINT"]])
+                info = CloneInfo(poolName, cloneName, size, sizeStr, refer, referStr, values[self.EXPECTED_COLUMNS["ORIGIN"]], values[self.EXPECTED_COLUMNS["MOUNTPOINT"]], creationTime)
                 existingInfo = (existingInfo[0], existingInfo[1] + [info])
             else:
-                info = ZfsListInfo(name, size, avail, refer, referStr, values[self.EXPECTED_COLUMNS["MOUNTPOINT"]])
+                info = ZfsListInfo(name, size, avail, refer, referStr, values[self.EXPECTED_COLUMNS["MOUNTPOINT"]], creationTime)
                 existingInfo = (info, existingInfo[1])
             poolListInfos[poolName] = existingInfo
         return poolListInfos

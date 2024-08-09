@@ -167,7 +167,7 @@
                     </div>
                 
                     <div class="ms-auto">
-                        {% if backupHost.inProgress|length > 0 %}
+                        {% if backupHost.inProgressUuid|length > 0 %}
                             <div id="backupProgressIndicator-{{backupHost.uuid}}">
                                 <script>
                                     htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})

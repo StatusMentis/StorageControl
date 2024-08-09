@@ -3,9 +3,10 @@ from dataclasses import dataclass
 import datetime
 import logging
 from pathlib import Path
-import pickle, json
+import json
 from typing import Dict, List, Tuple
 
+from sharedSummaryClasses import PoolSummary
 from sysInterface import SysInterface
 
 @dataclass
@@ -17,14 +18,29 @@ class StatusEvent:
     checksumErrors: int
     timestamp: datetime.datetime
 
+    def from_dict(dict):
+        return StatusEvent(dict["pool"], dict["device"], dict["readErrors"], dict["writeErrors"],
+                           dict["checksumErrors"], datetime.datetime.fromisoformat(dict["timestamp"]))
+
 class EventLog:
     history: List[StatusEvent]
 
     def __init__(self):
         self.history = []
 
+    def from_dict(dict):
+        log = EventLog()
+        for event_dict in dict["history"]:
+            log.history.append(StatusEvent.from_dict(event_dict))
+        return log
+
     def append(self, event: StatusEvent):
         self.history.append(event)
+
+def dictSerializer(obj) -> str:
+    if isinstance(obj, datetime.datetime):
+        return obj.isoformat()
+    return obj.__dict__
 
 def datetimeSerializer(obj) -> str:
     if isinstance(obj, datetime.datetime):
@@ -32,8 +48,7 @@ def datetimeSerializer(obj) -> str:
     return ""
 
 class StatusHistory:
-    # Days after which to throw away old status reports
-    HISTORY_FILE = "statusEventHistory.pkl"
+    HISTORY_FILE = "statusEventHistory.json"
 
     workspace: str
     max_age: int
@@ -49,21 +64,36 @@ class StatusHistory:
             logging.warn("Status event history file not found at " + self.workspace + "/" + self.HISTORY_FILE + ". Starting new log")
             self.log = EventLog()
             return
-        with open(self.workspace + "/" + self.HISTORY_FILE, 'rb') as f:
-            self.log = pickle.load(f)
-            trimIndex = 0
-            for i in range(len(self.log.history)):
-                # History is chronological. Just find the first entry new enough to keep
-                if (datetime.datetime.now() - self.log.history[i].timestamp).days < self.max_age:
-                    trimIndex = i
-                    break
-            self.log.history = self.log.history[trimIndex:]
+        
+        with open(self.workspace + "/" + self.HISTORY_FILE, 'r') as f:
+            log_dict = json.load(f)
+            self.log = EventLog.from_dict(log_dict)
+
+        trimIndex = 0
+        for i in range(len(self.log.history)):
+            # History is chronological. Just find the first entry new enough to keep
+            if (datetime.datetime.now() - self.log.history[i].timestamp).days < self.max_age:
+                trimIndex = i
+                break
+        self.log.history = self.log.history[trimIndex:]
 
     def writeHistory(self):
-        with open(self.workspace + "/" + self.HISTORY_FILE, 'wb') as f:
-            pickle.dump(self.log, f)
+        with open(self.workspace + "/" + self.HISTORY_FILE, 'w') as f:
+            json.dump(self.log, f, default=dictSerializer)
 
-    def reportStatus(self, pool: str, dev: str, readErr: int, writeErr: int, chkErr: int):
+    def reportAllStatus(self, summary: PoolSummary):
+        self.readHistory()
+        self.log.append(StatusEvent(summary.name, summary.name, summary.readErrors,
+                                    summary.writeErrors, summary.checksumErrors, datetime.datetime.now()))
+        for vdev in summary.vdevsStatus:
+            self.log.append(StatusEvent(summary.name, vdev.name, vdev.readErrors,
+                                        vdev.writeErrors, vdev.checksumErrors, datetime.datetime.now()))
+            for dev in vdev.devs:
+                self.log.append(StatusEvent(summary.name, dev.name, dev.readErrors,
+                                            dev.writeErrors, dev.checksumErrors, datetime.datetime.now()))
+        self.writeHistory()
+
+    def reportStatusEvent(self, pool: str, dev: str, readErr: int, writeErr: int, chkErr: int):
         self.readHistory()
         self.log.append(StatusEvent(pool, dev, readErr, writeErr, chkErr, datetime.datetime.now()))
         self.writeHistory()

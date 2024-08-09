@@ -1,6 +1,6 @@
 import subprocess, os, pathlib, logging
 from argparse import ArgumentParser
-from notifier import notify
+from notifier import notifyStatus
 from processStatus import process
 from sysInterface import SysInterface
 
@@ -29,7 +29,7 @@ def run(workspace: str, runDU: bool, silent: bool):
     logging.info("Executing ZFS status update commands...")
 
     with open(usage_list_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint'], stdout=f)
+        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint,creation'], stdout=f)
     with open(pool_list_file, 'w') as f:
         subprocess.run([SysInterface.getCommandLoc('zpool'), 'list'], stdout=f)
     with open(status_file, 'w') as f:
@@ -44,7 +44,7 @@ def run(workspace: str, runDU: bool, silent: bool):
     allOk, statusMessages = process(workspace, runDU)
     logging.info("Status update succeeded")
     if not allOk or (not silent and SysInterface.getAlwaysNotify()):
-        notify(statusMessages)
+        notifyStatus(statusMessages)
 
 if __name__ == '__main__':
     main()

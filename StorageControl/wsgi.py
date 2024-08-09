@@ -29,7 +29,7 @@ def main():
             else:
                 logging.error("Could not locate gunicorn installation. Run with --flask argument to use the much slower builtin flask development server")
     if gunicorn_loc is not None:
-        subprocess.run([gunicorn_loc, '-w', '1', '-b', host + ":" + str(port), "StorageControl.server:app"])
+        subprocess.run([gunicorn_loc, '-w', '1', '--threads', '2', '-b', host + ":" + str(port), "StorageControl.server:app"])
 
 if __name__ == '__main__':
     main()
