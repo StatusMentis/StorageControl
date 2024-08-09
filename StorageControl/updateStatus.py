@@ -29,7 +29,7 @@ def run(workspace: str, runDU: bool, silent: bool):
     logging.info("Executing ZFS status update commands...")
 
     with open(usage_list_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint'], stdout=f)
+        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint,creation'], stdout=f)
     with open(pool_list_file, 'w') as f:
         subprocess.run([SysInterface.getCommandLoc('zpool'), 'list'], stdout=f)
     with open(status_file, 'w') as f:

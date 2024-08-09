@@ -33,6 +33,7 @@ class CloneInfo(object):
     referStr: str
     origin: str
     mount: str
+    creation: str
     deletable: bool = True
 
 @dataclass 
