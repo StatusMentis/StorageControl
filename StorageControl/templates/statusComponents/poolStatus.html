@@ -12,9 +12,9 @@
             </button>
             <script>
                 var button = document.getElementById("updateButton")
-                button.addEventListener("click", indicateLoadingGraphs)
+                button.addEventListener("click", indicateLoadingPage)
             
-                function indicateLoadingGraphs() {
+                function indicateLoadingPage() {
                     document.getElementById("poolStatus").style.display = "none"
                 }
             </script>
@@ -36,6 +36,25 @@
         </div>
     </div>
     <hr>
+
+    <div id="modalContainer"
+            class="modal modal-blur"
+            style="display: none"
+            aria-hidden="false"
+            tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+            <div class="modal-content"></div>
+        </div>
+    </div>
+    {% if toast != None %}
+        <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header bg-warning">
+                <strong class="me-auto">{{toastCause}}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">{{toast}}</div>
+        </div>
+    {% endif %}
     
     <h4 style="text-align:center">Health Summary</h4>
     <div class="table-container">
@@ -48,8 +67,15 @@
                 <tr>
                     <th scope="col">Name</th>
                     <th scope="col">State</th>
-                    <th scope="col">R/W</th>
-                    <th scope="col">Check</th>
+                    <th scope="col">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-fill" style="vertical-align:middle">R/W/C</div>
+                            <button class="btn btn-sm btn-secondary" hx-target="#modalContainer"
+                            hx-post="/StatusSudoModal?type=clearStatus&pool={{curPool}}"
+                            hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clear</button>
+                        </div>
+                    </th>
+                    <th scope="col">Last {{statusAge}} Days</th>
                 </tr>
             </thead>
             <tbody>
@@ -57,15 +83,15 @@
                     <tr class="table-danger">
                         <th scope="row">{{curPool}}</th>
                         <td>{{poolStatuses[curPool].state}}</td>
-                        <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
-                        <td>{{poolStatuses[curPool].checksumErrors}}</td>
+                        <td style="text-align:right">{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}/{{poolStatuses[curPool].checksumErrors}}</td>
+                        <td style="text-align:right">{{faultTotals[curPool]}}</td>
                     </tr>
                 {% else %}
                     <tr>
                         <th scope="row">{{curPool}}</th>
                         <td>{{poolStatuses[curPool].state}}</td>
-                        <td>{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}</td>
-                        <td>{{poolStatuses[curPool].checksumErrors}}</td>
+                        <td style="text-align:right">{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}/{{poolStatuses[curPool].checksumErrors}}</td>
+                        <td style="text-align:right">{{faultTotals[curPool]}}</td>
                     </tr>
                 {% endif %}
                 {% for vdev in poolStatuses[curPool].vdevsStatus %}
@@ -73,15 +99,15 @@
                         <tr class="table-active table-danger">
                             <th scope="row">{{vdev.name}}</th>
                             <td>{{vdev.state}}</td>
-                            <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
-                            <td>{{vdev.checksumErrors}}</td>
+                            <td style="text-align:right">{{vdev.readErrors}}/{{vdev.writeErrors}}/{{vdev.checksumErrors}}</td>
+                            <td style="text-align:right">{{faultTotals[vdev.name]}}</td>
                         </tr>
                     {% else %}
                         <tr class="table-active">
                             <th scope="row">{{vdev.name}}</th>
                             <td>{{vdev.state}}</td>
-                            <td>{{vdev.readErrors}}/{{vdev.writeErrors}}</td>
-                            <td>{{vdev.checksumErrors}}</td>
+                            <td style="text-align:right">{{vdev.readErrors}}/{{vdev.writeErrors}}/{{vdev.checksumErrors}}</td>
+                            <td style="text-align:right">{{faultTotals[vdev.name]}}</td>
                         </tr>
                     {% endif %}
                     {% for dev in vdev.devs %}
@@ -89,15 +115,15 @@
                             <tr class="table-danger">
                                 <th scope="row">{{dev.name}}</th>
                                 <td>{{dev.state}}</td>
-                                <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
-                                <td>{{dev.checksumErrors}}</td>
+                                <td style="text-align:right">{{dev.readErrors}}/{{dev.writeErrors}}/{{dev.checksumErrors}}</td>
+                                <td style="text-align:right">{{faultTotals[dev.name]}}</td>
                             </tr>
                         {% else %}
                             <tr>
                                 <th scope="row">{{dev.name}}</th>
                                 <td>{{dev.state}}</td>
-                                <td>{{dev.readErrors}}/{{dev.writeErrors}}</td>
-                                <td>{{dev.checksumErrors}}</td>
+                                <td style="text-align:right">{{dev.readErrors}}/{{dev.writeErrors}}/{{dev.checksumErrors}}</td>
+                                <td style="text-align:right">{{faultTotals[dev.name]}}</td>
                             </tr>
                         {% endif %}
                     {% endfor %}
@@ -120,7 +146,6 @@
                 (function () {
                     var histJson = "{{histJson}}";
                     histJson = histJson.replaceAll("&#34;", "\"");
-                    console.log(histJson);
                     let histData = Array.from(JSON.parse(histJson));
                     let ctx = document.getElementById("faultHist-{{dev}}");
 

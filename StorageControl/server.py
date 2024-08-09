@@ -55,19 +55,50 @@ def status():
     return render_template("templates/StatusTemplate.html", page="Status", pool=selPool)
 
 @app.route("/PoolStatus")
-def poolStatus():
+def poolStatus(toast=None):
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    historyJsons, _ = eventHistory.getHistoryJson(selectedPool)
+    historyJsons, faultTotals = eventHistory.getHistoryJson(selectedPool)
+    statusAge = eventHistory.max_age
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=selectedPool, poolNames=storageStatus.keys(),
-                           historyJsons=historyJsons, poolStatuses=storageStatus)
+                           historyJsons=historyJsons, faultTotals=faultTotals,
+                           poolStatuses=storageStatus, statusAge=statusAge, toast=toast)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
     zfsHandler.updateStorageStatus(False)
     return poolStatus()
 
+@app.route("/ClearStatus", methods=['POST'])
+def clearStatus():
+    pool = request.args.get("pool", None)
+    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
+
+    if password == None:
+        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
+    errStr = zfsHandler.runClearStatus(pool, password)
+    return poolStatus(errStr)
+
+@app.route("/StatusSudoModal", methods=['POST'])
+def statusSudoModal():
+    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    reqType = request.args.get("type", None)
+    if reqType == None:
+        return Response(status=204)
+    completionUrl = ""
+    commandStatement = ""
+    if reqType == "clearStatus":
+        completionUrl = "/ClearStatus?pool=" + selectedPool
+        commandStatement = "clear errors in " + selectedPool
+    return render_template("templates/statusComponents/sudoModal.html",
+                           user="\"" + SysInterface.getSubprocessUser() + "\"",
+                           pool=selectedPool,
+                           commandStatement=commandStatement,
+                           completionURL=completionUrl,
+                           warningMsg="",
+                           sudoSwapTarget="#poolStatus",
+                           pubKey=passwordHandler.getPublicKeyPEM())
 
 
 

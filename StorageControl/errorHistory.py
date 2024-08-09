@@ -98,24 +98,23 @@ class StatusHistory:
         self.log.append(StatusEvent(pool, dev, readErr, writeErr, chkErr, datetime.datetime.now()))
         self.writeHistory()
 
-    def getHistoryJson(self, pool: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, bool]]]:
+    def getHistoryJson(self, pool: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, int]]]:
         self.readHistory()
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
-        hasAFault: Dict[str, Dict[str, bool]] = {}
+        faultTotal: Dict[str, Dict[str, bool]] = {}
         for event in self.log.history:
             if event.pool not in history.keys():
                 history[event.pool] = {event.device: [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]}
-                hasAFault[event.pool] = {event.device: event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0}
+                faultTotal[event.pool] = {event.device: event.readErrors + event.writeErrors + event.checksumErrors }
             elif event.device not in history[event.pool]:
                 history[event.pool][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]
-                hasAFault[event.pool][event.device] = event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0
+                faultTotal[event.pool][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
             else:
                 read = max(0, event.readErrors - history[event.pool][event.device][-1][0])
                 write = max(0, event.writeErrors - history[event.pool][event.device][-1][0])
                 check = max(0, event.checksumErrors - history[event.pool][event.device][-1][0])
                 history[event.pool][event.device].append((read, write, check, event.timestamp))
-                if event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0:
-                    hasAFault[event.pool][event.device] = True
+                faultTotal[event.pool][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
         historyJsons = {}
         for dev in history[pool].keys():
             dev_hist = [history[pool][dev][0]]
@@ -125,6 +124,6 @@ class StatusHistory:
                                 max(0, history[pool][dev][i][2] - history[pool][dev][i - 1][2]),
                                 history[pool][dev][i][3]))
             historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
-        return historyJsons, hasAFault.get(pool, {})
+        return historyJsons, faultTotal.get(pool, {})
         
     
