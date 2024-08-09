@@ -60,35 +60,35 @@ def slackNotifyStatus(messages: List[StorageStatusMessage]):
         logging.error("Failed to send Slack notification via webhook. Please check URL validity. Response content: "
                       + response.content.decode())
         
-def notifyBackupStart(pool: str, snap: str, method: str, location: str):
-    logNotifyBackupStart(pool, snap, method, location)
-    discordNotifyBackupStart(pool, snap, method, location)
-    slackNotifyBackupStart(pool, snap, method, location)
+def notifyBackupStart(pool: str, snap: str, method: str, location: str, size: str):
+    logNotifyBackupStart(pool, snap, method, location, size)
+    discordNotifyBackupStart(pool, snap, method, location, size)
+    slackNotifyBackupStart(pool, snap, method, location, size)
 
-def logNotifyBackupStart(pool: str, snap: str, method: str, location: str):
-    logging.info("New backup started for snapshot " + snap + " of pool " + pool + ". Backing up to " + method + \
+def logNotifyBackupStart(pool: str, snap: str, method: str, location: str, size: str):
+    logging.info("New backup started for snapshot " + snap + " of pool " + pool + ". Backing up approximately " + size + " to " + method + \
                  " at " + location)
 
-def discordNotifyBackupStart(pool: str, snap: str, method: str, location: str):
+def discordNotifyBackupStart(pool: str, snap: str, method: str, location: str, size: str):
     hookUrl = SysInterface.getDiscordWebhook()
     if len(hookUrl) == 0:
         return
     
     msg = "📝  Backup started (" + time.strftime('%l:%M%p %Z on %b %d, %Y').strip() + ") for snapshot " + snap + \
-        " of pool " + pool + ". Backing up to " + method + " at " + location
+        " of pool " + pool + ". Backing up approximately " + size + " to " + method + " at " + location
     
     response = requests.post(hookUrl, json={"content": msg})
     if response.status_code != 204:
         logging.error("Failed to send Discord notification via webhook. Please check URL validity. Response content: "
                       + response.content.decode())
         
-def slackNotifyBackupStart(pool: str, snap: str, method: str, location: str):
+def slackNotifyBackupStart(pool: str, snap: str, method: str, location: str, size: str):
     hookUrl = SysInterface.getSlackWebhook()
     if len(hookUrl) == 0:
         return
     
     msg = "📝  Backup started (" + time.strftime('%l:%M%p %Z on %b %d, %Y').strip() + ") for snapshot " + snap + \
-        " of pool " + pool + ". Backing up to " + method + " at " + location
+        " of pool " + pool + ". Backing up approximately " + size + " to " + method + " at " + location
     
     response = requests.post(hookUrl, json={"text": msg})
     if response.status_code != 204:

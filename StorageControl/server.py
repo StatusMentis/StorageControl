@@ -238,14 +238,14 @@ def poolBackups():
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
                             poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
-                            snapSizes=zfsHandler.snapSizes[selectedPool], toast=None)
+                            toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
     storageStatus = zfsHandler.getStorageStatus()
     selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
     return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
                            poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
-                           snapSizes=zfsHandler.snapSizes[selectedPool], toastCause=toastCause, toast=toastMsg)
+                           toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
 def updatedBackups():

@@ -64,7 +64,6 @@ class BackupHost:
 
 class ZfsInterface:
     storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = {}
-    snapSizes: Dict[str, Dict[str, Dict[str, str]]] = {}
     nonSendableSnaps: Dict[str, List[str]] = {}
     backupHosts: List[BackupHost] = []
 
@@ -217,36 +216,16 @@ class ZfsInterface:
             self.backupHosts = []
             for host in hostsJson:
                 self.backupHosts.append(BackupHost.from_dict(host))
-
-    def updatePoolSnapSizes(self):
-        for pool in self.storageStatus.keys():
-            self.snapSizes[pool] = {}
-            self.snapSizes[pool][""] = {}
-            for s in self.storageStatus[pool].snapshots:
-                self.snapSizes[pool][s.name] = {}
-            numSnaps = len(self.storageStatus[pool].snapshots)
-            for i in range(numSnaps):
-                fromName = self.storageStatus[pool].snapshots[i].name
-                bareSize = ZfsInterface.getSendSize(pool, "", fromName)
-                self.snapSizes[pool][""][fromName] = bareSize
-                self.snapSizes[pool][fromName][""] = bareSize
-                for j in range(i + 1, numSnaps):
-                    toName = self.storageStatus[pool].snapshots[j].name
-                    size = ZfsInterface.getSendSize(pool, fromName, toName)
-                    logging.error("From: " + fromName + " to " + toName + ", size: " + size)
-                    self.snapSizes[pool][fromName][toName] = size
-                    self.snapSizes[pool][toName][fromName] = size
                 
     def updateHostAvailableSnaps(self):
-        self.updatePoolSnapSizes()
         for host in self.backupHosts:
             latestSnap = self.getReferencedSnapshot(host.pool, host.lastSnap[1:])
             if latestSnap == None:
                 host.newerSnaps = [snap for snap in self.storageStatus[host.pool].snapshots if snap.origin == ""]
             else:
                 host.newerSnaps = self.getNewerSnaps(host.pool, parser.parse(latestSnap.creationTime))
-                host.incremSnapSizes = [ZfsInterface.getSendSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
-            host.bareSnapSizes = [ZfsInterface.getSendSize(host.pool, "", snap.name) for snap in host.newerSnaps]
+                host.incremSnapSizes = [BackupDaemon.getSendSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
+            host.bareSnapSizes = [BackupDaemon.getSendSize(host.pool, "", snap.name) for snap in host.newerSnaps]
 
     def updateHostStatus(self):
         for host in self.backupHosts:
@@ -268,7 +247,7 @@ class ZfsInterface:
                     for fromSnap in self.storageStatus[host.pool].snapshots:
                         if toSnapExists:
                             break
-                        incremSnapPath = BackupDaemon.getLocalBackupPath(toSnap.name, "@" + fromSnap.name, host.location, host.fileFormat)
+                        incremSnapPath = BackupDaemon.getLocalBackupPath(toSnap.name, fromSnap.name, host.location, host.fileFormat)
                         toSnapExists = Path(incremSnapPath).is_file()
                     if toSnapExists:
                         host.lastSnap = "@" + toSnap.name
@@ -318,13 +297,6 @@ class ZfsInterface:
                         host.unavailableMsg = "Target dataset " + '/'.join(host.destPool.split('/')[1:]) + " already exists in pool " + \
                             targetPoolname + ", but does not have snapshots in common"
                         continue
-                
-    def getSendSize(pool: str, lastSnap: str, newerSnap: str) -> str:
-        cmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Rnvpi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
-            [SysInterface.getCommandLoc('zfs'), 'send', '-Rnv', pool + '@' + newerSnap]
-        sendDryProc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        dryRunOut = sendDryProc.stdout.decode()
-        return dryRunOut.split(' ')[-1].strip()
 
     def addBackupHost(self, pool: str, type: str, location: str, isRemote: bool,
                       destUser: str, destPool: str, fileFormat: str):
@@ -369,6 +341,7 @@ class ZfsInterface:
 
     def sendSnapToHost(self, hostUuid: str, snapName: str, incremental: bool, password: str) -> str:
         self.parseBackupHosts()
+        self.updateHostStatus()
         targetHost = self.getBackupHostById(hostUuid)
         if targetHost == None:
             return "Host does not exist"
@@ -376,35 +349,22 @@ class ZfsInterface:
             return "Backup already in progress"
         
         
-        incrementalFromSnapName = "" if not incremental else (targetHost.pool + targetHost.lastSnap)
+        incrementalFromSnapName = "" if not incremental else targetHost.lastSnap.lstrip('@')
         jobUuid = str(uuid.uuid4())
 
-        estimatedSize = 0
-        for i in range(len(targetHost.newerSnaps)):
-            if targetHost.newerSnaps[i].name == snapName:
-                if incremental:
-                    estimatedSize = int(targetHost.incremSnapSizes[i]) if targetHost.incremSnapSizes[i][-1].isdigit() else \
-                        int(float(targetHost.incremSnapSizes[i][:-1]) * sharedSummaryClasses.DATA_UNITS[targetHost.incremSnapSizes[i][-1]])
-                else:
-                    estimatedSize = int(targetHost.bareSnapSizes[i]) if targetHost.bareSnapSizes[i][-1].isdigit() else \
-                        int(float(targetHost.bareSnapSizes[i][:-1]) * sharedSummaryClasses.DATA_UNITS[targetHost.bareSnapSizes[i][-1]])
-                    
-        backupDir = Path(os.path.join(self.workspace, "BackupJobs"))
-        if not (backupDir.exists() and backupDir.is_dir()):
-            backupDir.mkdir()
-
-        with open(os.path.join(backupDir, jobUuid + ".info"), "w") as f:
+        with open(os.path.join(SysInterface.getBackupDaemonWorkspace(), jobUuid + ".info"), "w") as f:
             f.write("PercentComplete: 0\n")
             f.write("Updated: " + datetime.datetime.now().isoformat() + "\n")
         if targetHost.type == "ZFS":
-            subprocess.Popen(['StorageControlBackup', backupDir.as_posix(), jobUuid, targetHost.pool, snapName, incrementalFromSnapName, password, str(estimatedSize), targetHost.type, targetHost.location, targetHost.destUser, targetHost.destPool])
+            subprocess.Popen(['StorageControlBackup', jobUuid, targetHost.pool, snapName, incrementalFromSnapName,
+                              password, targetHost.type, targetHost.location, targetHost.destUser, targetHost.destPool])
         elif targetHost.type == "Directory":
-            subprocess.Popen(['StorageControlBackup', backupDir.as_posix(), jobUuid, targetHost.pool, snapName, incrementalFromSnapName, password, str(estimatedSize), targetHost.type, targetHost.location, targetHost.fileFormat])
+            subprocess.Popen(['StorageControlBackup', jobUuid, targetHost.pool, snapName, incrementalFromSnapName,
+                              password, targetHost.type, targetHost.location, targetHost.fileFormat])
             
         targetHost.inProgressSnap = snapName
         targetHost.inProgressUuid = jobUuid
         self.updateHostStatus()
-        self.updateHostAvailableSnaps()
         self.saveBackupHosts()
     
         
@@ -452,7 +412,7 @@ class ZfsInterface:
 
     # Return file exists, completion percent, updated timestamp
     def readBackupDaemonInfo(self, jobUuid: str) -> Tuple[bool, str, datetime.timedelta]:
-        infoPath = Path(os.path.join(self.workspace, "BackupJobs", jobUuid + ".info"))
+        infoPath = Path(os.path.join(SysInterface.getBackupDaemonWorkspace(), jobUuid + ".info"))
         if not (infoPath.exists() and infoPath.is_file()):
             return False, 0, None
         lines = []
@@ -468,7 +428,7 @@ class ZfsInterface:
     
     # Return file exists, is complete, status, and message
     def readBackupDaemonCompletion(self, jobUuid: str) -> Tuple[bool, bool, str, str]:
-        statusPath = Path(os.path.join(self.workspace, "BackupJobs", jobUuid + ".complete"))
+        statusPath = Path(os.path.join(SysInterface.getBackupDaemonWorkspace(), jobUuid + ".complete"))
         if not (statusPath.exists() and statusPath.is_file()):
             return False, False, None, None
         lines = []
@@ -486,7 +446,7 @@ class ZfsInterface:
         return True, True, status, msg
         
     def readBackupDaemonPid(self, jobUuid: str) -> Tuple[bool, str]:
-        pidPath = Path(os.path.join(self.workspace, "BackupJobs", jobUuid + ".pid"))
+        pidPath = Path(os.path.join(SysInterface.getBackupDaemonWorkspace(), jobUuid + ".pid"))
         if not (pidPath.exists() and pidPath.is_file()):
             return False, None
         lines = []
@@ -495,9 +455,10 @@ class ZfsInterface:
         return True, ''.join(lines).strip()
     
     def cleanupDaemonComplete(self, jobUuid: str):
-        infoPath = Path(os.path.join(self.workspace, "BackupJobs", jobUuid + ".info"))
-        completePath = Path(os.path.join(self.workspace, "BackupJobs", jobUuid + ".complete"))
-        pidPath = Path(os.path.join(self.workspace, "BackupJobs", jobUuid + ".pid"))
+        backupWorkspace = SysInterface.getBackupDaemonWorkspace()
+        infoPath = Path(os.path.join(backupWorkspace, jobUuid + ".info"))
+        completePath = Path(os.path.join(backupWorkspace, jobUuid + ".complete"))
+        pidPath = Path(os.path.join(backupWorkspace, jobUuid + ".pid"))
         infoPath.unlink(True)
         completePath.unlink(True)
         pidPath.unlink(True)

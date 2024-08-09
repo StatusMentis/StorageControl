@@ -8,7 +8,7 @@ When you on-prem the big data into your living room, sometimes you need a lightw
 
 #### ChronoBrowser
 
-Sometimes you really need a time machine to track down that file you deleted six months ago, or perhaps when a whole directory looked a little different. Well, in the ChronoBrowser tab, you can compare any two snapshots as easily as using a file browser! If that doesn't good enough, the ability to restore, promote, and track individual file history is in development, so stay tuned!
+Sometimes you really need a time machine to track down that file you deleted six months ago, or perhaps when a whole directory looked a little different. Well, in the ChronoBrowser tab, you can compare any two snapshots as easily as using a file browser! If that doesn't sound good enough, the ability to restore, promote, and track individual file history is in development, so stay tuned!
 
 ![Sample ChronoBrowser](doc/SampleChronoBrowser.png)
 

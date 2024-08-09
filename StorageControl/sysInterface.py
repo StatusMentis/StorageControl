@@ -147,6 +147,14 @@ class SysInterface:
             SysInterface.loadSystemConfig()
         return config.workspace
     
+    def getBackupDaemonWorkspace() -> str:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        dir = Path(os.path.join(SysInterface.getWorkspace(), "BackupJobs"))
+        if not (dir.exists() and dir.is_dir()):
+            dir.mkdir()
+        return dir.as_posix()
+    
     def getHost() -> str:
         if not config.config_loaded:
             SysInterface.loadSystemConfig()
