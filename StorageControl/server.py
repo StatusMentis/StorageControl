@@ -197,7 +197,7 @@ def snapshotsSudoModal():
         completionUrl = "/CloneSnapshot?name=" + name
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + ZfsInterface.getSubprocessUser() + "\"",
+                           user="\"" + SysInterface.getSubprocessUser() + "\"",
                            pool=selectedPool,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
@@ -362,7 +362,7 @@ def backupsSudoModal():
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
         redType = "download"
     return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + ZfsInterface.getSubprocessUser() + "\"",
+                           user="\"" + SysInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            uuid=hostUuid,

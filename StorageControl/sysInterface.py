@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 import os, logging, shutil
 from pathlib import Path
+import subprocess
 from typing import Dict, List, Tuple
 from sharedSummaryClasses import DATA_UNITS
 
@@ -271,4 +272,7 @@ class SysInterface:
                 files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
 
         return dirs, files
+    
+    def getSubprocessUser() -> str:
+        return subprocess.run([SysInterface.getCommandLoc('id'), '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
     

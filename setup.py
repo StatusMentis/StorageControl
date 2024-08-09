@@ -16,12 +16,14 @@ setup(
         'Flask>=2.0.0',
         'gunicorn>=22.0.0',
         'python-dateutil>=2.9.0.post0',
-        'pycryptodome>=3.20.0'
+        'pycryptodome>=3.20.0',
+        'python-daemon>=2.0.0'
     ],
     entry_points={
         'console_scripts': [
             'StorageControlServe = StorageControl.wsgi:main',
-            'StorageControlUpdate = StorageControl.updateStatus:main'
+            'StorageControlUpdate = StorageControl.updateStatus:main',
+            'StorageControlBackup = StorageControl.backupDaemon:main'
         ],
     },
     include_package_data=True,
