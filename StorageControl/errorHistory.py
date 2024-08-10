@@ -102,6 +102,9 @@ class StatusHistory:
         self.readHistory()
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
         faultTotal: Dict[str, Dict[str, bool]] = {}
+        oldestAge = datetime.timedelta()
+        curTime = datetime.datetime.now()
+
         for event in self.log.history:
             if event.pool not in history.keys():
                 history[event.pool] = {event.device: [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]}
@@ -115,6 +118,8 @@ class StatusHistory:
                 check = max(0, event.checksumErrors - history[event.pool][event.device][-1][0])
                 history[event.pool][event.device].append((read, write, check, event.timestamp))
                 faultTotal[event.pool][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
+            if curTime - event.timestamp > oldestAge:
+                oldestAge = curTime - event.timestamp
         historyJsons = {}
         for dev in history[pool].keys():
             dev_hist = [history[pool][dev][0]]
@@ -123,6 +128,16 @@ class StatusHistory:
                                 max(0, history[pool][dev][i][1] - history[pool][dev][i - 1][1]),
                                 max(0, history[pool][dev][i][2] - history[pool][dev][i - 1][2]),
                                 history[pool][dev][i][3]))
+            if oldestAge.days > 10:
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]
+                for hist in dev_hist:
+                    ageDays = (curTime - hist[3]).days
+                    r, w, c, t = binned_dev_hist[-ageDays]
+                    r += hist[0]
+                    w += hist[1]
+                    c += hist[2]
+                    binned_dev_hist[-ageDays] = [r, w, c, t]
+                dev_hist = binned_dev_hist
             historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
         return historyJsons, faultTotal.get(pool, {})
         
