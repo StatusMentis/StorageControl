@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import datetime
 import logging
+import math
 from pathlib import Path
 import json
 from typing import Dict, List, Tuple
@@ -98,24 +99,28 @@ class StatusHistory:
         self.log.append(StatusEvent(pool, dev, readErr, writeErr, chkErr, datetime.datetime.now()))
         self.writeHistory()
 
-    def getHistoryJson(self, pool: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, bool]]]:
+    def getHistoryJson(self, pool: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, int]]]:
         self.readHistory()
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
-        hasAFault: Dict[str, Dict[str, bool]] = {}
+        faultTotal: Dict[str, Dict[str, bool]] = {}
+        oldestAge = datetime.timedelta()
+        curTime = datetime.datetime.now()
+
         for event in self.log.history:
             if event.pool not in history.keys():
                 history[event.pool] = {event.device: [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]}
-                hasAFault[event.pool] = {event.device: event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0}
+                faultTotal[event.pool] = {event.device: event.readErrors + event.writeErrors + event.checksumErrors }
             elif event.device not in history[event.pool]:
                 history[event.pool][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp)]
-                hasAFault[event.pool][event.device] = event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0
+                faultTotal[event.pool][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
             else:
                 read = max(0, event.readErrors - history[event.pool][event.device][-1][0])
                 write = max(0, event.writeErrors - history[event.pool][event.device][-1][0])
                 check = max(0, event.checksumErrors - history[event.pool][event.device][-1][0])
                 history[event.pool][event.device].append((read, write, check, event.timestamp))
-                if event.readErrors > 0 or event.writeErrors > 0 or event.checksumErrors > 0:
-                    hasAFault[event.pool][event.device] = True
+                faultTotal[event.pool][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
+            if curTime - event.timestamp > oldestAge:
+                oldestAge = curTime - event.timestamp
         historyJsons = {}
         for dev in history[pool].keys():
             dev_hist = [history[pool][dev][0]]
@@ -124,7 +129,30 @@ class StatusHistory:
                                 max(0, history[pool][dev][i][1] - history[pool][dev][i - 1][1]),
                                 max(0, history[pool][dev][i][2] - history[pool][dev][i - 1][2]),
                                 history[pool][dev][i][3]))
+            if oldestAge.days > 10:
+                # Bin by day
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]
+                for hist in dev_hist:
+                    ageDays = (curTime - hist[3]).days
+                    r, w, c, t = binned_dev_hist[-ageDays]
+                    r += hist[0]
+                    w += hist[1]
+                    c += hist[2]
+                    binned_dev_hist[-ageDays] = [r, w, c, t]
+                dev_hist = binned_dev_hist
+            else:
+                # Bin by hour
+                hours = math.ceil(float(oldestAge.total_seconds()) / 3600.0)
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(hours=(hours - i))] for i in range(hours + 1)]
+                for hist in dev_hist:
+                    ageHours = math.floor(float((curTime - hist[3]).total_seconds()) / 3600.0)
+                    r, w, c, t = binned_dev_hist[-ageHours]
+                    r += hist[0]
+                    w += hist[1]
+                    c += hist[2]
+                    binned_dev_hist[-ageHours] = [r, w, c, t]
+                dev_hist = binned_dev_hist
             historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
-        return historyJsons, hasAFault.get(pool, {})
+        return historyJsons, faultTotal.get(pool, {})
         
     

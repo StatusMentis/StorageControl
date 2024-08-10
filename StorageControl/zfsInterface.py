@@ -88,6 +88,16 @@ class ZfsInterface:
         summary = self.storageStatus[pool]
         return str(summary.avail / 1000000000) + ", " + str(summary.refer / 1000000000) + ", " + str((summary.used - summary.refer) / 1000000000)
     
+    def runClearStatus(self, pool: str, password: str) -> str:
+        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zpool'), 'clear', pool],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, stderr = sudoProc.communicate(password.encode())
+        stderr = stderr.decode()
+        if "incorrect" in stderr or "no password" in stderr:
+            return "Wrong sudo password"
+        self.updateStorageStatus(False)
+        return None
+    
     def runDestroySnap(self, name: str, password: str) -> str:
         sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
