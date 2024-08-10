@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import datetime
 import logging
+import math
 from pathlib import Path
 import json
 from typing import Dict, List, Tuple
@@ -129,6 +130,7 @@ class StatusHistory:
                                 max(0, history[pool][dev][i][2] - history[pool][dev][i - 1][2]),
                                 history[pool][dev][i][3]))
             if oldestAge.days > 10:
+                # Bin by day
                 binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]
                 for hist in dev_hist:
                     ageDays = (curTime - hist[3]).days
@@ -137,6 +139,18 @@ class StatusHistory:
                     w += hist[1]
                     c += hist[2]
                     binned_dev_hist[-ageDays] = [r, w, c, t]
+                dev_hist = binned_dev_hist
+            else:
+                # Bin by hour
+                hours = math.ceil(float(oldestAge.total_seconds()) / 3600.0)
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(hours=(hours - i))] for i in range(hours + 1)]
+                for hist in dev_hist:
+                    ageHours = math.floor(float((curTime - hist[3]).total_seconds()) / 3600.0)
+                    r, w, c, t = binned_dev_hist[-ageHours]
+                    r += hist[0]
+                    w += hist[1]
+                    c += hist[2]
+                    binned_dev_hist[-ageHours] = [r, w, c, t]
                 dev_hist = binned_dev_hist
             historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
         return historyJsons, faultTotal.get(pool, {})
