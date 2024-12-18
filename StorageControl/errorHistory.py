@@ -57,7 +57,7 @@ class StatusHistory:
 
     def __init__(self, workspace: str):
         self.workspace = workspace
-        self.max_age = SysInterface.getMaxHistAge()
+        self.max_age = int(SysInterface.getMaxHistAge())
 
     def readHistory(self):
         historyPath = Path(self.workspace + "/" + self.HISTORY_FILE)
