@@ -1,0 +1,36 @@
+1. 
+2. 
+3. 
+4. Add themes
+5. Switch to sqlite backend
+6. 
+7. 
+8. 
+9. 
+10. 
+11.
+12. 
+13. 
+14. 
+15. 
+16. Handle recursive and sendable snaps correctly
+17. Add remote Postgres/SQL backend, reporter and journalist modes
+18. Organize into packages, especially underlying schema
+19. Workout device GUID / unique identifier
+
+
+Dealing with different application versions and coherent configuration
+
+- Global config through GUI
+    - Enter each journalist host -> reporter tells journalist where to write to
+    - Talks to journalists and validates application versions
+- Most config stored in DB
+
+- Reporter and central DB get moved into self-contained docker images?
+    - Probably this, but with option for journalist to also report via local DB, as set in first startup/conf
+        - This would give ease of use for single-server users
+        - Application still a monolith?
+- Should DB be distributed? Could either
+    - Have each machine responsible for own data - maybe conducive to select-machine style workflow
+    - Have each journalist hold a replica - probably terrible idea
+        - Could let any journalist function as reporter - lets application be a monolith

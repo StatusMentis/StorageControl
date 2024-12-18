@@ -3,7 +3,7 @@ import sys
 import pickle
 from typing import Dict, List, Tuple
 from ZfsListParser import ZfsListParser
-from ZPoolStatusParser import ZPoolStatusParser
+from journalists.zfs.ZPoolStatusParser import ZPoolStatusParser
 from DuParser import PoolDuParser
 from ZfsSnapshotParser import SnapshotParser
 from errorHistory import StatusHistory
