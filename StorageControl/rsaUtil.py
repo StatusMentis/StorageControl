@@ -1,9 +1,9 @@
 import datetime, base64
 from typing import Set
 
-from Crypto.PublicKey import RSA
-from Crypto.Cipher import PKCS1_v1_5
-from Crypto import Random
+from Cryptodome.PublicKey import RSA
+from Cryptodome.Cipher import PKCS1_v1_5
+from Cryptodome import Random
 
 class RSAUtil:
     privateKey = ""

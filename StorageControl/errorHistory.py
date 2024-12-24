@@ -19,7 +19,7 @@ class StatusHistory:
 
     def __init__(self, workspace: str, dbManager: DBManager):
         self.workspace = workspace
-        self.maxAgeDays = SysInterface.getMaxHistAge()
+        self.maxAgeDays = int(SysInterface.getMaxHistAge())
         self.dbFile = dbManager
 
     def initializeDb(self):
