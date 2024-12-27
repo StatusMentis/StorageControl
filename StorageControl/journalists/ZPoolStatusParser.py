@@ -1,6 +1,10 @@
+import datetime
 import logging
 import subprocess
-from typing import Dict, List, Tuple
+from typing import Dict, List
+
+from dbManager.DBManager import DBManager
+import dbManager.schema as schema
 
 
 class ZPoolStatusParser:
@@ -12,53 +16,52 @@ class ZPoolStatusParser:
         "CKSUM": 4
     }
 
-    rows: List[Tuple[str, int, int, int]]
-    rowPools: Dict[int, str]
-    rowDevs: Dict[int, Tuple[str, str, str]]
+    statuses: List[schema.ZpoolStatusEvent] = []
 
-    def __init__(self, poolIds: Dict[str, str]):
+    def __init__(self, poolIds: Dict[str, str], poolDevIds: Dict[str, Dict[str, str]]):
         self.poolIds = poolIds
+        self.poolDevIds = poolDevIds
 
     def verifyStatusFormat(self, lines: List[str]) -> bool:
         if len(lines) < 3:
-            logging.warn("ZFS output ended unexpectedly early")
+            logging.warning("ZFS output ended unexpectedly early")
         columnHeaders = lines[0].strip().split()
         if len(columnHeaders) != len(self.EXPECTED_COLUMNS):
-            logging.warn("Wrong number of column headers in ZFS status output")
+            logging.warning("Wrong number of column headers in ZFS status output")
             return False
         for header, index in zip(columnHeaders, range(len(self.EXPECTED_COLUMNS))):
             if (header.upper() not in self.EXPECTED_COLUMNS.keys() or
                     index != self.EXPECTED_COLUMNS[header.upper()]):
-                logging.warn("Header " + header + " not in expected columns or does not correspond to expected index")
+                logging.warning("Header " + header + " not in expected columns or does not correspond to expected index")
                 return False
         return True
 
-    def parsePoolStatus(self, lines: List[str], poolId: str):
+    def parsePoolStatus(self, lines: List[str], poolId: str, timestamp: float):
         if not self.verifyStatusFormat(lines):
-            logging.warn("Inner status table does not match expected format")
+            logging.warning("Inner status table does not match expected format")
             return []
         
-        vdevIndent = len(lines[2]) - len(lines[2].lstrip())
-        lastVdev = None
         for line in lines[1:]:
             poolEntries = line.strip().split()
-            indentSize = len(line) - len(line.lstrip())
-            self.rowPools[len(self.rows)] = poolId
 
-            devName = self.EXPECTED_COLUMNS["NAME"]
-            devType = "pool" if indentSize < vdevIndent else "vdev" if indentSize == vdevIndent else "dev"
-            if devType == "vdev":
-                lastVdev = devName
-            # Really also want unique ID in addition to name, for self and parent
-            self.rowDevs[len(self.rows)] = (devName, devType, lastVdev if devType == "dev" else "" if devType == "pool" else poolId)
+            devName = poolEntries[self.EXPECTED_COLUMNS["NAME"]]
+            devId = ""
+            for (name, id) in self.poolDevIds[poolId].items():
+                if devName in name:
+                    devId = id
+            if len(devId) == 0:
+                logging.warning("Failed to find GUID associated with device name " + devName + " in status update")
+                return
 
-            self.rows.append(poolEntries[self.EXPECTED_COLUMNS["STATE"]], \
+            status = schema.ZpoolStatusEvent(poolId, devId, \
+                poolEntries[self.EXPECTED_COLUMNS["STATE"]], \
                 int(poolEntries[self.EXPECTED_COLUMNS["READ"]]), \
                 int(poolEntries[self.EXPECTED_COLUMNS["WRITE"]]), \
-                int(poolEntries[self.EXPECTED_COLUMNS["CKSUM"]]))
+                int(poolEntries[self.EXPECTED_COLUMNS["CKSUM"]]), timestamp)
+            self.statuses.append(status)
     
-    def parseStatus(self, zpoolStdOut: List[str]):
-        poolStatuses = {}
+    def parseStatus(self, zpoolStdOut: List[str], timestamp: float):
+        self.statuses = []
         poolName = ""
         innerTable = []
         inTable = False
@@ -74,16 +77,17 @@ class ZPoolStatusParser:
                 continue
             if splitLine[0] == "errors:":
                 guid = self.poolIds[poolName]
-                self.parsePoolStatus(innerTable, guid)
+                self.parsePoolStatus(innerTable, guid, timestamp)
                 poolName = ""
                 innerTable = []
                 inTable = False
                 continue
             if inTable:
                 innerTable.append(zpoolStdOut[i])
-        return poolStatuses
-    
-    def build(self, zpoolPath: str):
+
+    def journal(self, zpoolPath: str, dbManager: DBManager):
         zpoolProc = subprocess.Popen([zpoolPath, 'status'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
-        self.parseStatus(outputLines)
+        timestamp = datetime.datetime.now().timestamp()
+        self.parseStatus(outputLines, timestamp)
+        dbManager.writeStatusEvents(self.statuses)

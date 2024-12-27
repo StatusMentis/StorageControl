@@ -29,13 +29,13 @@ def run(workspace: str, runDU: bool, silent: bool):
     logging.info("Executing ZFS status update commands...")
 
     with open(usage_list_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint,creation'], stdout=f)
+        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint,creation,guid'], stdout=f)
     with open(pool_list_file, 'w') as f:
         subprocess.run([SysInterface.getCommandLoc('zpool'), 'list'], stdout=f)
     with open(status_file, 'w') as f:
         subprocess.run([SysInterface.getCommandLoc('zpool'), 'status'], stdout=f)
     with open(snapshots_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-t', 'snapshot', '-o', 'name,used,refer,creation'], stdout=f)
+        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-t', 'snapshot', '-o', 'name,used,refer,creation,guid'], stdout=f)
 
     if not (pathlib.Path(usage_list_file).exists() and pathlib.Path(pool_list_file).exists() and pathlib.Path(status_file).exists() and pathlib.Path(snapshots_file).exists()):
         logging.error("Failed to create ZFS command output files. Aborting status update")

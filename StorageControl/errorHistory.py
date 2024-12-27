@@ -9,7 +9,7 @@ import sqlite3
 from sharedSummaryClasses import PoolSummary
 from sysInterface import SysInterface
 
-from dbManager.iDBManager import DBManager
+from dbManager.DBManager import DBManager
 from dbManager.schema import ZpoolStatusEvent
 
 

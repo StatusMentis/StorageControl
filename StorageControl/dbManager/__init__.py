@@ -1,1 +1,1 @@
-from . import schema, iDBManager, localDBManager
+from . import schema, DBManager, localDBManager
