@@ -5,7 +5,7 @@
         <div class="d-inline-block ms-auto">
             <button id="updateButton"
                 class="btn btn-secondary"
-                hx-get="/UpdatedPoolUsage?pool={{curPool}}"
+                hx-get="/UpdatedPoolUsage?poolId={{curPool.guid}}"
                 hx-target="#poolUsage"
                 hx-swap="outerHTML">
                 Update
@@ -24,11 +24,11 @@
                 Pool
                 </button>
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in poolNames %}
-                        {% if curPool == pool %}
-                            <li><a class="dropdown-item active" href="/Usage?pool={{pool}}">{{pool}}</a></li>
+                    {% for pool in allPools %}
+                        {% if curPool.guid == pool.guid %}
+                            <li><a class="dropdown-item active" href="/Usage?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" href="/Usage?pool={{pool}}">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/Usage?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>
@@ -152,7 +152,7 @@
                                 //maintainAspectRatio: false,
                                 elements: {
                                     center: {
-                                    text: '{{curPool}}',
+                                    text: '{{curPool.name}}',
                                     fontStyle: 'Arial', // Default is Arial
                                     sidePadding: 20, // Default is 20 (as a percentage)
                                     minFontSize: 18, // Default is 20 (in px), set to false and text will not wrap.
@@ -186,9 +186,6 @@
 
                     drawUsageChart();
                 </script>
-                <!--<div class="d-flex justify-content-center">
-                    <img src="/UsageGraph/usageGraph{{curPool}}.png?salt={{statusSalt}}" width="90%">
-                </div>-->
             </div>
             <hr>
         </div>

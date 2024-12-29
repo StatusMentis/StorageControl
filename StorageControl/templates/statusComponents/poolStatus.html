@@ -5,7 +5,7 @@
         <div class="d-inline-block ms-auto">
             <button id="updateButton"
                 class="btn btn-secondary"
-                hx-get="/UpdatedPoolStatus?pool={{curPool}}"
+                hx-get="/UpdatedPoolStatus?poolId={{curPool.guid}}"
                 hx-target="#poolStatus"
                 hx-swap="outerHTML">
                 Update
@@ -24,11 +24,11 @@
                 Pool
                 </button>
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in poolNames %}
-                        {% if curPool == pool %}
-                            <li><a class="dropdown-item active" href="/Status?pool={{pool}}">{{pool}}</a></li>
+                    {% for pool in allPools %}
+                        {% if curPool.guid == pool.guid %}
+                            <li><a class="dropdown-item active" href="/Status?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" href="/Status?pool={{pool}}">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/Status?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>
@@ -71,7 +71,7 @@
                         <div class="d-flex align-items-center">
                             <div class="flex-fill" style="vertical-align:middle">R/W/C</div>
                             <button class="btn btn-sm btn-secondary" hx-target="#modalContainer"
-                            hx-post="/StatusSudoModal?type=clearStatus&pool={{curPool}}"
+                            hx-post="/StatusSudoModal?type=clearStatus&poolId={{curPool.guid}}"
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clear</button>
                         </div>
                     </th>
@@ -81,17 +81,17 @@
             <tbody>
                 {% if poolStatuses.readErrors > 0 or poolStatuses.writeErrors > 0 or poolStatuses.checksumErrors > 0 %}
                     <tr class="table-danger">
-                        <th scope="row">{{curPool}}</th>
+                        <th scope="row">{{curPool.name}}</th>
                         <td>{{poolStatuses.state}}</td>external sas enclosure
                         <td style="text-align:right">{{poolStatuses.readErrors}}/{{poolStatuses.writeErrors}}/{{poolStatuses.checksumErrors}}</td>
-                        <td style="text-align:right">{{faultTotals[curPool]}}</td>
+                        <td style="text-align:right">{{faultTotals[curPool.guid]}}</td>
                     </tr>
                 {% else %}
                     <tr>
-                        <th scope="row">{{curPool}}</th>
+                        <th scope="row">{{curPool.name}}</th>
                         <td>{{poolStatuses.state}}</td>
                         <td style="text-align:right">{{poolStatuses.readErrors}}/{{poolStatuses.writeErrors}}/{{poolStatuses.checksumErrors}}</td>
-                        <td style="text-align:right">{{faultTotals[curPool]}}</td>
+                        <td style="text-align:right">{{faultTotals[curPool.guid]}}</td>
                     </tr>
                 {% endif %}
                 {% for vdev in poolStatuses.vdevsStatus %}
@@ -100,14 +100,14 @@
                             <th scope="row">{{vdev.name}}</th>
                             <td>{{vdev.state}}</td>
                             <td style="text-align:right">{{vdev.readErrors}}/{{vdev.writeErrors}}/{{vdev.checksumErrors}}</td>
-                            <td style="text-align:right">{{faultTotals[vdev.name]}}</td>
+                            <td style="text-align:right">{{faultTotals[vdev.guid]}}</td>
                         </tr>
                     {% else %}
                         <tr class="table-active">
                             <th scope="row">{{vdev.name}}</th>
                             <td>{{vdev.state}}</td>
                             <td style="text-align:right">{{vdev.readErrors}}/{{vdev.writeErrors}}/{{vdev.checksumErrors}}</td>
-                            <td style="text-align:right">{{faultTotals[vdev.name]}}</td>
+                            <td style="text-align:right">{{faultTotals[vdev.guid]}}</td>
                         </tr>
                     {% endif %}
                     {% for dev in vdev.devs %}
@@ -116,14 +116,14 @@
                                 <th scope="row">{{dev.name}}</th>
                                 <td>{{dev.state}}</td>
                                 <td style="text-align:right">{{dev.readErrors}}/{{dev.writeErrors}}/{{dev.checksumErrors}}</td>
-                                <td style="text-align:right">{{faultTotals[dev.name]}}</td>
+                                <td style="text-align:right">{{faultTotals[dev.guid]}}</td>
                             </tr>
                         {% else %}
                             <tr>
                                 <th scope="row">{{dev.name}}</th>
                                 <td>{{dev.state}}</td>
                                 <td style="text-align:right">{{dev.readErrors}}/{{dev.writeErrors}}/{{dev.checksumErrors}}</td>
-                                <td style="text-align:right">{{faultTotals[dev.name]}}</td>
+                                <td style="text-align:right">{{faultTotals[dev.guid]}}</td>
                             </tr>
                         {% endif %}
                     {% endfor %}

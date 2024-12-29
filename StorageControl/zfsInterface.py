@@ -232,11 +232,12 @@ class ZfsInterface:
         with open(os.path.join(SysInterface.getBackupDaemonWorkspace(), jobUuid + ".info"), "w") as f:
             f.write("PercentComplete: 0\n")
             f.write("Updated: " + datetime.datetime.now().isoformat() + "\n")
+        poolName = self.structReporter.getPool(targetHost.poolId).name
         if targetHost.type == "ZFS":
-            subprocess.Popen(['StorageControlBackup', jobUuid, targetHost.pool, snapName, incrementalFromSnapName,
+            subprocess.Popen(['StorageControlBackup', jobUuid, poolName, snapName, incrementalFromSnapName,
                               password, targetHost.type, targetHost.location, targetHost.destUser, targetHost.destPool])
         elif targetHost.type == "Directory":
-            subprocess.Popen(['StorageControlBackup', jobUuid, targetHost.pool, snapName, incrementalFromSnapName,
+            subprocess.Popen(['StorageControlBackup', jobUuid, poolName, snapName, incrementalFromSnapName,
                               password, targetHost.type, targetHost.location, targetHost.fileFormat])
             
         targetHost.inProgressSnap = snapName

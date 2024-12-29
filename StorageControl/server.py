@@ -31,27 +31,23 @@ def update_status_first():
 def home():
     return redirect("/Usage")
 
-# TEMPLATES SHOULD RENDER WITH KNOWLEDGE OF POOL GUID
 @app.route("/Usage")
 def usage():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    return render_template("templates/UsageTemplate.html", page="Usage", pool=pool.name)
+    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId)
 
-# LINKS MUST BE UPDATED TO USE POOL GUID
 @app.route("/PoolUsage")
 def poolUsage():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     selPool = structReporter.getPool(poolId)
     directories = contReporter.getPoolDirectories(poolId, 3)
     directories.sort(key=lambda dir : dir.size, reverse=True)
-    poolNames = [pool.name for pool in structReporter.getPools()]
-    return render_template("templates/statusComponents/poolUsage.html", curPool=selPool.name, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
-                           poolNames=poolNames, mountPoint=selPool.mountpoint, directories=directories)
+    return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
+                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
@@ -63,26 +59,24 @@ def updatedUsage():
 
 @app.route("/Status")
 def status():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    return render_template("templates/StatusTemplate.html", page="Status", pool=pool.name)
+    return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId)
 
 @app.route("/PoolStatus")
 def poolStatus(toast=None):
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    poolNames = [pool.name for pool in structReporter.getPools()]
 
     poolStatuses = statReporter.getRecentStatusTree(poolId)
     historyJsons, faultTotals = statReporter.getHistoryJson(poolId)
     statusAge = SysInterface.getMaxHistAge()
 
     return render_template("templates/statusComponents/poolStatus.html",
-                           curPool=pool.name, poolNames=poolNames,
+                           curPool=pool, allPools=structReporter.getPools(),
                            historyJsons=historyJsons, faultTotals=faultTotals,
                            poolStatuses=poolStatuses, statusAge=statusAge, toast=toast)
 
@@ -93,7 +87,7 @@ def updatedStatus():
 
 @app.route("/ClearStatus", methods=['POST'])
 def clearStatus():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
@@ -101,12 +95,12 @@ def clearStatus():
 
     if password == None:
         return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
-    errStr = zfsHandler.runClearStatus(pool.name, password)
+    errStr = ZfsUtil.runClearStatus(pool.name, password)
     return poolStatus(errStr)
 
 @app.route("/StatusSudoModal", methods=['POST'])
 def statusSudoModal():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
@@ -117,11 +111,11 @@ def statusSudoModal():
     completionUrl = ""
     commandStatement = ""
     if reqType == "clearStatus":
-        completionUrl = "/ClearStatus?pool=" + poolId
+        completionUrl = "/ClearStatus?poolId=" + poolId
         commandStatement = "clear errors in " + pool.name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
-                           pool=pool.name,
+                           poolId=poolId,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
@@ -132,24 +126,21 @@ def statusSudoModal():
 
 @app.route("/Snapshots")
 def snapshots():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", pool=pool.name)
+    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId)
 
 @app.route("/PoolSnapshots")
 def poolSnapshots():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        poolId = request.form.get("pool", "")
+        poolId = request.form.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    poolNames = [pool.name for pool in structReporter.getPools()]
-
     return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=pool.name, poolNames=poolNames,
+                           curPool=pool, allPools=structReporter.getPools(),
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
                            toast=None)
@@ -161,7 +152,7 @@ def updatedSnapshots():
 
 @app.route("/CreateSnapshot", methods = ['POST'])
 def createSnapshot():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshotsWithToast("Snapshot Creation Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
@@ -182,7 +173,7 @@ def createSnapshot():
 
 @app.route("/CloneSnapshot", methods = ['POST'])
 def cloneSnapshot():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshotsWithToast("Snapshot Cloning Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
@@ -203,7 +194,7 @@ def cloneSnapshot():
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
 def deleteSnapshot():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshotsWithToast("Snapshot Deletion Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
@@ -223,7 +214,7 @@ def deleteSnapshot():
 
 @app.route("/DeleteClone", methods = ['POST'])
 def deleteClone():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshotsWithToast("Clone Deletion Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
@@ -242,16 +233,14 @@ def deleteClone():
     return poolSnapshots()
 
 def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        poolId = request.form.get("pool", "")
+        poolId = request.form.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    poolNames = [pool.name for pool in structReporter.getPools()]
-
     return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=pool.name, poolNames=poolNames,
+                           curPool=pool, allPools=structReporter.getPools(),
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
                            toastCause=toastCause, toast=toastMsg)
@@ -260,10 +249,9 @@ def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
 
 @app.route("/SnapshotsSudoModal")
 def snapshotsSudoModal():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
     reqType = request.args.get("type", None)
     name = request.args.get("name", None)
     if reqType == None or name == None:
@@ -271,25 +259,29 @@ def snapshotsSudoModal():
     completionUrl = ""
     commandStatement = ""
     if reqType == "deleteSnap":
-        completionUrl = "/DeleteSnapshot?name=" + name + "&pool=" + poolId
+        completionUrl = "/DeleteSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "delete snapshot " + name
     elif reqType == "deleteClone":
-        completionUrl = "/DeleteClone?name=" + name + "&pool=" + poolId
+        completionUrl = "/DeleteClone?name=" + name + "&poolId=" + poolId
         commandStatement = "delete clone " + name
     elif reqType == "createSnap":
-        completionUrl = "/CreateSnapshot?name=" + name + "&pool=" + poolId
+        completionUrl = "/CreateSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
-        completionUrl = "/CloneSnapshot?name=" + name + "&pool=" + poolId
+        completionUrl = "/CloneSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
-                           pool=pool.name,
+                           poolId=poolId,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
                            sudoSwapTarget="#poolSnapshots",
                            pubKey=passwordHandler.getPublicKeyPEM())
+
+
+
+
 
 @app.route("/ServerFileSelector", methods = ['POST'])
 def fileSelector():
@@ -313,36 +305,30 @@ def createServerDir():
     return fileSelector()
 
 
-
-
-
 @app.route("/Backups")
 def backups():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    return render_template("/templates/BackupsTemplate.html", page="Backups", pool=pool.name)
+    return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId)
 
 @app.route("/PoolBackups")
 def poolBackups():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    poolNames = [pool.name for pool in structReporter.getPools()]
-    return render_template("templates/statusComponents/poolBackups.html", curPool=pool.name,
-                            poolNames=poolNames, backupHosts=zfsHandler.getBackupHosts(),
+    return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
+                            allPools=structReporter.getPools(), backupHosts=zfsHandler.getBackupHosts(),
                             toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    poolNames = [pool.name for pool in structReporter.getPools()]
-    return render_template("templates/statusComponents/poolBackups.html", curPool=pool.name,
-                           poolNames=poolNames, backupHosts=zfsHandler.getBackupHosts(),
+    return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
+                           allPools=structReporter.getPools(), backupHosts=zfsHandler.getBackupHosts(),
                            toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
@@ -352,7 +338,7 @@ def updatedBackups():
 
 @app.route("/AddBackupHost", methods = ['POST'])
 def addBackupHost():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
 
@@ -415,17 +401,18 @@ def pollBackupJob():
     hostUuid = request.args.get("uuid", "")
     completionPercent = zfsHandler.pollBackupJob(hostUuid)
     host = zfsHandler.getBackupHostById(hostUuid)
+    pool = structReporter.getPool(host.poolId)
     if completionPercent == "Fail" or completionPercent == "Lost":
         # Send failure toast
         logging.error("Backup job failed")
         return render_template("/templates/statusComponents/jobProgressBar.html",
                            backupHost=host,
                            percentComplete="Done",
-                           hostUuid=hostUuid, curPool=host.pool)
+                           hostUuid=hostUuid, curPool=pool)
     return render_template("/templates/statusComponents/jobProgressBar.html",
                            backupHost=host,
                            percentComplete=completionPercent,
-                           hostUuid=hostUuid, curPool=host.pool)
+                           hostUuid=hostUuid, curPool=pool)
 
 @app.route("/CancelBackupJob")
 def cancelBackupJob():
@@ -435,10 +422,9 @@ def cancelBackupJob():
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
     reqType = request.args.get("type", "")
     hostUuid = request.args.get("uuid", "")
     fromSnap = request.form.get("fromSnap", "")
@@ -455,16 +441,11 @@ def backupsSudoModal():
     swapTarget = ""
     redType = ""
     if reqType == "sendSnap":
-        completionUrl = "/SendHostSnapshot?pool=" + pool.guid #?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
+        completionUrl = "/SendHostSnapshot?poolId=" + poolId
         commandStatement = "send snapshot " + snapshot
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
         swapTarget="#poolBackups"
         redType = "htmx"
-    elif reqType == "downloadSnap":
-        completionUrl = "/downloadBackupFile"#?pool=" + selectedPool + "&fromSnap=" + fromSnap + "&snap=" + snapshot
-        commandStatement = "download snapshot " + snapshot
-        warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
-        redType = "download"
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
@@ -472,7 +453,7 @@ def backupsSudoModal():
                            uuid=hostUuid,
                            snap=snapshot,
                            incremental=incremental,
-                           pool=pool.name,
+                           poolId=poolId,
                            fromSnap=fromSnap,
                            warningMsg=warningMsg,
                            sudoSwapTarget=swapTarget,
@@ -482,21 +463,19 @@ def backupsSudoModal():
 
 @app.route("/ChronoBrowser")
 def chronoBrowser():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", pool=pool.name)
+    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId)
 
 @app.route("/PoolChronoBrowser")
 def poolChronoBrowser():
-    poolId = request.args.get("pool", "")
+    poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    poolNames = [pool.name for pool in structReporter.getPools()]
-    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=pool.name,
-                           poolNames=poolNames, toast=None)
+    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=pool,
+                           allPools=structReporter.getPools(), toast=None)
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
@@ -505,17 +484,17 @@ def updatedChronoBrowser():
 
 @app.route("/SnapshotBrowser", methods = ["POST"])
 def snapshotBrowser():
-    poolId = request.form.get("pool", "")
+    poolId = request.form.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     snapshots = structReporter.getSnapshots(poolId)
-    return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=pool.name,
+    return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=pool,
                            snapshots=snapshots)
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
 def chronoFileBrowser():
-    poolId = request.form.get("pool", "")
+    poolId = request.form.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
@@ -524,16 +503,16 @@ def chronoFileBrowser():
     currentDir = request.form.get("currentDir")
 
     lSnapName = leftSnap.split('@')[1] if '@' in leftSnap else "Current"
-    leftSnapDir = zfsHandler.getDirInSnapshot(pool.mountpoint, leftSnap, currentDir)
+    leftSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, leftSnap, currentDir)
     rSnapName = rightSnap.split('@')[1] if '@' in rightSnap else "Current"
-    rightSnapDir = zfsHandler.getDirInSnapshot(pool.mountpoint, rightSnap, currentDir)
+    rightSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, rightSnap, currentDir)
     
     leftDirInfo, leftFileInfo = SysInterface.getDirContents(leftSnapDir)
     rightDirInfo, rightFileInfo = SysInterface.getDirContents(rightSnapDir)
     dirs, files = SysInterface.compareDirAndFiles(leftDirInfo, rightDirInfo, leftFileInfo, rightFileInfo)
 
     return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
-                           currentDirectory=currentDir, pool=pool.name, leftSnap=leftSnap, lSnapName=lSnapName,
+                           currentDirectory=currentDir, pool=pool, leftSnap=leftSnap, lSnapName=lSnapName,
                            rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
 
 

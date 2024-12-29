@@ -7,6 +7,7 @@ from dbManager.DBManager import DBManager
 from reporters.cacher import AgeCacher
 
 class StatusTree:
+    guid: str
     state: str
     readErrors: int
     writeErrors: int
@@ -45,6 +46,7 @@ class StatusReporter:
             if not event.device in devIdToLatest.keys() or event.timestamp > devIdToLatest[event.device].timestamp:
                 devIdToLatest[event.device] = event
         statTree = StatusTree()
+        statTree.guid = poolGuid
         statTree.state = devIdToLatest[poolGuid].state
         statTree.readErrors = devIdToLatest[poolGuid].readErrors
         statTree.writeErrors = devIdToLatest[poolGuid].readErrors
@@ -52,6 +54,7 @@ class StatusReporter:
         statTree.vdevs = []
         for vdev in vdevs:
             vdevTree = StatusTree()
+            vdevTree.guid = vdev.guid
             vdevTree.state = devIdToLatest[vdev.guid].state
             vdevTree.readErrors = devIdToLatest[vdev.guid].readErrors
             vdevTree.writeErrors = devIdToLatest[vdev.guid].writeErrors
@@ -61,6 +64,7 @@ class StatusReporter:
                 if dev.vdevGuid != vdev.guid:
                     continue
                 devTree = StatusTree()
+                devTree.guid = dev.guid
                 devTree.state = devIdToLatest[dev.guid].state
                 devTree.readErrors = devIdToLatest[dev.guid].readErrors
                 devTree.writeErrors = devIdToLatest[dev.guid].writeErrors
@@ -73,7 +77,7 @@ class StatusReporter:
         statusHist = self.getStatusHistory(poolGuid)
 
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
-        faultTotal: Dict[str, Dict[str, bool]] = {}
+        faultTotal: Dict[str, Dict[str, int]] = {}
         oldestAge = datetime.timedelta()
         curTime = datetime.datetime.now()
 
