@@ -103,7 +103,7 @@ class ZFSListParser:
         zpoolProc = subprocess.Popen([zfsPath, 'list', '-o', 'name,used,avail,refer,origin,mountpoint,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         self.parse(outputLines, datetime.now().timestamp())
-        dbManager.writePoolInfo(self.pools)
+        dbManager.writePoolInfo(self.pools, self.hostid)
         dbManager.writeUsageEvents(self.poolUsages)
         for pool in self.pools:
             poolId = pool.guid
@@ -114,7 +114,7 @@ class ZFSListParser:
         statusMessages = []
         poolIdToName = {v: k for k, v in poolNameToId.items()}
         for poolUsage in self.poolUsages:
-            usage = (poolUsage.used / poolUsage.used + poolUsage.avail) * 100.0
+            usage = poolUsage.used / (poolUsage.used + poolUsage.avail) * 100.0
             if (usage > criticalUsage):
                 poolName = poolIdToName[poolUsage.poolGuid]
                 statusMessages.append(messageSchema.StorageStatusMessage(poolName, messageSchema.StorageStatusCodes["CRITICAL_DISK_USAGE"],

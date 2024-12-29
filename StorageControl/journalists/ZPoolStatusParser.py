@@ -95,7 +95,7 @@ class ZPoolStatusParser:
     def healthCheck(self) -> List[messageSchema.StorageStatusMessage]:
         messages: List[messageSchema.StorageStatusMessage] = []
         poolIdToName = {v: k for k, v in self.poolIds.items()}
-        poolDevIdToName = {poolId: {v: k for k, v in self.poolDevIds[poolId].values()} for poolId in self.poolDevIds.keys()}
+        poolDevIdToName = {poolId: {v: k for k, v in self.poolDevIds[poolId].items()} for poolId in self.poolDevIds.keys()}
         for statusEvent in self.statuses:
             poolName = poolIdToName[statusEvent.poolGuid]
             deviceName = poolDevIdToName[statusEvent.poolGuid][statusEvent.device]

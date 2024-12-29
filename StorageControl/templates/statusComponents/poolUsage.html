@@ -193,20 +193,20 @@
             <h4 style="text-align:center">Directory Breakdown</h4>
             <br>
             <div class="table-container">
-                <table class="table table-striped table-bordered">
+                <table class="table table-striped table-bordered" style="width: 100%; table-layout: fixed;">
                     <thead class="table-dark">
                         <tr>
-                            <th scope="col">Directory in {{mountPoint}}</th>
-                            <th scope="col">Modified</th>
-                            <th scope="col">Usage</th>
+                            <th scope="col" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Directory in {{mountPoint}}</th>
+                            <th scope="col" style="width: 9em;">Modified</th>
+                            <th scope="col" style="width: 4em;">Usage</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for dir in directories %}
                             <tr>
-                                <th scope="row">{{dir.name[1:]}}</th>
-                                <td>{{dir.timeMod}}</td>
-                                <td>{{dir.sizeStr}}</td>
+                                <th scope="row" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{dir.name[1:]}}</th>
+                                <td style="width: 9em; white-space: nowrap;">{{toTimeString(dir.timeMod)}}</td>
+                                <td style="width: 4em; text-align: right">{{toSizeString(dir.size)}}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

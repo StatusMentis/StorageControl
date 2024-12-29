@@ -29,11 +29,11 @@ class LocalDBManager(DBManager):
                 cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT, poolName TEXT, mountPoint TEXT, creationTime REAL, hostid TEXT)")
             connection.commit()
 
-    def writePoolInfo(self, pools: List[schema.ZFSPool]):
-        # May want to delete old pools using the same hostid that aren't present in current endpoint update
-
+    def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
+        # Probably migrate other pool-separated tables into similar DELETE FROM / INSERT INTO method keyed on pool guid instead of hostid
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
+                cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostid = ?", (hostid,))
                 for pool in pools:
                     cursor.execute("INSERT INTO " + self.POOL_TABLE + " VALUES (?, ?, ?, ?, ?)", (pool.guid, pool.name, pool.mountpoint, pool.creationTime, pool.hostid))
             connection.commit()
@@ -138,7 +138,6 @@ class LocalDBManager(DBManager):
         files: List[schema.DirectoryTreeNode] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                # Is this binding legal??
                 res = cursor.execute("SELECT * FROM DirTree" + poolGuid + " WHERE depth = ? OR (depth < ? AND isFile = 1)", (depth, depth))
                 for row in res:
                     files.append(schema.DirectoryTreeNode(*row))
@@ -165,7 +164,6 @@ class LocalDBManager(DBManager):
         history: List[schema.ZpoolUsageEvent] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                # Is this binding legal??
                 res = cursor.execute("SELECT * FROM " + self.USAGE_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for row in res.fetchall():
                     history.append(schema.ZpoolUsageEvent(*row))
@@ -174,8 +172,7 @@ class LocalDBManager(DBManager):
     def cleanUsageTable(self, minTimestamp: float):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                # Is this binding legal??
-                cursor.execute("DELETE FROM " + self.USAGE_TABLE + " WHERE time < ?", (minTimestamp,))
+                cursor.execute("DELETE FROM " + self.USAGE_TABLE + " WHERE timestamp < ?", (minTimestamp,))
             connection.commit()
 
 
@@ -184,23 +181,22 @@ class LocalDBManager(DBManager):
     def initializeStatusHistory(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.STATUS_TABLE + "(time REAL, poolGuid TEXT, device TEXT, " + 
-                               "state TEXT, readErrors INTEGER, writeErrors INTEGER, checkErrors INTEGER)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.STATUS_TABLE + "(poolGuid TEXT, device TEXT, " + 
+                               "state TEXT, readErrors INTEGER, writeErrors INTEGER, checkErrors INTEGER, time REAL)")
                 connection.commit()
 
     def writeStatusEvents(self, history: List[schema.ZpoolStatusEvent]):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 for event in history:
-                    cursor.execute("INSERT INTO " + self.STATUS_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (event.timestamp,
-                        event.poolGuid, event.device, event.state, event.readErrors, event.writeErrors, event.checksumErrors))
+                    cursor.execute("INSERT INTO " + self.STATUS_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (
+                        event.poolGuid, event.device, event.state, event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp))
                 connection.commit()
 
     def readStatusEvents(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
         history: List[schema.ZpoolStatusEvent] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                # Is this binding legal??
                 res = cursor.execute("SELECT * FROM " + self.STATUS_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for row in res.fetchall():
                     history.append(schema.ZpoolStatusEvent(*row))
@@ -209,6 +205,5 @@ class LocalDBManager(DBManager):
     def cleanStaleStatusHistory(self, minTimestamp: float):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                # Is this binding legal??
                 cursor.execute("DELETE FROM " + self.STATUS_TABLE + " WHERE time < ?", (minTimestamp,))
             connection.commit()

@@ -5,6 +5,7 @@ import os
 from dbManager.DBManager import DBManager
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
+from journalists.Util import toTimeString, toSizeString
 from reporters.contentsReporter import ContentsReporter
 from reporters.structureReporter import StructureReporter
 from reporters.statusReporter import StatusReporter
@@ -15,11 +16,13 @@ from zfsUtil import ZfsUtil
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
+app.jinja_env.globals.update(toTimeString=toTimeString)
+app.jinja_env.globals.update(toSizeString=toSizeString)
 dbm: DBManager = SysInterface.getDBManager()
 structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
-zfsHandler: ZfsInterface = ZfsInterface(SysInterface.getWorkspace())
+zfsHandler: ZfsInterface = ZfsInterface(SysInterface.getWorkspace(), structReporter)
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request

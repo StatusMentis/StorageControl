@@ -41,14 +41,14 @@
             {% for snap in snapshots %}
                 <tr>
                     <th scope="row">{{snap.name}}</th>
-                    <td>{{snap.creationTime}}</td>
+                    <td>{{toTimeString(snap.creationTime)}}</td>
                     {% if snap.origin == "" %}
                         <td>/</td>
                     {% else %}
                         <td>{{snap.origin}}</td>
                     {% endif %}
-                    <td>{{snap.usedStr}}</td>
-                    <td>{{snap.referStr}}</td>
+                    <td>{{toSizeString(snap.used)}}</td>
+                    <td>{{toSizeString(snap.refer)}}</td>
                     <td>
                         <input type="radio" class="btn-check left-grp" name="leftSnapSelect" id="{{snap.name}}-l" value="{{snap.name}}" autocomplete="off">
                         <label class="btn btn-outline-secondary" id="{{snap.name}}-lSelBtn" for="{{snap.name}}-l">Left</label>

@@ -10,7 +10,7 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def writePoolInfo(self, pools: List[schema.ZFSPool]):
+    def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
         pass
 
     @abstractmethod

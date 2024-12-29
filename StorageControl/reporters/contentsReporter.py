@@ -32,7 +32,7 @@ class ContentsReporter:
             str((mostRecentUsage.used - mostRecentUsage.refer) / 1000000000.0)
     
     def getPoolDirectories(self, poolGuid: str, depth: int) -> List[schema.DirectoryTreeNode]:
-        dirs: List[schema.DirectoryTreeNode] = self.poolDirCaches.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDirTable(poolGuid, depth)))
+        dirs: List[schema.DirectoryTreeNode] = self.poolDirCaches.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDirTable(poolGuid, depth))).get()
         return dirs
     
     def invalidateCache(self):

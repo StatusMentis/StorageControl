@@ -6,7 +6,7 @@ from dbManager.messageSchema import StorageStatusMessage
 from sysInterface import SysInterface
 
 def notifyStatus(messages: List[StorageStatusMessage]):
-    messages.sort(key=lambda msg: msg.code.value)
+    messages.sort(key=lambda msg: msg.code)
     messages.reverse()
     logNotifyStatus(messages)
     discordNotifyStatus(messages)
@@ -15,9 +15,9 @@ def notifyStatus(messages: List[StorageStatusMessage]):
 def logNotifyStatus(messages: List[StorageStatusMessage]):
     logging.info("New status update (" + time.strftime('%l:%M%p %Z on %b %d, %Y').strip() + "):\n")
     for msg in messages:
-        if msg.code.value < 1000:
+        if msg.code < 1000:
             logging.info(msg.message)
-        elif msg.code.value < 2000:
+        elif msg.code < 2000:
             logging.warn(msg.message)
         else:
             logging.error(msg.message)
@@ -29,9 +29,9 @@ def discordNotifyStatus(messages: List[StorageStatusMessage]):
     
     batchMsg = "New status update (" + time.strftime('%l:%M%p %Z on %b %d, %Y').strip() + "):\n"
     for msg in messages:
-        if msg.code.value < 1000:
+        if msg.code < 1000:
             batchMsg += "ℹ️  " + msg.message + "\n"
-        elif msg.code.value < 2000:
+        elif msg.code < 2000:
             batchMsg += "⚠️  " + msg.message + "\n"
         else:
             batchMsg += "❗  " + msg.message + "\n"
@@ -48,9 +48,9 @@ def slackNotifyStatus(messages: List[StorageStatusMessage]):
     
     batchMsg = "New status update (" + time.strftime('%l:%M%p %Z on %b %d, %Y').strip() + "):\n"
     for msg in messages:
-        if msg.code.value < 1000:
+        if msg.code < 1000:
             batchMsg += "ℹ️  " + msg.message + "\n"
-        elif msg.code.value < 2000:
+        elif msg.code < 2000:
             batchMsg += "⚠️  " + msg.message + "\n"
         else:
             batchMsg += "❗  " + msg.message + "\n"

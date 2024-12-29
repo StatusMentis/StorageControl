@@ -90,14 +90,14 @@
                 {% for snap in snapshots %}
                     <tr>
                         <th scope="row">{{snap.name}}</th>
-                        <td>{{snap.creationTime}}</td>
+                        <td>{{toTimeString(snap.creationTime)}}</td>
                         {% if snap.origin == "" %}
                             <td>/</td>
                         {% else %}
                             <td>{{snap.origin}}</td>
                         {% endif %}
-                        <td>{{snap.usedStr}}</td>
-                        <td>{{snap.referStr}}</td>
+                        <td>{{toSizeString(snap.used)}}</td>
+                        <td>{{toSizeString(snap.refer)}}</td>
                         <td>
                             <button class="btn btn-secondary inline-block"
                             hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=cloneSnap&poolId={{curPool.guid}}"
@@ -140,8 +140,8 @@
                         <th scope="row">{{clone.name}}</th>
                         <td>{{clone.origin}}</td>
                         <td>{{clone.mount}}</td>
-                        <td>{{clone.usedStr}}</td>
-                        <td>{{clone.referStr}}</td>
+                        <td>{{toSizeString(clone.used)}}</td>
+                        <td>{{toSizeString(clone.refer)}}</td>
                         {% if clone.deletable %}
                             <td><button class="btn btn-danger"
                                 hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}/{{clone.name}}&type=deleteClone&poolId={{curPool.guid}}"

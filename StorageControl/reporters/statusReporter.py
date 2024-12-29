@@ -8,6 +8,7 @@ from reporters.cacher import AgeCacher
 
 class StatusTree:
     guid: str
+    name: str
     state: str
     readErrors: int
     writeErrors: int
@@ -38,15 +39,20 @@ class StatusReporter:
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
         statusHist = self.getStatusHistory(poolGuid)
         vdevs, devs = self.getPoolDevices(poolGuid)
-        devIds = [dev.guid for dev in vdevs] + [dev.guid for dev in devs] + [poolGuid]
+        devIds = {vdev.guid: vdev.name for vdev in vdevs} 
+        for dev in devs:
+            devIds[dev.guid] = dev.name
+        # Should be pool name. Or rather, we'd like to do dynamic device name lookup anyway
+        devIds[poolGuid] = poolGuid
         devIdToLatest: Dict[str, schema.ZpoolStatusEvent] = {}
         for event in statusHist:
             if event.device not in devIds:
                 continue
-            if not event.device in devIdToLatest.keys() or event.timestamp > devIdToLatest[event.device].timestamp:
+            if event.device not in devIdToLatest.keys() or event.timestamp > devIdToLatest[event.device].timestamp:
                 devIdToLatest[event.device] = event
         statTree = StatusTree()
         statTree.guid = poolGuid
+        statTree.name = poolGuid
         statTree.state = devIdToLatest[poolGuid].state
         statTree.readErrors = devIdToLatest[poolGuid].readErrors
         statTree.writeErrors = devIdToLatest[poolGuid].readErrors
@@ -55,6 +61,7 @@ class StatusReporter:
         for vdev in vdevs:
             vdevTree = StatusTree()
             vdevTree.guid = vdev.guid
+            vdevTree.name = devIds[vdev.guid]
             vdevTree.state = devIdToLatest[vdev.guid].state
             vdevTree.readErrors = devIdToLatest[vdev.guid].readErrors
             vdevTree.writeErrors = devIdToLatest[vdev.guid].writeErrors
@@ -65,6 +72,7 @@ class StatusReporter:
                     continue
                 devTree = StatusTree()
                 devTree.guid = dev.guid
+                devTree.name = devIds[dev.guid]
                 devTree.state = devIdToLatest[dev.guid].state
                 devTree.readErrors = devIdToLatest[dev.guid].readErrors
                 devTree.writeErrors = devIdToLatest[dev.guid].writeErrors

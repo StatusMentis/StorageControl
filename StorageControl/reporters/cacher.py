@@ -15,15 +15,15 @@ class AgeCacher:
     def get(self):
         curTimestamp = datetime.now().timestamp()
         if curTimestamp - self.timestamp > self.maxAge:
-            data = self.fetchFunc()
+            self.data = self.fetchFunc()
             self.timestamp = curTimestamp
-            return data
-        return data
+            return self.data
+        return self.data
     
     def forceGet(self):
-        data = self.fetchFunc()
+        self.data = self.fetchFunc()
         self.timestamp = datetime.now().timestamp()
-        return data
+        return self.data
     
     def invalidate(self):
         self.timestamp = 0

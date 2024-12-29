@@ -94,7 +94,7 @@
                         <td style="text-align:right">{{faultTotals[curPool.guid]}}</td>
                     </tr>
                 {% endif %}
-                {% for vdev in poolStatuses.vdevsStatus %}
+                {% for vdev in poolStatuses.vdevs %}
                     {% if vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0 %}
                         <tr class="table-active table-danger">
                             <th scope="row">{{vdev.name}}</th>
