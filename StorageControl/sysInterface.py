@@ -3,7 +3,9 @@ import os, logging, shutil
 from pathlib import Path
 import subprocess
 from typing import Dict, List, Tuple
-from sharedSummaryClasses import DATA_UNITS
+from dbManager.DBManager import DBManager
+from dbManager.localDBManager import LocalDBManager
+from journalists.Util import DATA_UNITS
 
 @dataclass
 class DirectoryInfo:
@@ -44,6 +46,7 @@ class SysConfig:
     usage_tree_depth = 3
     error_history_max_age = 90
     critical_usage_percent = 80
+    db_type = "Local"
     always_notify = False
     discord_webhook = ""
     slack_webhook = ""
@@ -97,7 +100,13 @@ class SysInterface:
                         logging.error("Max status history age specified in conf file of" + perc +
                                       " is not valid. Using 90 days as default")
                         continue
-                    config.error_history_max_age = days
+                    config.error_history_max_age = int(days)
+                elif optName.lower() == "db_type":
+                    db_type = splitLine[1].strip()
+                    if not db_type == "Local":
+                        logging.error("Non-\'Local\' database types are not currently supported")
+                        continue
+                    config.db_type = db_type
                 elif optName.lower() == "always_notify":
                     config.always_notify = splitLine[1].strip().lower() == "true"
                 elif optName.lower() == "discord_webhook":
@@ -126,9 +135,7 @@ class SysInterface:
         return True
     
     def checkExpectedExecutables() -> bool:
-        commands = ['zfs', 'zpool', 'ssh', 'gzip', 'sudo', 'id', 'du']
-        zfsLoc = shutil.which('zfs')
-        config.command_binds['zfs'] = zfsLoc
+        commands = ['zfs', 'zpool', 'zdb', 'ssh', 'gzip', 'sudo', 'id', 'du']
         for command in commands:
             loc = shutil.which(command)
             if loc is None:
@@ -146,6 +153,14 @@ class SysInterface:
         if not config.config_loaded:
             SysInterface.loadSystemConfig()
         return config.workspace
+    
+    def getDBManager() -> DBManager:
+        if not config.config_loaded:
+            SysInterface.loadSystemConfig()
+        if config.db_type == "Local":
+            dbFile = Path(SysInterface.getWorkspace()) / "status.db"
+            return LocalDBManager(str(dbFile))
+        return None
     
     def getBackupDaemonWorkspace() -> str:
         if not config.config_loaded:

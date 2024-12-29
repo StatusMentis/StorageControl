@@ -1,8 +1,17 @@
-import subprocess, os, pathlib, logging
+from datetime import datetime, timedelta
+import logging
 from argparse import ArgumentParser
+from typing import List
 from notifier import notifyStatus
-from processStatus import process
 from sysInterface import SysInterface
+
+from journalists.ZDBDeviceParser import ZDBDeviceParser
+from journalists.ZPoolStatusParser import ZPoolStatusParser
+from journalists.ZFSListParser import ZFSListParser
+from journalists.ZFSSnapshotParser import SnapshotParser
+from journalists.DiskUsageParser import PoolDuParser
+from dbManager.DBManager import DBManager
+import dbManager.messageSchema as messageSchema
 
 def main():
     arg_parser = ArgumentParser()
@@ -14,35 +23,41 @@ def main():
     if not config_ok:
         exit(1)
 
-    run(SysInterface.getWorkspace(), options.du, options.silent)
+    run(options.du, options.silent)
 
-def run(workspace: str, runDU: bool, silent: bool):
-    if not pathlib.Path(workspace).exists():
-        logging.info("Workspace " + workspace + " does not exist. Creating it...")
-        pathlib.Path(workspace).mkdir()
+def run(runDU: bool, silent: bool):
+    logging.info("Acquiring database manager...")
+    dbm: DBManager = SysInterface.getDBManager()
 
-    usage_list_file = os.path.join(workspace, 'zfsList.txt')
-    pool_list_file = os.path.join(workspace, 'list.txt')
-    status_file = os.path.join(workspace, 'status.txt')
-    snapshots_file = os.path.join(workspace, 'snapshots.txt')
-    
-    logging.info("Executing ZFS status update commands...")
+    logging.info("Journaling status update...")
+    devParser = ZDBDeviceParser()
+    poolIdMap, devIdMap, hostid = devParser.journal("zdb", dbm)
+    statParser = ZPoolStatusParser(poolIdMap, devIdMap)
+    statParser.journal("zpool", dbm)
+    snapshotParser = SnapshotParser(poolIdMap)
+    snapNameIdMap = snapshotParser.journal("zfs", dbm)
+    listParser = ZFSListParser(snapNameIdMap, poolIdMap, hostid)
+    poolMounts = listParser.journal("zfs", dbm)
+    if runDU:
+        for poolName in poolIdMap.keys():
+            id = poolIdMap[poolName]
+            mount = poolMounts[id]
+            duParser = PoolDuParser(mount, 3, id)
+            duParser.journal("du", dbm)
 
-    with open(usage_list_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-o', 'name,used,avail,refer,origin,mountpoint,creation,guid'], stdout=f)
-    with open(pool_list_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zpool'), 'list'], stdout=f)
-    with open(status_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zpool'), 'status'], stdout=f)
-    with open(snapshots_file, 'w') as f:
-        subprocess.run([SysInterface.getCommandLoc('zfs'), 'list', '-t', 'snapshot', '-o', 'name,used,refer,creation,guid'], stdout=f)
+    dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=SysInterface.getMaxHistAge())).timestamp())
+    dbm.cleanUsageTable((datetime.now() - timedelta(days=SysInterface.getMaxHistAge())).timestamp())
 
-    if not (pathlib.Path(usage_list_file).exists() and pathlib.Path(pool_list_file).exists() and pathlib.Path(status_file).exists() and pathlib.Path(snapshots_file).exists()):
-        logging.error("Failed to create ZFS command output files. Aborting status update")
+    logging.info("Post-processing status update...")
+    statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(SysInterface.getCriticalDiskUsage(), poolIdMap)
+    statusMessages += statParser.healthCheck()
 
-    logging.info("Processing status update...")
-    allOk, statusMessages = process(workspace, runDU)
-    logging.info("Status update succeeded")
+    allOk = False
+    if len(statusMessages) == 0:
+        allOk = True
+        statusMessages.append(messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["OK"], "All pools healthy!"))
+
+    logging.info("Status update finished")
     if not allOk or (not silent and SysInterface.getAlwaysNotify()):
         notifyStatus(statusMessages)
 

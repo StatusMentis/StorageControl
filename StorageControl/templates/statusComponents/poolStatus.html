@@ -79,22 +79,22 @@
                 </tr>
             </thead>
             <tbody>
-                {% if poolStatuses[curPool].readErrors > 0 or poolStatuses[curPool].writeErrors > 0 or poolStatuses[curPool].checksumErrors > 0 %}
+                {% if poolStatuses.readErrors > 0 or poolStatuses.writeErrors > 0 or poolStatuses.checksumErrors > 0 %}
                     <tr class="table-danger">
                         <th scope="row">{{curPool}}</th>
-                        <td>{{poolStatuses[curPool].state}}</td>
-                        <td style="text-align:right">{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}/{{poolStatuses[curPool].checksumErrors}}</td>
+                        <td>{{poolStatuses.state}}</td>external sas enclosure
+                        <td style="text-align:right">{{poolStatuses.readErrors}}/{{poolStatuses.writeErrors}}/{{poolStatuses.checksumErrors}}</td>
                         <td style="text-align:right">{{faultTotals[curPool]}}</td>
                     </tr>
                 {% else %}
                     <tr>
                         <th scope="row">{{curPool}}</th>
-                        <td>{{poolStatuses[curPool].state}}</td>
-                        <td style="text-align:right">{{poolStatuses[curPool].readErrors}}/{{poolStatuses[curPool].writeErrors}}/{{poolStatuses[curPool].checksumErrors}}</td>
+                        <td>{{poolStatuses.state}}</td>
+                        <td style="text-align:right">{{poolStatuses.readErrors}}/{{poolStatuses.writeErrors}}/{{poolStatuses.checksumErrors}}</td>
                         <td style="text-align:right">{{faultTotals[curPool]}}</td>
                     </tr>
                 {% endif %}
-                {% for vdev in poolStatuses[curPool].vdevsStatus %}
+                {% for vdev in poolStatuses.vdevsStatus %}
                     {% if vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0 %}
                         <tr class="table-active table-danger">
                             <th scope="row">{{vdev.name}}</th>

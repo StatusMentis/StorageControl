@@ -89,6 +89,8 @@ class ZDBDeviceParser:
                 guid = entry.split()[1].strip()
             if entry.startswith('name:'):
                 name = entry.split(maxsplit=1)[1].strip().strip("\'\"")
+            if entry.startswith('hostid:'):
+                self.hostid = entry.split(maxsplit=1)[1].strip()
             elif entry.startswith('children['):
                 vdevTreeIndent = len(poolEntries[i]) - len(poolEntries[i].lstrip())
                 i += 1
@@ -99,8 +101,8 @@ class ZDBDeviceParser:
                 currentChild = []
                 continue
             i += 1
-        if (len(guid) == 0 or len(name) == 0):
-            logging.warning('Failed to extract pool name or guid in ZDB pool entry')
+        if len(guid) == 0 or len(name) == 0 or len(self.hostid) == 0:
+            logging.warning('Failed to extract pool name, guid, or hostid in ZDB pool entry')
         self.poolNameIdMap[name] = guid
         devNameIdMap = self.poolDeviceNameIdMap.get(guid, {})
         devNameIdMap[name] = guid
@@ -127,11 +129,11 @@ class ZDBDeviceParser:
             self.parsePool(currentPool)
             currentPool = []
 
-    def journal(self, zdbPath: str, dbManager: DBManager) -> Tuple[Dict[str, str], Dict[str, str]]:
+    def journal(self, zdbPath: str, dbManager: DBManager) -> Tuple[Dict[str, str], Dict[str, str], str]:
         zdbProc = subprocess.Popen([zdbPath], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zdbProc.communicate()[0].decode().split('\n')
         self.parse(outputLines)
         for poolId in self.poolToVirtualDevices.keys():
             dbManager.writeDeviceTables(self.poolToVirtualDevices[poolId], self.poolToPhysicalDevices[poolId], poolId)
-        return self.poolNameIdMap, self.poolDeviceNameIdMap
+        return self.poolNameIdMap, self.poolDeviceNameIdMap, self.hostid
         

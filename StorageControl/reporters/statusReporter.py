@@ -1,0 +1,138 @@
+import json
+import logging, datetime
+import math
+from typing import Dict, List, Self, Tuple
+from dbManager import schema
+from dbManager.DBManager import DBManager
+from reporters.cacher import AgeCacher
+
+class StatusTree:
+    state: str
+    readErrors: int
+    writeErrors: int
+    checksumErrors: int
+    vdevs: List[Self]
+    devs: List[Self]
+
+class StatusReporter:
+    dbm: DBManager
+    maxCacheAge: float
+    maxUsageAge: float
+
+    statusCache: Dict[str, AgeCacher] = {}
+    deviceCache: Dict[str, AgeCacher] = {}
+
+    def __init__(self, dbManager: DBManager, maxCacheAge: float):
+        self.dbm = dbManager
+        self.maxCacheAge = maxCacheAge
+
+    def getStatusHistory(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
+        statusHist: List[schema.ZpoolUsageEvent] = self.statusCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readStatusEvents(poolGuid))).get()
+        return statusHist
+    
+    def getPoolDevices(self, poolGuid) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
+        virtualDevs, physicalDevs = self.deviceCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDeviceTables(poolGuid))).get()
+        return virtualDevs, physicalDevs
+    
+    def getRecentStatusTree(self, poolGuid) -> StatusTree:
+        statusHist = self.getStatusHistory(poolGuid)
+        vdevs, devs = self.getPoolDevices(poolGuid)
+        devIds = [dev.guid for dev in vdevs] + [dev.guid for dev in devs] + [poolGuid]
+        devIdToLatest: Dict[str, schema.ZpoolStatusEvent] = {}
+        for event in statusHist:
+            if event.device not in devIds:
+                continue
+            if not event.device in devIdToLatest.keys() or event.timestamp > devIdToLatest[event.device].timestamp:
+                devIdToLatest[event.device] = event
+        statTree = StatusTree()
+        statTree.state = devIdToLatest[poolGuid].state
+        statTree.readErrors = devIdToLatest[poolGuid].readErrors
+        statTree.writeErrors = devIdToLatest[poolGuid].readErrors
+        statTree.checksumErrors = devIdToLatest[poolGuid].checksumErrors
+        statTree.vdevs = []
+        for vdev in vdevs:
+            vdevTree = StatusTree()
+            vdevTree.state = devIdToLatest[vdev.guid].state
+            vdevTree.readErrors = devIdToLatest[vdev.guid].readErrors
+            vdevTree.writeErrors = devIdToLatest[vdev.guid].writeErrors
+            vdevTree.checksumErrors = devIdToLatest[vdev.guid].checksumErrors
+            vdevTree.devs = []
+            for dev in devs:
+                if dev.vdevGuid != vdev.guid:
+                    continue
+                devTree = StatusTree()
+                devTree.state = devIdToLatest[dev.guid].state
+                devTree.readErrors = devIdToLatest[dev.guid].readErrors
+                devTree.writeErrors = devIdToLatest[dev.guid].writeErrors
+                devTree.checksumErrors = devIdToLatest[dev.guid].checksumErrors
+                vdevTree.devs.append(devTree)
+            statTree.vdevs.append(vdevTree)
+        return statTree
+
+    def getHistoryJson(self, poolGuid: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, int]]]:
+        statusHist = self.getStatusHistory(poolGuid)
+
+        history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
+        faultTotal: Dict[str, Dict[str, bool]] = {}
+        oldestAge = datetime.timedelta()
+        curTime = datetime.datetime.now()
+
+        for event in statusHist:
+            eventTime = datetime.datetime.fromtimestamp(event.timestamp)
+            if event.poolGuid not in history.keys():
+                history[event.poolGuid] = {event.device: [(event.readErrors, event.writeErrors, event.checksumErrors, eventTime)]}
+                faultTotal[event.poolGuid] = {event.device: event.readErrors + event.writeErrors + event.checksumErrors }
+            elif event.device not in history[event.poolGuid]:
+                history[event.poolGuid][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, eventTime)]
+                faultTotal[event.poolGuid][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
+            else:
+                read = max(0, event.readErrors - history[event.poolGuid][event.device][-1][0])
+                write = max(0, event.writeErrors - history[event.poolGuid][event.device][-1][0])
+                check = max(0, event.checksumErrors - history[event.poolGuid][event.device][-1][0])
+                history[event.poolGuid][event.device].append((read, write, check, eventTime))
+                faultTotal[event.poolGuid][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
+            if curTime - eventTime > oldestAge:
+                oldestAge = curTime - eventTime
+
+        historyJsons = {}
+        for dev in history[poolGuid].keys():
+            dev_hist = [history[poolGuid][dev][0]]
+            for i in range(1, len(history[poolGuid][dev])):
+                dev_hist.append((max(0, history[poolGuid][dev][i][0] - history[poolGuid][dev][i - 1][0]),
+                                max(0, history[poolGuid][dev][i][1] - history[poolGuid][dev][i - 1][1]),
+                                max(0, history[poolGuid][dev][i][2] - history[poolGuid][dev][i - 1][2]),
+                                history[poolGuid][dev][i][3]))
+            if oldestAge.days > 10:
+                # Bin by day
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]
+                for hist in dev_hist:
+                    ageDays = (curTime - hist[3]).days
+                    r, w, c, t = binned_dev_hist[-ageDays]
+                    r += hist[0]
+                    w += hist[1]
+                    c += hist[2]
+                    binned_dev_hist[-ageDays] = [r, w, c, t]
+                dev_hist = binned_dev_hist
+            else:
+                # Bin by hour
+                hours = math.ceil(float(oldestAge.total_seconds()) / 3600.0)
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(hours=(hours - i))] for i in range(hours + 1)]
+                for hist in dev_hist:
+                    ageHours = math.floor(float((curTime - hist[3]).total_seconds()) / 3600.0)
+                    r, w, c, t = binned_dev_hist[-ageHours]
+                    r += hist[0]
+                    w += hist[1]
+                    c += hist[2]
+                    binned_dev_hist[-ageHours] = [r, w, c, t]
+                dev_hist = binned_dev_hist
+            historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
+        return historyJsons, faultTotal.get(poolGuid, {})
+    
+    def invalidateCache(self):
+        for cache in self.statusCache.values():
+            cache.invalidate()
+
+def datetimeSerializer(obj) -> str:
+    if isinstance(obj, datetime.datetime):
+        return obj.isoformat()
+    return ""

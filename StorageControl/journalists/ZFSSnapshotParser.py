@@ -1,7 +1,7 @@
 
 from datetime import datetime
 import subprocess
-from typing import Dict, List
+from typing import Dict, List, Tuple
 from journalists.Util import DATA_UNITS
 
 from dbManager.DBManager import DBManager
@@ -63,6 +63,17 @@ class SnapshotParser:
             self.poolSnapshots[poolGuid] = self.poolSnapshots.get(poolGuid, []) + [snap]
             self.snapNameIdMap[name] = guid
             
+    def parseNamesAndPools(lines: List[str]) -> List[Tuple[str, str]]:
+        snaps = []
+        for entry in lines[1:]:
+            if len(entry) == 0:
+                continue
+            values = entry.strip().split()
+
+            name = values[SnapshotParser.EXPECTED_COLUMNS["NAME"]]
+            filesystemName, snapshotName = name.split('@', maxsplit=1)
+            snaps.append((snapshotName, filesystemName))
+        return snaps
     
     def journal(self, zfsPath: str, dbManager: DBManager) -> Dict[str, str]:
         zpoolProc = subprocess.Popen([zfsPath, 'list', '-t', 'snapshot', '-o', 'name,used,refer,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)

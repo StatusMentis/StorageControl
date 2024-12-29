@@ -5,7 +5,7 @@ from typing import Dict, List
 
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
-
+import dbManager.messageSchema as messageSchema
 
 class ZPoolStatusParser:
     EXPECTED_COLUMNS = {
@@ -91,3 +91,24 @@ class ZPoolStatusParser:
         timestamp = datetime.datetime.now().timestamp()
         self.parseStatus(outputLines, timestamp)
         dbManager.writeStatusEvents(self.statuses)
+
+    def healthCheck(self) -> List[messageSchema.StorageStatusMessage]:
+        messages: List[messageSchema.StorageStatusMessage] = []
+        poolIdToName = {v: k for k, v in self.poolIds.items()}
+        poolDevIdToName = {poolId: {v: k for k, v in self.poolDevIds[poolId].values()} for poolId in self.poolDevIds.keys()}
+        for statusEvent in self.statuses:
+            poolName = poolIdToName[statusEvent.poolGuid]
+            deviceName = poolDevIdToName[statusEvent.poolGuid][statusEvent.device]
+            if statusEvent.state != "ONLINE":
+                if statusEvent.device in poolIdToName.keys():
+                    msgCode = messageSchema.StorageStatusCodes["POOL_FAILURE"]
+                    msg = "Critical pool failure of " + poolName
+                else:
+                    msgCode - messageSchema.StorageStatusCodes["DEVICE_FAILURE"]
+                    msg = "Critical failure in pool " + poolName + " of device " + deviceName
+                messages.append(messageSchema.StorageStatusMessage(poolName, msgCode, msg))
+            elif statusEvent.readErrors > 0 or statusEvent.writeErrors > 0 or statusEvent.checksumErrors > 0:
+                msgCode = messageSchema.StorageStatusCodes["CORRECTABLE_ERRORS"]
+                msg = "Correctable errors present in pool " + poolName + " on device " + deviceName
+                messages.append(messageSchema.StorageStatusMessage(poolName, msgCode, msg))
+        return messages

@@ -1,1 +1,1 @@
-from . import schema, DBManager, localDBManager
+from . import schema, DBManager, localDBManager, messageSchema

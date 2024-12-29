@@ -16,7 +16,7 @@ class ZFSPool:
     name: str
     mountpoint: str
     creationTime: float
-    endpoint: str
+    hostid: str
 
 @dataclass
 class ZFSVirtualDevice:

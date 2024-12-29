@@ -26,16 +26,16 @@ class LocalDBManager(DBManager):
     def initializePools(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT, poolName TEXT, mountPoint TEXT, creationTime REAL, endpoint TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT, poolName TEXT, mountPoint TEXT, creationTime REAL, hostid TEXT)")
             connection.commit()
 
     def writePoolInfo(self, pools: List[schema.ZFSPool]):
-        # May want to delete old pools using the same endpoint that aren't present in current endpoint update
+        # May want to delete old pools using the same hostid that aren't present in current endpoint update
 
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 for pool in pools:
-                    cursor.execute("INSERT INTO " + self.POOL_TABLE + " VALUES (?, ?, ?, ?, ?)", (pool.guid, pool.name, pool.mountpoint, pool.creationTime, pool.endpoint))
+                    cursor.execute("INSERT INTO " + self.POOL_TABLE + " VALUES (?, ?, ?, ?, ?)", (pool.guid, pool.name, pool.mountpoint, pool.creationTime, pool.hostid))
             connection.commit()
 
     def readPoolInfo(self) -> List[schema.ZFSPool]:
@@ -161,10 +161,7 @@ class LocalDBManager(DBManager):
                     cursor.execute("INSERT INTO " + self.USAGE_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (usage.poolGuid, usage.size, usage.used, usage.avail, usage.refer, usage.timestamp))
             connection.commit()
 
-    def readUsageEvents(self, minTimestamp: float, poolGuid: str) -> List[schema.ZpoolUsageEvent]:
-        # TODO: This should be scheduled as a separate task, rather than leeching response time
-        self.cleanStaleStatusHistory(minTimestamp)
-
+    def readUsageEvents(self, poolGuid: str) -> List[schema.ZpoolUsageEvent]:
         history: List[schema.ZpoolUsageEvent] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
@@ -199,10 +196,7 @@ class LocalDBManager(DBManager):
                         event.poolGuid, event.device, event.state, event.readErrors, event.writeErrors, event.checksumErrors))
                 connection.commit()
 
-    def readStatusEvents(self, minTimestamp: float, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
-        # TODO: This should be scheduled as a separate task, rather than leeching response time
-        self.cleanStaleStatusHistory(minTimestamp)
-
+    def readStatusEvents(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
         history: List[schema.ZpoolStatusEvent] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:

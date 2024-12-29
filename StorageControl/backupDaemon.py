@@ -10,8 +10,8 @@ import daemon
 import daemon.pidfile
 from argparse import ArgumentParser
 
+from journalists import Util
 from notifier import notifyBackupEnd, notifyBackupStart
-import sharedSummaryClasses
 from sysInterface import SysInterface
 
 class BackupDaemon:
@@ -35,7 +35,7 @@ class BackupDaemon:
         self.password = password
         self.uuid = uuid
         self.expectedSizeStr = expectedSizeStr
-        self.expectedSize = int(float(expectedSizeStr[:-1]) * sharedSummaryClasses.DATA_UNITS[expectedSizeStr[-1]])
+        self.expectedSize = int(float(expectedSizeStr[:-1]) * Util.DATA_UNITS[expectedSizeStr[-1]])
         self.setupLogFiles()
 
     def setupLogFiles(self):

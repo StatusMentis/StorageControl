@@ -1,0 +1,89 @@
+import logging
+from typing import Dict, List
+from dbManager import schema
+from dbManager.DBManager import DBManager
+from reporters.cacher import AgeCacher
+
+
+class StructureReporter:
+    
+    poolsCache: AgeCacher
+    snapshotCache: Dict[str, AgeCacher] = {}
+    cloneCache: Dict[str, AgeCacher] = {}
+
+    def __init__(self, dbManager: DBManager, maxCacheAge: float):
+        self.dbm = dbManager
+        self.maxCacheAge = maxCacheAge
+        self.poolsCache = AgeCacher(maxCacheAge, lambda : self.dbm.readPoolInfo())
+
+    def getPools(self) -> List[schema.ZFSPool]:
+        pools: List[schema.ZFSPool] = self.poolsCache.get()
+        return pools
+    
+    def getDefaultPoolId(self) -> str:
+        pools = self.getPools()
+        if len(pools) == 0:
+            logging.error("No pools found")
+            return None
+        return pools[0].guid
+    
+    def getPool(self, poolGuid: str) -> schema.ZFSPool:
+        pools = self.getPools()
+        selPool = None
+        for pool in pools:
+            if pool.guid == poolGuid:
+                selPool = pool
+        if selPool == None:
+            logging.error("Pool with GUID " + poolGuid + " not found")
+            return None
+        return selPool
+    
+    def getSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
+        snaps = self.snapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readSnapshotTable(poolGuid))).get()
+        return snaps
+    
+    def getClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
+        clones = self.cloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readCloneTable(poolGuid))).get()
+        return clones
+    
+    def snapshotNameExists(self, snapName: str, poolGuid: str) -> bool:
+        snaps = self.getSnapshots(poolGuid)
+        pool = self.getPool(poolGuid)
+        for snap in snaps:
+            if snapName == pool.name + (snap.origin if len(snap.origin) > 1 else '') + '@' + snap.name:
+                return True
+        return False
+    
+    def getNewerGlobalSnapshots(self, poolGuid: str, minTimestamp: float) -> List[schema.ZpoolSnapshot]:
+        snaps = self.getSnapshots(poolGuid)
+        return [snap for snap in snaps if snap.creationTime > minTimestamp and snap.origin == ""]
+    
+    def getSnapshotByName(self, poolGuid: str, snapName: str) -> schema.ZpoolSnapshot:
+        snaps = self.getSnapshots(poolGuid)
+        for snap in snaps:
+            if snap.name == snapName:
+                return snap
+        return None
+    
+    def cloneNameExists(self, cloneName: str, poolGuid: str) -> bool:
+        clones = self.getClones(poolGuid)
+        pool = self.getPool(poolGuid)
+        for clone in clones:
+            if cloneName == pool.name + '/' + clone.name:
+                return True
+        return False
+    
+    def generateCloneNameForSnap(self, name: str, poolGuid: str) -> str:
+        poolName, snapshotName = name.split('@', maxsplit=1)
+        cloneName = poolName + '/' + snapshotName + 'Clone'
+        nameSalt = ''
+
+        while self.cloneNameExists(cloneName + nameSalt, poolGuid):
+            if len(nameSalt) > 0:
+                nameSalt = str(int(nameSalt) + 1)
+            else:
+                nameSalt = '1'
+        return cloneName + nameSalt
+
+    def invalidateCache(self):
+        self.poolsCache.invalidate()

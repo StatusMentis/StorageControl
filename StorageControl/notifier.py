@@ -2,7 +2,7 @@ import time
 from typing import List
 import requests, logging
 
-from processStatus import StorageStatusMessage
+from dbManager.messageSchema import StorageStatusMessage
 from sysInterface import SysInterface
 
 def notifyStatus(messages: List[StorageStatusMessage]):

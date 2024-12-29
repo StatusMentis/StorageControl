@@ -14,6 +14,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def readPoolInfo(self) -> List[schema.ZFSPool]:
+        pass
+
+    @abstractmethod
     def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice], poolGuid: str):
         pass
 
@@ -54,7 +58,7 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def readUsageEvents(self, minTimestamp: float, poolGuid: str) -> List[schema.ZpoolUsageEvent]:
+    def readUsageEvents(self, poolGuid: str) -> List[schema.ZpoolUsageEvent]:
         pass
 
     @abstractmethod
@@ -70,7 +74,7 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def readStatusEvents(self, minTimestamp: float, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
+    def readStatusEvents(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
         pass
 
     @abstractmethod

@@ -11,23 +11,23 @@ from typing import Dict, List, Tuple
 import uuid
 
 from backupDaemon import BackupDaemon
-from processStatus import parseCurrentStatus
-import sharedSummaryClasses
-from ZfsSnapshotParser import SnapshotParser
-from ZfsListParser import ZfsListParser
+from dbManager import schema
+from journalists.ZFSListParser import ZFSListParser
+from journalists.ZFSSnapshotParser import SnapshotParser
+from reporters.structureReporter import StructureReporter
 from sysInterface import SysInterface
 import updateStatus
 
 
 @dataclass
 class BackupHost:
-    pool: str
+    poolId: str
     type: str
     location: str
     lastAccess: str
     lastSnap: str
     isRemote: bool
-    newerSnaps: List[sharedSummaryClasses.SnapshotInfo] = field(default_factory=list)
+    newerSnaps: List[schema.ZpoolSnapshot] = field(default_factory=list)
     bareSnapSizes: List[str] = field(default_factory=list)
     incremSnapSizes: List[str] = field(default_factory=list)
     destUser: str = ""
@@ -41,7 +41,7 @@ class BackupHost:
 
     def to_dict(self):
         res = {}
-        res["pool"] = self.pool
+        res["pool"] = self.poolId
         res["type"] = self.type
         res["location"] = self.location
         res["lastAccess"] = self.lastAccess
@@ -63,155 +63,21 @@ class BackupHost:
 
 
 class ZfsInterface:
-    storageStatus: Dict[str, sharedSummaryClasses.PoolSummary] = {}
     nonSendableSnaps: Dict[str, List[str]] = {}
     backupHosts: List[BackupHost] = []
 
     workspace = ""
 
-    def __init__(self, workspace):
+    def __init__(self, workspace, structReporter: StructureReporter):
         self.workspace = workspace
-
-    def readStorageStatus(self):
-        self.storageStatus = parseCurrentStatus(self.workspace, False)
+        self.structReporter = structReporter
         
     def updateStorageStatus(self, runDU: bool):
-        updateStatus.run(self.workspace, runDU, True)
-        self.readStorageStatus()
+        updateStatus.run(runDU, True)
         self.parseBackupHosts()
         self.updateHostStatus()
         self.updateHostAvailableSnaps()
-
-    def getUsageDataStr(self, pool: str):
-        if pool not in self.storageStatus.keys():
-            return ""
-        summary = self.storageStatus[pool]
-        return str(summary.avail / 1000000000) + ", " + str(summary.refer / 1000000000) + ", " + str((summary.used - summary.refer) / 1000000000)
     
-    def runClearStatus(self, pool: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zpool'), 'clear', pool],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
-        stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
-        self.updateStorageStatus(False)
-        return None
-    
-    def runDestroySnap(self, name: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
-        stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
-        self.updateStorageStatus(False)
-        return None
-
-    def runDestroyClone(self, name: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'unmount', '-f', name],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
-        stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name], stdin=subprocess.PIPE,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
-        stderr = stderr.decode()
-        if "cannot unmount" in stderr:
-            return "Cannot unmount, dataset is busy"
-        self.updateStorageStatus(False)
-        return None
-
-    def runCreateSnapshot(self, name: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'snapshot', name], stdin=subprocess.PIPE,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
-        stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
-        self.updateStorageStatus(False)
-        return None
-
-    def runCloneSnapshot(self, snapName: str, cloneName: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'clone', snapName, cloneName],
-                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
-        stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
-        if "dataset already exists" in stderr:
-            return "Clone named " + cloneName + " already exists"
-        self.updateStorageStatus(False)
-        return None
-    
-    def isValidSnapshotName(name: str) -> bool:
-        if name == None or '@' not in name:
-            return False
-        poolName, snapshotName = name.split('@', maxsplit=1)
-        if snapshotName == None or poolName == None or len(snapshotName) == 0 or len(poolName) == 0:
-            return False
-        return True
-    
-    def snapshotNameExists(self, name: str) -> bool:
-        for poolSummary in self.storageStatus.values():
-            for snap in poolSummary.snapshots:
-                if name == poolSummary.name + (snap.origin if len(snap.origin) > 1 else '') + '@' + snap.name:
-                    return True
-        return False
-    
-    def isValidCloneName(name: str) -> str:
-        if name == None or '/' not in name:
-            return False
-        poolName, cloneName = name.split('/', maxsplit=1)
-        if cloneName == None or poolName == None or len(cloneName) == 0 or len(poolName) == 0:
-            return False
-        return True
-    
-    def cloneNameExists(self, name: str) -> bool:
-        for poolSummary in self.storageStatus.values():
-            for clone in poolSummary.clones:
-                if name == poolSummary.name + '/' + clone.name:
-                    return True
-        return False
-    
-    def generateCloneNameForSnap(self, name: str) -> str:
-        poolName, snapshotName = name.split('@', maxsplit=1)
-        cloneName = poolName + '/' + snapshotName + 'Clone'
-        nameSalt = ''
-        # Could do this more intelligently. But if you have thousands of clones named this way,
-        # consider this the price for your sins
-        while self.cloneNameExists(cloneName + nameSalt):
-            if len(nameSalt) > 0:
-                nameSalt = str(int(nameSalt) + 1)
-            else:
-                nameSalt = '1'
-        return cloneName + nameSalt
-
-    def getNewerSnaps(self, pool: str, creationTime: datetime.datetime) -> List[sharedSummaryClasses.SnapshotInfo]:
-        newerSnaps = []
-        for snap in self.storageStatus[pool].snapshots:
-            if snap.origin != "":
-                continue
-            if parser.parse(snap.creationTime) > creationTime:
-                newerSnaps.append(snap)
-        return newerSnaps
-    
-    def getReferencedSnapshot(self, pool, name):
-        for snap in self.storageStatus[pool].snapshots:
-            if snap.name == name:
-                return snap
-        return None
-    
-    def getDirInSnapshot(self, pool, snapName, dir):
-        poolMnt = self.storageStatus[pool].mount
-        leftSnapSplit = snapName.split('@')
-        if len(leftSnapSplit) < 2:
-            return poolMnt + dir
-        else:
-            leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
-            return os.path.join(poolMnt, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + dir)
     
     def parseBackupHosts(self):
         hostsFile = Path(self.workspace + "/backupHosts.json")
@@ -229,14 +95,16 @@ class ZfsInterface:
                 
     def updateHostAvailableSnaps(self):
         for host in self.backupHosts:
-            latestSnap = self.getReferencedSnapshot(host.pool, host.lastSnap[1:])
+            hostPool = self.structReporter.getPool(host.poolId)
+            latestSnap = self.structReporter.getSnapshotByName(host.poolId, host.lastSnap[1:])
             if latestSnap == None:
-                host.newerSnaps = [snap for snap in self.storageStatus[host.pool].snapshots if snap.origin == ""]
+                host.newerSnaps = [snap for snap in self.structReporter.getSnapshots(host.poolId) if snap.origin == ""]
             else:
-                host.newerSnaps = self.getNewerSnaps(host.pool, parser.parse(latestSnap.creationTime))
-                host.incremSnapSizes = [BackupDaemon.getSendSize(host.pool, latestSnap.name, snap.name) for snap in host.newerSnaps]
-            host.bareSnapSizes = [BackupDaemon.getSendSize(host.pool, "", snap.name) for snap in host.newerSnaps]
+                host.newerSnaps = self.structReporter.getNewerGlobalSnapshots(host.poolId, latestSnap.creationTime)
+                host.incremSnapSizes = [BackupDaemon.getSendSize(hostPool.name, latestSnap.name, snap.name) for snap in host.newerSnaps]
+            host.bareSnapSizes = [BackupDaemon.getSendSize(hostPool.name, "", snap.name) for snap in host.newerSnaps]
 
+    # TODO: Some of this is likely broken and should be refactored / reimagined anyway
     def updateHostStatus(self):
         for host in self.backupHosts:
             if len(host.inProgressUuid) > 0:
@@ -251,10 +119,10 @@ class ZfsInterface:
                 if not host.available:
                     host.unavailableMsg = "Directory is not mounted or does not exist"
                     continue
-                for toSnap in self.storageStatus[host.pool].snapshots:
+                for toSnap in self.structReporter.getSnapshots(host.poolId):
                     bareSnapPath = BackupDaemon.getLocalBackupPath(toSnap.name, "", host.location, host.fileFormat)
                     toSnapExists = Path(bareSnapPath).is_file()
-                    for fromSnap in self.storageStatus[host.pool].snapshots:
+                    for fromSnap in self.structReporter.getSnapshots(host.poolId):
                         if toSnapExists:
                             break
                         incremSnapPath = BackupDaemon.getLocalBackupPath(toSnap.name, fromSnap.name, host.location, host.fileFormat)
@@ -271,48 +139,47 @@ class ZfsInterface:
                     host.unavailableMsg = "SSH connection could not be established"
                     continue
 
-                datasetTest = subprocess.Popen([SysInterface.getCommandLoc('ssh'), host.destUser + '@' + host.location, "zfs", "list", "-o", "name,used,avail,refer,origin,mountpoint"],
+                datasetTest = subprocess.Popen([SysInterface.getCommandLoc('ssh'), host.destUser + '@' + host.location, "zfs", "list", "-o", 'name,used,avail,refer,origin,mountpoint,guid,creation'],
                                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 zfsListOutput = datasetTest.communicate()[0].decode().split('\n')
-                listParser = ZfsListParser("")
-                listInfo = listParser.parsePoolList(zfsListOutput)
+                foreignPools, foreignClones = ZFSListParser.parseNamesOnly(zfsListOutput)
                 targetPoolname = host.destPool.split('/')[0]
-                if targetPoolname not in listInfo.keys():
+                if targetPoolname not in foreignPools:
                     host.available = False
                     host.unavailableMsg = "Pool " + targetPoolname + " does not exist on target host"
                     continue
 
                 if host.available:
                     host.lastSnap = ""
-                    sshProc = subprocess.Popen([SysInterface.getCommandLoc('ssh'), host.destUser + '@' + host.location, "zfs", "list", "-t", "snapshot", "-o", "name,used,refer,creation"],
+                    sshProc = subprocess.Popen([SysInterface.getCommandLoc('ssh'), host.destUser + '@' + host.location, "zfs", "list", "-t", "snapshot", "-o", 'name,used,refer,guid,creation'],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                     snapshotOutput = sshProc.communicate()[0].decode().split('\n')
-                    snapParser = SnapshotParser("")
-                    snapshotInfo = snapParser.parseSnapshots(snapshotOutput)
+                    snapshotInfo = SnapshotParser.parseNamesAndPools(snapshotOutput)
 
                     latestSnap = ""
                     latestTime = None
-                    for snapInfo in snapshotInfo.get(host.destPool.split('/')[0], []):
-                        for localSnap in self.storageStatus[host.pool].snapshots:
-                            if localSnap.name == snapInfo.name:
+                    for snapInfo in snapshotInfo:
+                        for localSnap in self.structReporter.getSnapshots(host.poolId):
+                            # Dataset/pool checking might be broken
+                            if localSnap.name == snapInfo[0] and snapInfo[1] == host.destPool:
                                 if latestTime == None or parser.parse(localSnap.creationTime) > latestTime:
                                     latestTime = parser.parse(localSnap.creationTime)
-                                    latestSnap = snapInfo.name
+                                    latestSnap = snapInfo[0]
                                 break
                     host.lastSnap = '@' + latestSnap if len(latestSnap) > 0 else ""
 
-                for clone in listInfo[targetPoolname][1]:
-                    if clone.name == '/'.join(host.destPool.split('/')[1:]) and len(host.lastSnap) == 0:
+                for clone in foreignClones:
+                    if clone == '/'.join(host.destPool.split('/')[1:]) and len(host.lastSnap) == 0:
                         host.available = False
                         host.unavailableMsg = "Target dataset " + '/'.join(host.destPool.split('/')[1:]) + " already exists in pool " + \
                             targetPoolname + ", but does not have snapshots in common"
                         continue
 
-    def addBackupHost(self, pool: str, type: str, location: str, isRemote: bool,
+    def addBackupHost(self, poolId: str, type: str, location: str, isRemote: bool,
                       destUser: str, destPool: str, fileFormat: str):
         self.parseBackupHosts()
         self.backupHosts.append(BackupHost(
-            pool, type, location, "", "", isRemote, [], [],
+            poolId, type, location, "", "", isRemote, [], [],
             [], destUser, destPool, fileFormat, str(uuid.uuid4()), "", ""))
         self.saveBackupHosts()
         self.updateHostStatus()
@@ -345,7 +212,7 @@ class ZfsInterface:
         if type == "Directory":
             return location[0] == '/' and (Path(location).parent.is_dir() or Path(location).is_dir())
         elif type == "ZFS":
-            # Not really a great way to check validity of e.g. localhost without necessarily being able to ping it
+            # Not really a great way to check validity of e.g. a domain without necessarily being able to ping it
             return True
         return False
 
@@ -475,9 +342,4 @@ class ZfsInterface:
 
     def getBackupHosts(self):
         return self.backupHosts
-
-    def getDefaultPool(self):
-        return next(iter(self.storageStatus.keys()))
     
-    def getStorageStatus(self):
-        return self.storageStatus

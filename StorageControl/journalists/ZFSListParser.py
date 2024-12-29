@@ -2,11 +2,12 @@ from dataclasses import dataclass
 from datetime import datetime
 import logging
 import subprocess
-from typing import Dict, List
+from typing import Dict, List, Tuple
 from journalists.Util import DATA_UNITS
 
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
+import dbManager.messageSchema as messageSchema
 
 class ZFSListParser:
     EXPECTED_COLUMNS = {
@@ -25,10 +26,10 @@ class ZFSListParser:
     poolUsages: List[schema.ZpoolUsageEvent] = []
     poolMountMap: Dict[str, str] = {}
 
-    def __init__(self, snapNameIdMap: Dict[str, str], poolNameIdMap: Dict[str, str], endpoint: str):
+    def __init__(self, snapNameIdMap: Dict[str, str], poolNameIdMap: Dict[str, str], hostid: str):
         self.snapNameIdMap = snapNameIdMap
         self.poolNameIdMap = poolNameIdMap
-        self.endpoint = endpoint
+        self.hostid = hostid
 
     def verifyListFormat(self, lines: List[str]) -> bool:
         columnHeaders = lines[0].strip().split()
@@ -70,16 +71,33 @@ class ZFSListParser:
             
             if not isClone:
                 poolGuid = self.poolNameIdMap[poolName]
-                self.pools.append(schema.ZFSPool(poolGuid, poolName, mount, creationTime, self.endpoint))
+                self.pools.append(schema.ZFSPool(poolGuid, poolName, mount, creationTime, self.hostid))
                 self.poolUsages.append(schema.ZpoolUsageEvent(poolGuid, float(size) + float(avail), float(size), float(avail), float(refer), currentTimestamp))
                 self.poolMountMap[poolGuid] = mount
             else:
                 poolGuid = self.poolNameIdMap[poolName]
                 originGuid = self.snapNameIdMap.get(origin, "")
                 if len(originGuid) == 0:
-                    logging.warning("Unable to locate snapshot ID associate with origin " + origin)
+                    logging.warning("Unable to locate snapshot ID associated with origin " + origin)
                     continue
                 self.poolClones[poolGuid] = self.poolClones.get(poolGuid, []) + [schema.ZpoolClone(guid, name, poolGuid, originGuid, mount, creationTime, float(refer), float(size))]
+
+    def parseNamesOnly(lines: List[str]) -> Tuple[List[str], List[str]]:
+        pools = []
+        clones = []
+        for entry in lines[1:]:
+            if len(entry) == 0:
+                continue
+            values = entry.strip().split()
+
+            name = values[ZFSListParser.EXPECTED_COLUMNS["NAME"]]
+            origin = values[ZFSListParser.EXPECTED_COLUMNS["ORIGIN"]]
+            isClone = origin != '-'
+            if not isClone:
+                pools.append(name)
+            else:
+                clones.append(name)
+        return pools, clones
 
     def journal(self, zfsPath: str, dbManager: DBManager) -> Dict[str, str]:
         zpoolProc = subprocess.Popen([zfsPath, 'list', '-o', 'name,used,avail,refer,origin,mountpoint,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -91,3 +109,14 @@ class ZFSListParser:
             poolId = pool.guid
             dbManager.writeCloneTable(self.poolClones.get(poolId, []), poolId)
         return self.poolMountMap
+    
+    def diskSpaceCheck(self, criticalUsage: float, poolNameToId: Dict[str, str]) -> List[messageSchema.StorageStatusMessage]:
+        statusMessages = []
+        poolIdToName = {v: k for k, v in poolNameToId.items()}
+        for poolUsage in self.poolUsages:
+            usage = (poolUsage.used / poolUsage.used + poolUsage.avail) * 100.0
+            if (usage > criticalUsage):
+                poolName = poolIdToName[poolUsage.poolGuid]
+                statusMessages.append(messageSchema.StorageStatusMessage(poolName, messageSchema.StorageStatusCodes["CRITICAL_DISK_USAGE"],
+                                                        "Critical disk usage exceeded in pool " + poolName + " [{:.1f}%]".format(usage)))
+        return statusMessages
