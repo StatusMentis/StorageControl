@@ -10,7 +10,7 @@ from reporters.contentsReporter import ContentsReporter
 from reporters.structureReporter import StructureReporter
 from reporters.statusReporter import StatusReporter
 from rsaUtil import RSAUtil
-from zfsInterface import ZfsInterface
+from backupManager import BackupManager
 from sysInterface import SysInterface
 from zfsUtil import ZfsUtil
 
@@ -22,7 +22,7 @@ dbm: DBManager = SysInterface.getDBManager()
 structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
-zfsHandler: ZfsInterface = ZfsInterface(SysInterface.getWorkspace(), structReporter)
+zfsHandler: BackupManager = BackupManager(SysInterface.getWorkspace(), structReporter)
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
@@ -376,7 +376,7 @@ def addBackupHost():
 
     if hostType == basicDetailsIncomplete or remoteDetailsIncomplete or localDetailsIncomplete:
         return poolBackupsWithToast("Failed Adding Host", "Backup host form incomplete. All input fields are required")
-    if not ZfsInterface.isValidBackupLocation(hostType, hostLoc):
+    if not BackupManager.isValidBackupLocation(hostType, hostLoc):
         return poolBackupsWithToast("Failed Adding Host",
             "Host location invalid. Must be either an absolute path (starting with \'/\') with existing parent directory or (for remote ZFS) a valid IPv4/6 address")
     if hostType == "ZFS" and '/' not in hostDestPool:

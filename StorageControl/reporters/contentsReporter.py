@@ -1,4 +1,3 @@
-import logging
 from typing import Dict, List
 from dbManager import schema
 from dbManager.DBManager import DBManager

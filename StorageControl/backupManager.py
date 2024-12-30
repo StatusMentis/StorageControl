@@ -61,7 +61,7 @@ class BackupHost:
                           inProgressUuid=hostDict["inProgressUuid"])
 
 
-class ZfsInterface:
+class BackupManager:
     nonSendableSnaps: Dict[str, List[str]] = {}
     backupHosts: List[BackupHost] = []
 
