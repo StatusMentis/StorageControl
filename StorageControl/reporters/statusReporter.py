@@ -84,6 +84,13 @@ class StatusReporter:
     def getHistoryJson(self, poolGuid: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, int]]]:
         statusHist = self.getStatusHistory(poolGuid)
 
+        vdevs, devs = self.getPoolDevices(poolGuid)
+        devIds = {vdev.guid: vdev.name for vdev in vdevs} 
+        for dev in devs:
+            devIds[dev.guid] = dev.name
+        # Should be pool name. Or rather, we'd like to do dynamic device name lookup anyway
+        devIds[poolGuid] = poolGuid
+
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
         faultTotal: Dict[str, Dict[str, int]] = {}
         oldestAge = datetime.timedelta()
@@ -137,7 +144,7 @@ class StatusReporter:
                     c += hist[2]
                     binned_dev_hist[-ageHours] = [r, w, c, t]
                 dev_hist = binned_dev_hist
-            historyJsons[dev] = json.dumps(dev_hist, default=datetimeSerializer)
+            historyJsons[devIds[dev]] = json.dumps(dev_hist, default=datetimeSerializer)
         return historyJsons, faultTotal.get(poolGuid, {})
     
     def invalidateCache(self):
