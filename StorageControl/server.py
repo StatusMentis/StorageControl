@@ -28,7 +28,13 @@ passwordHandler: RSAUtil = RSAUtil()
 @app.before_request
 def update_status_first():
     app.before_request_funcs[None].remove(update_status_first)
-    zfsHandler.updateStorageStatus(True)
+    updateAndRefresh(True)
+
+def updateAndRefresh(updateDU: bool):
+    ZfsUtil.updateLocalStorageStatus(updateDU)
+    structReporter.invalidateCache()
+    contReporter.invalidateCache()
+    statReporter.invalidateCache()
 
 @app.route("/")
 def home():
@@ -54,7 +60,7 @@ def poolUsage():
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
-    zfsHandler.updateStorageStatus(True)
+    updateAndRefresh(True)
     return poolUsage()
 
 
@@ -85,7 +91,7 @@ def poolStatus(toast=None):
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(False)
     return poolStatus()
 
 @app.route("/ClearStatus", methods=['POST'])
@@ -99,6 +105,7 @@ def clearStatus():
     if password == None:
         return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
     errStr = ZfsUtil.runClearStatus(pool.name, password)
+    updateAndRefresh(False)
     return poolStatus(errStr)
 
 @app.route("/StatusSudoModal", methods=['POST'])
@@ -142,15 +149,34 @@ def poolSnapshots():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    deletableClones = structReporter.getClonesDeletable(poolId)
     return render_template("templates/statusComponents/poolSnapshots.html",
                            curPool=pool, allPools=structReporter.getPools(),
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
+                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
                            toast=None)
+
+def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    deletableClones = structReporter.getClonesDeletable(poolId)
+    return render_template("templates/statusComponents/poolSnapshots.html",
+                           curPool=pool, allPools=structReporter.getPools(),
+                           snapshots=structReporter.getSnapshots(poolId),
+                           clones=structReporter.getClones(poolId),
+                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
+                           toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/CreateSnapshot", methods = ['POST'])
@@ -172,6 +198,7 @@ def createSnapshot():
     errMsg = ZfsUtil.runCreateSnapshot(name, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Snapshot Creation", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/CloneSnapshot", methods = ['POST'])
@@ -193,6 +220,7 @@ def cloneSnapshot():
     errMsg = ZfsUtil.runCloneSnapshot(name, cloneName, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Snapshot Cloning", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
@@ -213,6 +241,7 @@ def deleteSnapshot():
     errMsg = ZfsUtil.runDestroySnap(name, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Snapshot Deletion", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/DeleteClone", methods = ['POST'])
@@ -233,20 +262,8 @@ def deleteClone():
     errMsg = ZfsUtil.runDestroyClone(name, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Clone Deletion", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
-
-def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
-    poolId = request.args.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = request.form.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=pool, allPools=structReporter.getPools(),
-                           snapshots=structReporter.getSnapshots(poolId),
-                           clones=structReporter.getClones(poolId),
-                           toastCause=toastCause, toast=toastMsg)
 
 
 
@@ -336,7 +353,7 @@ def poolBackupsWithToast(toastCause: str, toastMsg: str):
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/AddBackupHost", methods = ['POST'])
@@ -372,6 +389,7 @@ def addBackupHost():
     zfsHandler.addBackupHost(poolId, hostType, hostLoc, hostType == "ZFS",
                              hostDestUser, hostDestPool, hostFileFormat)
     zfsHandler.updateHostStatus()
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/RemoveHost", methods = ['POST'])
@@ -379,6 +397,7 @@ def removeBackup():
     hostUuid = request.form.get("uuid", "")
     if len(hostUuid) != 0:
         zfsHandler.removeBackupHostById(hostUuid)
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/SendHostSnapshot", methods = ['POST'])
@@ -482,7 +501,7 @@ def poolChronoBrowser():
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(True)
     return poolChronoBrowser()
 
 @app.route("/SnapshotBrowser", methods = ["POST"])

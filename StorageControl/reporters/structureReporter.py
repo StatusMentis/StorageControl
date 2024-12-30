@@ -46,6 +46,28 @@ class StructureReporter:
         clones = self.cloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readCloneTable(poolGuid))).get()
         return clones
     
+    def getSnapshotsDeletable(self, poolGuid: str) -> Dict[str, bool]:
+        snaps = self.getSnapshots(poolGuid)
+        clones = self.getClones(poolGuid)
+        deletable = {snap.guid : True for snap in snaps}
+        for clone in clones:
+            if clone.origin in deletable.keys():
+                deletable[clone.origin] = False
+        return deletable
+    
+    def getClonesDeletable(self, poolGuid: str) -> Dict[str, bool]:
+        snaps = self.getSnapshots(poolGuid)
+        clones = self.getClones(poolGuid)
+        poolName = self.getPool(poolGuid).name
+        deletableClones = {}
+        for clone in clones:
+            deletable = True
+            for snap in snaps:
+                if poolName + snap.origin == clone.name:
+                    deletable = False
+            deletableClones[clone.guid] = deletable
+        return deletableClones
+    
     def snapshotNameExists(self, snapName: str, poolGuid: str) -> bool:
         snaps = self.getSnapshots(poolGuid)
         pool = self.getPool(poolGuid)
@@ -87,3 +109,7 @@ class StructureReporter:
 
     def invalidateCache(self):
         self.poolsCache.invalidate()
+        for snapCache in self.snapshotCache.values():
+            snapCache.invalidate()
+        for cloneCache in self.cloneCache.values():
+            cloneCache.invalidate()

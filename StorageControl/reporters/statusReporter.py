@@ -143,6 +143,8 @@ class StatusReporter:
     def invalidateCache(self):
         for cache in self.statusCache.values():
             cache.invalidate()
+        for cache in self.deviceCache.values():
+            cache.invalidate()
 
 def datetimeSerializer(obj) -> str:
     if isinstance(obj, datetime.datetime):

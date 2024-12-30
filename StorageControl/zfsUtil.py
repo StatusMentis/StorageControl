@@ -1,11 +1,6 @@
-
-
-from datetime import datetime
 import os
 import subprocess
-from typing import List
 
-from dbManager import schema
 from sysInterface import SysInterface
 import updateStatus
 
@@ -23,7 +18,6 @@ class ZfsUtil:
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password"
-        ZfsUtil.updateLocalStorageStatus(False)
         return None
     
     def runDestroySnap(name: str, password: str) -> str:
@@ -33,7 +27,6 @@ class ZfsUtil:
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password"
-        ZfsUtil.updateLocalStorageStatus(False)
         return None
 
     def runDestroyClone(name: str, password: str) -> str:
@@ -49,7 +42,6 @@ class ZfsUtil:
         stderr = stderr.decode()
         if "cannot unmount" in stderr:
             return "Cannot unmount, dataset is busy"
-        ZfsUtil.updateLocalStorageStatus(False)
         return None
 
     def runCreateSnapshot(name: str, password: str) -> str:
@@ -59,7 +51,6 @@ class ZfsUtil:
         stderr = stderr.decode()
         if "incorrect" in stderr or "no password" in stderr:
             return "Wrong sudo password"
-        ZfsUtil.updateLocalStorageStatus(False)
         return None
 
     def runCloneSnapshot(snapName: str, cloneName: str, password: str) -> str:
@@ -71,7 +62,6 @@ class ZfsUtil:
             return "Wrong sudo password"
         if "dataset already exists" in stderr:
             return "Clone named " + cloneName + " already exists"
-        ZfsUtil.updateLocalStorageStatus(False)
         return None
     
     def isValidSnapshotName(name: str) -> bool:

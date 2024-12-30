@@ -16,7 +16,6 @@ from journalists.ZFSListParser import ZFSListParser
 from journalists.ZFSSnapshotParser import SnapshotParser
 from reporters.structureReporter import StructureReporter
 from sysInterface import SysInterface
-import updateStatus
 
 
 @dataclass
@@ -72,8 +71,7 @@ class ZfsInterface:
         self.workspace = workspace
         self.structReporter = structReporter
         
-    def updateStorageStatus(self, runDU: bool):
-        updateStatus.run(runDU, True)
+    def updateBackups(self, runDU: bool):
         self.parseBackupHosts()
         self.updateHostStatus()
         self.updateHostAvailableSnaps()

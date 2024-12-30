@@ -102,7 +102,7 @@
                             <button class="btn btn-secondary inline-block"
                             hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=cloneSnap&poolId={{curPool.guid}}"
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clone</button>
-                            {% if snap.deletable %}
+                            {% if snapsDeletable[snap.guid] %}
                                 <button class="btn btn-danger inline-block"
                                 hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=deleteSnap&poolId={{curPool.guid}}"
                                 hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button>
@@ -142,7 +142,7 @@
                         <td>{{clone.mount}}</td>
                         <td>{{toSizeString(clone.used)}}</td>
                         <td>{{toSizeString(clone.refer)}}</td>
-                        {% if clone.deletable %}
+                        {% if clonesDeletable[clone.guid] %}
                             <td><button class="btn btn-danger"
                                 hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}/{{clone.name}}&type=deleteClone&poolId={{curPool.guid}}"
                                 hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
