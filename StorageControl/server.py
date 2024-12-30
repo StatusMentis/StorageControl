@@ -1,23 +1,40 @@
+from datetime import timedelta
 import logging
 import os
 
-from errorHistory import StatusHistory
+from dbManager.DBManager import DBManager
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
+from journalists.Util import toTimeString, toSizeString
+from reporters.contentsReporter import ContentsReporter
+from reporters.structureReporter import StructureReporter
+from reporters.statusReporter import StatusReporter
 from rsaUtil import RSAUtil
-from zfsInterface import ZfsInterface
+from backupManager import BackupManager
 from sysInterface import SysInterface
+from zfsUtil import ZfsUtil
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
-eventHistory: StatusHistory = StatusHistory(SysInterface.getWorkspace())
-zfsHandler: ZfsInterface = ZfsInterface(SysInterface.getWorkspace())
+app.jinja_env.globals.update(toTimeString=toTimeString)
+app.jinja_env.globals.update(toSizeString=toSizeString)
+dbm: DBManager = SysInterface.getDBManager()
+structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
+contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
+statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
+zfsHandler: BackupManager = BackupManager(SysInterface.getWorkspace(), structReporter)
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
 def update_status_first():
     app.before_request_funcs[None].remove(update_status_first)
-    zfsHandler.updateStorageStatus(True)
+    updateAndRefresh(True)
+
+def updateAndRefresh(updateDU: bool):
+    ZfsUtil.updateLocalStorageStatus(updateDU)
+    structReporter.invalidateCache()
+    contReporter.invalidateCache()
+    statReporter.invalidateCache()
 
 @app.route("/")
 def home():
@@ -25,25 +42,25 @@ def home():
 
 @app.route("/Usage")
 def usage():
-    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/UsageTemplate.html", page="Usage", pool=selPool)
-
-@app.route("/StaticUsageGraph/<string:graphName>")
-def usageGraph(graphName):
-    return send_from_directory(zfsHandler.getUsageGraphDir(), graphName)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId)
 
 @app.route("/PoolUsage")
 def poolUsage():
-    storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    directories = storageStatus[selectedPool].dirTree.getNodesAtDepth(3)
-    directories.sort(key=lambda dir : dir.usage, reverse=True)
-    return render_template("templates/statusComponents/poolUsage.html", curPool=selectedPool, usageDataString=zfsHandler.getUsageDataStr(selectedPool),
-                           poolNames=storageStatus.keys(), mountPoint=storageStatus[selectedPool].mount, directories=directories)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    selPool = structReporter.getPool(poolId)
+    directories = contReporter.getPoolDirectories(poolId, 3)
+    directories.sort(key=lambda dir : dir.size, reverse=True)
+    return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
+                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
-    zfsHandler.updateStorageStatus(True)
+    updateAndRefresh(True)
     return poolUsage()
 
 
@@ -51,49 +68,64 @@ def updatedUsage():
 
 @app.route("/Status")
 def status():
-    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/StatusTemplate.html", page="Status", pool=selPool)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId)
 
 @app.route("/PoolStatus")
 def poolStatus(toast=None):
-    storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    historyJsons, faultTotals = eventHistory.getHistoryJson(selectedPool)
-    statusAge = eventHistory.max_age
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+
+    poolStatuses = statReporter.getRecentStatusTree(poolId)
+    historyJsons, faultTotals = statReporter.getHistoryJson(poolId)
+    statusAge = SysInterface.getMaxHistAge()
+
     return render_template("templates/statusComponents/poolStatus.html",
-                           curPool=selectedPool, poolNames=storageStatus.keys(),
+                           curPool=pool, allPools=structReporter.getPools(),
                            historyJsons=historyJsons, faultTotals=faultTotals,
-                           poolStatuses=storageStatus, statusAge=statusAge, toast=toast)
+                           poolStatuses=poolStatuses, statusAge=statusAge, toast=toast)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(False)
     return poolStatus()
 
 @app.route("/ClearStatus", methods=['POST'])
 def clearStatus():
-    pool = request.args.get("pool", None)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
         return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
-    errStr = zfsHandler.runClearStatus(pool, password)
+    errStr = ZfsUtil.runClearStatus(pool.name, password)
+    updateAndRefresh(False)
     return poolStatus(errStr)
 
 @app.route("/StatusSudoModal", methods=['POST'])
 def statusSudoModal():
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+
     reqType = request.args.get("type", None)
     if reqType == None:
         return Response(status=204)
     completionUrl = ""
     commandStatement = ""
     if reqType == "clearStatus":
-        completionUrl = "/ClearStatus?pool=" + selectedPool
-        commandStatement = "clear errors in " + selectedPool
+        completionUrl = "/ClearStatus?poolId=" + poolId
+        commandStatement = "clear errors in " + pool.name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
-                           pool=selectedPool,
+                           poolId=poolId,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
@@ -104,111 +136,142 @@ def statusSudoModal():
 
 @app.route("/Snapshots")
 def snapshots():
-    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", pool=selPool)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId)
 
 @app.route("/PoolSnapshots")
 def poolSnapshots():
-    storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", "")
-    if len(selectedPool) == 0:
-        selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    deletableClones = structReporter.getClonesDeletable(poolId)
     return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=selectedPool, poolNames=storageStatus.keys(),
-                           snapshots=storageStatus[selectedPool].snapshots,
-                           clones=storageStatus[selectedPool].clones,
-                           curRefer=storageStatus[selectedPool].referStr,
+                           curPool=pool, allPools=structReporter.getPools(),
+                           snapshots=structReporter.getSnapshots(poolId),
+                           clones=structReporter.getClones(poolId),
+                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
                            toast=None)
+
+def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    deletableClones = structReporter.getClonesDeletable(poolId)
+    return render_template("templates/statusComponents/poolSnapshots.html",
+                           curPool=pool, allPools=structReporter.getPools(),
+                           snapshots=structReporter.getSnapshots(poolId),
+                           clones=structReporter.getClones(poolId),
+                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
+                           toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/CreateSnapshot", methods = ['POST'])
 def createSnapshot():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        return poolSnapshotsWithToast("Snapshot Creation Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
         return poolSnapshotsWithToast("Failed Snapshot Creation", "Invalid or stale encrypted password")
-    if not ZfsInterface.isValidSnapshotName(name):
+    if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshotsWithToast("Failed Snapshot Creation", "Snapshot name " + name + " is invalid")  
-    if zfsHandler.snapshotNameExists(name):
+    if structReporter.snapshotNameExists(name, poolId):
         return poolSnapshotsWithToast("Failed Snapshot Creation", "Snapshot with name " + name + " already exists")
     
-    errMsg = zfsHandler.runCreateSnapshot(name, password)
+    # TODO: Run all ZfsUtils commands on host associated with pool
+    errMsg = ZfsUtil.runCreateSnapshot(name, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Snapshot Creation", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/CloneSnapshot", methods = ['POST'])
 def cloneSnapshot():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        return poolSnapshotsWithToast("Snapshot Cloning Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
         return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
-    if not ZfsInterface.isValidSnapshotName(name):
+    if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshotsWithToast("Failed Snapshot Cloning", "Snapshot name " + name + " is invalid")  
-    if not zfsHandler.snapshotNameExists(name):
+    if not structReporter.snapshotNameExists(name, poolId):
         return poolSnapshotsWithToast("Failed Snapshot Cloning", "Snapshot with name " + name + " does not exist")
     
-    cloneName = zfsHandler.generateCloneNameForSnap(name)
-    errMsg = zfsHandler.runCloneSnapshot(name, cloneName, password)
+    cloneName = structReporter.generateCloneNameForSnap(name, poolId)
+    errMsg = ZfsUtil.runCloneSnapshot(name, cloneName, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Snapshot Cloning", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
 def deleteSnapshot():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        return poolSnapshotsWithToast("Snapshot Deletion Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
         return poolSnapshotsWithToast("Failed Snapshot Deletion", "Invalid or stale encrypted password")
-    if not ZfsInterface.isValidSnapshotName(name):
+    if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshotsWithToast("Failed Snapshot Deletion", "Snapshot name " + name + " is invalid")  
-    if not zfsHandler.snapshotNameExists(name):
+    if not structReporter.snapshotNameExists(name, poolId):
         return poolSnapshotsWithToast("Failed Snapshot Deletion", "Snapshot with name " + name + " does not exist")
     
-    errMsg = zfsHandler.runDestroySnap(name, password)
+    errMsg = ZfsUtil.runDestroySnap(name, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Snapshot Deletion", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
 
 @app.route("/DeleteClone", methods = ['POST'])
 def deleteClone():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        return poolSnapshotsWithToast("Clone Deletion Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
     
     if password == None:
         return poolSnapshotsWithToast("Failed Clone Deletion", "Invalid or stale encrypted password")
-    if not ZfsInterface.isValidCloneName(name):
+    if not ZfsUtil.isValidCloneName(name):
         return poolSnapshotsWithToast("Failed Clone Deletion", "Clone name " + name + " is invalid")  
-    if not zfsHandler.cloneNameExists(name):
+    if not structReporter.cloneNameExists(name, poolId):
         return poolSnapshotsWithToast("Failed Clone Deletion", "Clone with name " + name + " does not exist")
     
-    errMsg = zfsHandler.runDestroyClone(name, password)
+    errMsg = ZfsUtil.runDestroyClone(name, password)
     if errMsg != None:
         return poolSnapshotsWithToast("Failed Clone Deletion", errMsg)
+    updateAndRefresh(False)
     return poolSnapshots()
-
-def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
-    storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=selectedPool, poolNames=storageStatus.keys(),
-                           snapshots=storageStatus[selectedPool].snapshots,
-                           clones=storageStatus[selectedPool].clones,
-                           curRefer=storageStatus[selectedPool].referStr,
-                           toastCause=toastCause, toast=toastMsg)
 
 
 
 @app.route("/SnapshotsSudoModal")
 def snapshotsSudoModal():
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
     reqType = request.args.get("type", None)
     name = request.args.get("name", None)
     if reqType == None or name == None:
@@ -216,25 +279,29 @@ def snapshotsSudoModal():
     completionUrl = ""
     commandStatement = ""
     if reqType == "deleteSnap":
-        completionUrl = "/DeleteSnapshot?name=" + name
+        completionUrl = "/DeleteSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "delete snapshot " + name
     elif reqType == "deleteClone":
-        completionUrl = "/DeleteClone?name=" + name
+        completionUrl = "/DeleteClone?name=" + name + "&poolId=" + poolId
         commandStatement = "delete clone " + name
     elif reqType == "createSnap":
-        completionUrl = "/CreateSnapshot?name=" + name
+        completionUrl = "/CreateSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
-        completionUrl = "/CloneSnapshot?name=" + name
+        completionUrl = "/CloneSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "clone snapshot " + name
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
-                           pool=selectedPool,
+                           poolId=poolId,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
                            sudoSwapTarget="#poolSnapshots",
                            pubKey=passwordHandler.getPublicKeyPEM())
+
+
+
+
 
 @app.route("/ServerFileSelector", methods = ['POST'])
 def fileSelector():
@@ -260,32 +327,41 @@ def createServerDir():
 
 @app.route("/Backups")
 def backups():
-    selPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("/templates/BackupsTemplate.html", page="Backups", pool=selPool)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId)
 
 @app.route("/PoolBackups")
 def poolBackups():
-    storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
-                            poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
+                            allPools=structReporter.getPools(), backupHosts=zfsHandler.getBackupHosts(),
                             toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
-    storageStatus = zfsHandler.getStorageStatus()
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/statusComponents/poolBackups.html", curPool=selectedPool,
-                           poolNames=storageStatus.keys(), backupHosts=zfsHandler.getBackupHosts(),
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
+                           allPools=structReporter.getPools(), backupHosts=zfsHandler.getBackupHosts(),
                            toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/AddBackupHost", methods = ['POST'])
 def addBackupHost():
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+
     hostType = request.form.get("type", "")
     hostLoc = request.form.get("location", "")
     if hostType == "Directory":
@@ -300,7 +376,7 @@ def addBackupHost():
 
     if hostType == basicDetailsIncomplete or remoteDetailsIncomplete or localDetailsIncomplete:
         return poolBackupsWithToast("Failed Adding Host", "Backup host form incomplete. All input fields are required")
-    if not ZfsInterface.isValidBackupLocation(hostType, hostLoc):
+    if not BackupManager.isValidBackupLocation(hostType, hostLoc):
         return poolBackupsWithToast("Failed Adding Host",
             "Host location invalid. Must be either an absolute path (starting with \'/\') with existing parent directory or (for remote ZFS) a valid IPv4/6 address")
     if hostType == "ZFS" and '/' not in hostDestPool:
@@ -310,9 +386,10 @@ def addBackupHost():
         return poolBackupsWithToast("Failed Adding Host",
             "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")
     
-    zfsHandler.addBackupHost(selectedPool, hostType, hostLoc, hostType == "ZFS",
+    zfsHandler.addBackupHost(poolId, hostType, hostLoc, hostType == "ZFS",
                              hostDestUser, hostDestPool, hostFileFormat)
     zfsHandler.updateHostStatus()
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/RemoveHost", methods = ['POST'])
@@ -320,6 +397,7 @@ def removeBackup():
     hostUuid = request.form.get("uuid", "")
     if len(hostUuid) != 0:
         zfsHandler.removeBackupHostById(hostUuid)
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/SendHostSnapshot", methods = ['POST'])
@@ -345,17 +423,18 @@ def pollBackupJob():
     hostUuid = request.args.get("uuid", "")
     completionPercent = zfsHandler.pollBackupJob(hostUuid)
     host = zfsHandler.getBackupHostById(hostUuid)
+    pool = structReporter.getPool(host.poolId)
     if completionPercent == "Fail" or completionPercent == "Lost":
         # Send failure toast
         logging.error("Backup job failed")
         return render_template("/templates/statusComponents/jobProgressBar.html",
                            backupHost=host,
                            percentComplete="Done",
-                           hostUuid=hostUuid, curPool=host.pool)
+                           hostUuid=hostUuid, curPool=pool)
     return render_template("/templates/statusComponents/jobProgressBar.html",
                            backupHost=host,
                            percentComplete=completionPercent,
-                           hostUuid=hostUuid, curPool=host.pool)
+                           hostUuid=hostUuid, curPool=pool)
 
 @app.route("/CancelBackupJob")
 def cancelBackupJob():
@@ -365,7 +444,9 @@ def cancelBackupJob():
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
     reqType = request.args.get("type", "")
     hostUuid = request.args.get("uuid", "")
     fromSnap = request.form.get("fromSnap", "")
@@ -382,16 +463,11 @@ def backupsSudoModal():
     swapTarget = ""
     redType = ""
     if reqType == "sendSnap":
-        completionUrl = "/SendHostSnapshot?pool=" + selectedPool #?uuid=" + hostUuid + "&snap=" + snapshot + "&incremental=" + incremental + "&pool=" + selectedPool
+        completionUrl = "/SendHostSnapshot?poolId=" + poolId
         commandStatement = "send snapshot " + snapshot
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
         swapTarget="#poolBackups"
         redType = "htmx"
-    elif reqType == "downloadSnap":
-        completionUrl = "/downloadBackupFile"#?pool=" + selectedPool + "&fromSnap=" + fromSnap + "&snap=" + snapshot
-        commandStatement = "download snapshot " + snapshot
-        warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
-        redType = "download"
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
@@ -399,70 +475,66 @@ def backupsSudoModal():
                            uuid=hostUuid,
                            snap=snapshot,
                            incremental=incremental,
-                           pool=selectedPool,
+                           poolId=poolId,
                            fromSnap=fromSnap,
                            warningMsg=warningMsg,
                            sudoSwapTarget=swapTarget,
                            type=redType,
                            pubKey=passwordHandler.getPublicKeyPEM())
-    
-@app.route("/downloadBackupFile", methods = ['POST'])
-def downloadBackupFile():
-    selectedPool = request.json["pool"]
-    snapshot = request.json["snap"]
-    fromSnap = request.json["fromSnap"]
-    cryptPass = request.json["cryptPass"]
-    password = passwordHandler.decrypt(cryptPass)
-    backupProc = zfsHandler.sendSnapToStream(selectedPool, snapshot, fromSnap, password)
-    def generateBackupStream():
-        for line in backupProc.stdout:
-            yield line
-    return app.response_class(generateBackupStream(), mimetype='application/gzip')
-
 
 
 @app.route("/ChronoBrowser")
 def chronoBrowser():
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", pool=selectedPool)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId)
 
 @app.route("/PoolChronoBrowser")
 def poolChronoBrowser():
-    selectedPool = request.args.get("pool", zfsHandler.getDefaultPool())
-    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=selectedPool,
-                           poolNames=zfsHandler.getStorageStatus().keys(), toast=None)
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=pool,
+                           allPools=structReporter.getPools(), toast=None)
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
-    zfsHandler.updateStorageStatus(False)
+    updateAndRefresh(True)
     return poolChronoBrowser()
 
 @app.route("/SnapshotBrowser", methods = ["POST"])
 def snapshotBrowser():
-    selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
-    storageStatus = zfsHandler.getStorageStatus()
-    snapshots = storageStatus[selectedPool].snapshots
-    return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=selectedPool,
+    poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    snapshots = structReporter.getSnapshots(poolId)
+    return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=pool,
                            snapshots=snapshots)
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
 def chronoFileBrowser():
-    selectedPool = request.form.get("pool", zfsHandler.getDefaultPool())
+    poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
     leftSnap = request.form.get("leftSnap", "")
     rightSnap = request.form.get("rightSnap", "")
     currentDir = request.form.get("currentDir")
 
     lSnapName = leftSnap.split('@')[1] if '@' in leftSnap else "Current"
-    leftSnapDir = zfsHandler.getDirInSnapshot(selectedPool, leftSnap, currentDir)
+    leftSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, leftSnap, currentDir)
     rSnapName = rightSnap.split('@')[1] if '@' in rightSnap else "Current"
-    rightSnapDir = zfsHandler.getDirInSnapshot(selectedPool, rightSnap, currentDir)
+    rightSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, rightSnap, currentDir)
     
     leftDirInfo, leftFileInfo = SysInterface.getDirContents(leftSnapDir)
     rightDirInfo, rightFileInfo = SysInterface.getDirContents(rightSnapDir)
     dirs, files = SysInterface.compareDirAndFiles(leftDirInfo, rightDirInfo, leftFileInfo, rightFileInfo)
 
     return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
-                           currentDirectory=currentDir, pool=selectedPool, leftSnap=leftSnap, lSnapName=lSnapName,
+                           currentDirectory=currentDir, pool=pool, leftSnap=leftSnap, lSnapName=lSnapName,
                            rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
 
 

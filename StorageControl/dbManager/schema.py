@@ -1,0 +1,76 @@
+from dataclasses import dataclass
+
+@dataclass
+class ZpoolStatusEvent:
+    poolGuid: str
+    device: str
+    state: str
+    readErrors: int
+    writeErrors: int
+    checksumErrors: int
+    timestamp: float
+
+@dataclass
+class ZFSPool:
+    guid: str
+    name: str
+    mountpoint: str
+    creationTime: float
+    hostid: str
+
+@dataclass
+class ZFSVirtualDevice:
+    guid: str
+    name: str
+    type: str
+    ashift: int
+    isLog: int
+    poolGuid: str
+
+@dataclass
+class ZFSPhysicalDevice:
+    guid: str
+    name: str
+    devName: str
+    vdevGuid: str
+    poolGuid: str
+
+@dataclass
+class ZpoolUsageEvent:
+    poolGuid: str
+    size: float
+    used: float
+    avail: float
+    refer: float
+    timestamp: float
+
+@dataclass
+class ZpoolSnapshot:
+    guid: str
+    name: str
+    poolGuid: str
+    origin: str
+    creationTime: float
+    refer: float
+    used: float
+
+@dataclass
+class ZpoolClone:
+    guid: str
+    name: str
+    poolGuid: str
+    origin: str
+    mount: str
+    creationTime: float
+    refer: float
+    used: float
+
+@dataclass
+class DirectoryTreeNode:
+    poolGuid: str
+    name: str
+    timeMod: float
+    depth: int
+    size: float
+    children: int
+    isFile: int

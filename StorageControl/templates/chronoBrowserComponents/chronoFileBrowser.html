@@ -194,7 +194,7 @@
         function loadDir(dir) {
             var e = new CustomEvent("changeDir", { bubbles: true, detail: dir });
             document.getElementById("chronoFileBrowser").dispatchEvent(e);
-            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoFileBrowser', swap: 'outerHTML', values: { currentDir: dir, pool: '{{pool}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
+            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoFileBrowser', swap: 'outerHTML', values: { currentDir: dir, poolId: '{{pool.guid}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
         }
     </script>
 </div>

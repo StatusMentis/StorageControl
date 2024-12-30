@@ -4,7 +4,7 @@
         <div class="d-inline-block ms-auto">
             <button id="updateButton"
                 class="btn btn-secondary"
-                hx-get="/UpdatedBackups?pool={{curPool}}"
+                hx-get="/UpdatedBackups?poolId={{curPool.guid}}"
                 hx-target="#poolBackups"
                 hx-swap="outerHTML">
                 Update
@@ -23,11 +23,11 @@
                 Pool
                 </button>
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in poolNames %}
-                        {% if curPool == pool %}
-                            <li><a class="dropdown-item active" href="/Backups?pool={{pool}}">{{pool}}</a></li>
+                    {% for pool in allPools %}
+                        {% if curPool.guid == pool.guid %}
+                            <li><a class="dropdown-item active" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" href="/Backups?pool={{pool}}">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>
@@ -57,7 +57,7 @@
     {% endif %}
 
 
-    <h4 style="text-align:center">Backup Hosts for {{curPool}}</h4>
+    <h4 style="text-align:center">Backup Hosts for {{curPool.name}}</h4>
 
     <div class="mt-4" style="border: 1px solid black; border-radius: 5px; padding: 1%">
         <div class="d-flex align-items-center">
@@ -74,7 +74,7 @@
                 style="max-width:35%; white-space: nowrap; overflow:hidden; text-overflow:ellipsis">Browse</button>
             <div class="d-inline-block ms-auto">
                 <button class="btn btn-outline-success" type="button"
-                    hx-post="/AddBackupHost?pool={{curPool}}" hx-target="#poolBackups" hx-swap="outerHTML"
+                    hx-post="/AddBackupHost?poolId={{curPool.guid}}" hx-target="#poolBackups" hx-swap="outerHTML"
                     hx-vals="js:{type: document.getElementById(&quot;newHostTypeDropdown&quot;).value, 
                     location: document.getElementById(&quot;locationInput&quot;).value,
                     fileLocation: document.getElementById(&quot;dirSelectBtn&quot;).textContent || document.getElementById(&quot;dirSelectBtn&quot;).innerText,
@@ -135,7 +135,7 @@
     </div>
 
     {% for backupHost in backupHosts %}
-        {% if backupHost.pool == curPool %}
+        {% if backupHost.poolId == curPool.guid %}
             <div class="mt-3" style="border: 1px solid black; border-radius: 5px; padding: 1%">
                 <div class="d-flex align-items-center">
                     <div class="d-inline-block">
@@ -149,7 +149,7 @@
                     </div>
                     <div class="d-inline-block ms-auto">
                         <button class="btn btn-outline-danger" type="button"
-                                hx-post="/RemoveHost?pool={{curPool}}" hx-target="#poolBackups"
+                                hx-post="/RemoveHost?poolId={{curPool.guid}}" hx-target="#poolBackups"
                                 hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
                     </div>
                 </div>
@@ -234,7 +234,7 @@
                                     </div>
                                     <div>
                                         <button class="btn btn-secondary" type="button"
-                                            hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&pool={{curPool}}"
+                                            hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
                                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
                                             hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
                                             snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">

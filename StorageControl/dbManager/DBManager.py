@@ -1,0 +1,82 @@
+from abc import ABC, abstractmethod
+from typing import List, Tuple
+
+import dbManager.schema as schema
+
+class DBManager(ABC):
+
+    @abstractmethod
+    def initializePools(self):
+        pass
+
+    @abstractmethod
+    def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
+        pass
+
+    @abstractmethod
+    def readPoolInfo(self) -> List[schema.ZFSPool]:
+        pass
+
+    @abstractmethod
+    def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice], poolGuid: str):
+        pass
+
+    @abstractmethod
+    def readDeviceTables(self, poolGuid: str) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
+        pass
+    
+    @abstractmethod
+    def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
+        pass
+
+    @abstractmethod
+    def readSnapshotTable(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
+        pass
+
+    @abstractmethod
+    def writeCloneTable(self, clones: List[schema.ZpoolClone], poolGuid: str):
+        pass
+
+    @abstractmethod
+    def readCloneTable(self, poolGuid: str) -> List[schema.ZpoolClone]:
+        pass
+
+    @abstractmethod
+    def writeDirTable(self, paths: List[schema.DirectoryTreeNode], poolGuid: str):
+        pass
+
+    @abstractmethod
+    def readDirTable(self, poolGuid: str, depth: int) -> List[schema.DirectoryTreeNode]:
+        pass
+
+    @abstractmethod
+    def initializeUsageTable(self):
+        pass
+
+    @abstractmethod
+    def writeUsageEvents(self, usages: List[schema.ZpoolUsageEvent]):
+        pass
+
+    @abstractmethod
+    def readUsageEvents(self, poolGuid: str) -> List[schema.ZpoolUsageEvent]:
+        pass
+
+    @abstractmethod
+    def cleanUsageTable(self, minTimestamp: float):
+        pass
+
+    @abstractmethod
+    def initializeStatusHistory(self):
+        pass
+
+    @abstractmethod
+    def writeStatusEvents(self, history: List[schema.ZpoolStatusEvent]):
+        pass
+
+    @abstractmethod
+    def readStatusEvents(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
+        pass
+
+    @abstractmethod
+    def cleanStaleStatusHistory(self, minTimestamp: float):
+        pass

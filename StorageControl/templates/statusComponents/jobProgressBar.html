@@ -5,6 +5,6 @@ Sending snapshot "{{backupHost.inProgressSnap}}": {{percentComplete}}%<br>
 <div hx-get="/PollBackupJob?uuid={{hostUuid}}" hx-target="#backupProgressIndicator-{{hostUuid}}" hx-swap="innerHTML" hx-trigger="every 1s"></div>
 {% else %}
 <script>
-    htmx.ajax('GET', '/PoolBackups?pool={{curPool}}', {target:'#poolBackups', swap:'outerHTML'});
+    htmx.ajax('GET', '/PoolBackups?poolId={{curPool.guid}}', {target:'#poolBackups', swap:'outerHTML'});
 </script>
 {% endif %}

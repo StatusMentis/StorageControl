@@ -4,7 +4,7 @@
         <div class="d-inline-block ms-auto">
             <button id="updateButton"
                 class="btn btn-secondary"
-                hx-get="/UpdatedChronoBrowser?pool={{curPool}}"
+                hx-get="/UpdatedChronoBrowser?poolId={{curPool.guid}}"
                 hx-target="#chronoBrowser"
                 hx-swap="outerHTML">
                 Update
@@ -23,11 +23,11 @@
                 Pool
                 </button>
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in poolNames %}
-                        {% if curPool == pool %}
-                            <li><a class="dropdown-item active" href="/ChronoBrowser?pool={{pool}}">{{pool}}</a></li>
+                    {% for pool in allPools %}
+                        {% if curPool.guid == pool.guid %}
+                            <li><a class="dropdown-item active" href="/ChronoBrowser?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% else %}
-                            <li><a class="dropdown-item" href="/ChronoBrowser?pool={{pool}}">{{pool}}</a></li>
+                            <li><a class="dropdown-item" href="/ChronoBrowser?poolId={{pool.guid}}">{{pool.name}}</a></li>
                         {% endif %}
                     {% endfor %}
                 </ul>
@@ -55,7 +55,7 @@
         </div>
     {% endif %}
 
-    <div id="snapshotBrowser" hx-post="/SnapshotBrowser" hx-trigger="load" hx-swap="innerHTML" hx-vals="js:{format:'table', pool: '{{curPool}}'}"></div>
+    <div id="snapshotBrowser" hx-post="/SnapshotBrowser" hx-trigger="load" hx-swap="innerHTML" hx-vals="js:{format:'table', poolId: '{{curPool.guid}}'}"></div>
 
     <div id="dualBrowser"></div>
 
@@ -84,7 +84,7 @@
 
         function loadBrowser(directory) {
             htmx.ajax('POST', '/ChronoFileBrowser', {target:"#dualBrowser", swap:'innerHTML', values:
-                {pool: '{{curPool}}', leftSnap: leftSnapName, rightSnap: rightSnapName, currentDir: directory}});
+                {poolId: '{{curPool.guid}}', leftSnap: leftSnapName, rightSnap: rightSnapName, currentDir: directory}});
         }
         loadBrowser("/");
     </script>

@@ -1,6 +1,6 @@
 
 
-<h4 style="text-align:center">Snapshots of {{curPool}}</h4>
+<h4 style="text-align:center">Snapshots of {{curPool.name}}</h4>
 <div class="table-container mb-4" style="max-height: 30vh; overflow-y: scroll; border: rgb(179, 179, 179) 1px; border-style: solid none">
     <table class="table table-striped table-bordered">
         <thead class="table-dark" style="position: sticky; top:0;">
@@ -41,14 +41,14 @@
             {% for snap in snapshots %}
                 <tr>
                     <th scope="row">{{snap.name}}</th>
-                    <td>{{snap.creationTime}}</td>
+                    <td>{{toTimeString(snap.creationTime)}}</td>
                     {% if snap.origin == "" %}
                         <td>/</td>
                     {% else %}
                         <td>{{snap.origin}}</td>
                     {% endif %}
-                    <td>{{snap.usedStr}}</td>
-                    <td>{{snap.referStr}}</td>
+                    <td>{{toSizeString(snap.used)}}</td>
+                    <td>{{toSizeString(snap.refer)}}</td>
                     <td>
                         <input type="radio" class="btn-check left-grp" name="leftSnapSelect" id="{{snap.name}}-l" value="{{snap.name}}" autocomplete="off">
                         <label class="btn btn-outline-secondary" id="{{snap.name}}-lSelBtn" for="{{snap.name}}-l">Left</label>
@@ -56,12 +56,12 @@
                         <label class="btn btn-outline-secondary" id="{{snap.name}}-rSelBtn" for="{{snap.name}}-r">Right</label>
                         <script>
                             var lSelBtn = document.getElementById("{{snap.name}}-lSelBtn").addEventListener("click", () => {
-                                var e = new CustomEvent("left-snap-select", {bubbles: true, detail: '{{curPool}}{{snap.origin}}@{{snap.name}}'});
+                                var e = new CustomEvent("left-snap-select", {bubbles: true, detail: '{{curPool.name}}{{snap.origin}}@{{snap.name}}'});
                                 document.getElementById("{{snap.name}}-lSelBtn").dispatchEvent(e);
                             });
 
                             var lSelBtn = document.getElementById("{{snap.name}}-rSelBtn").addEventListener("click", () => {
-                                var e = new CustomEvent("right-snap-select", {bubbles: true, detail: '{{curPool}}{{snap.origin}}@{{snap.name}}'});
+                                var e = new CustomEvent("right-snap-select", {bubbles: true, detail: '{{curPool.name}}{{snap.origin}}@{{snap.name}}'});
                                 document.getElementById("{{snap.name}}-rSelBtn").dispatchEvent(e);
                             });
                         </script>
