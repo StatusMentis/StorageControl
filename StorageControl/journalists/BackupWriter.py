@@ -21,7 +21,6 @@ class BackupWriter:
         self.dbm.writeBackupHost(host)
         self.updateHostAvailability([host.poolGuid])
 
-    # TODO: Add to status updater
     def updateHostAvailability(self, poolIds: List[str]):
         for pool in poolIds:
             for host in self.dbm.getPoolBackupHosts(pool):
@@ -34,10 +33,10 @@ class BackupWriter:
                 adapter: HostAdapter = HostAdapter.getAdapter(host, self.dbm.readPoolSnapshots(host.poolGuid))
                 adapter.build()
                 if not adapter.getIsAvailable():
-                    self.dbm.updateHostAvailability(host.uuid, host.latestSnapId, 0, adapter.getStatusMsg)
+                    self.dbm.updateHostAvailability(host.uuid, host.latestSnapId, 0, adapter.getStatusMsg())
                     return
                 
-                self.dbm.updateHostAvailability(host.uuid, adapter.getLatestSnap, 1, adapter.getStatusMsg())
+                self.dbm.updateHostAvailability(host.uuid, adapter.getLatestSnap().guid, 1, adapter.getStatusMsg())
         
 
     def removeHostById(self, hostId: str) -> bool:

@@ -45,11 +45,11 @@ class DirectoryHostAdapter(HostAdapter):
         self.buildIsAvailable()
         self.buildLatestSnap()
 
-    def getIsAvailable(self):
+    def getIsAvailable(self) -> bool:
         return self.available
     
-    def getStatusMsg(self):
+    def getStatusMsg(self) -> str:
         return self.statusMsg
     
-    def getLatestSnap(self):
+    def getLatestSnap(self) -> schema.ZpoolSnapshot:
         return self.latestCommonSnap

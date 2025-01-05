@@ -118,7 +118,7 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def updateHostAvailability(self, hostUuid: str, lastSnap: str, available: int):
+    def updateHostAvailability(self, hostUuid: str, lastSnap: str, available: int, statusMsg: str):
         pass
 
     @abstractmethod

@@ -65,7 +65,7 @@ class BackupManager:
 
     def getInProgressSnap(self, hostUuid: str) -> str:
         job: schema.BackupProcess = self.backupReporter.getBackupProcByHostId(hostUuid)
-        return job.toSnapId
+        return self.structReporter.getSnapshotById(job.toSnapId).name
 
     def pollBackupJob(self, hostUuid: str) -> Tuple[str, str]:
         job = self.backupReporter.getBackupProcByHostId(hostUuid)
@@ -85,13 +85,15 @@ class BackupManager:
         if existingProc != None:
             return "Backup already in progress"
         
+        toSnapId = self.structReporter.getSnapshotByName(targetHost.poolGuid, snapName)
         latestSnap = self.structReporter.getSnapshotById(targetHost.latestSnapId)
         incrementalFromSnapName = "" if not incremental else latestSnap.name
+        incrementalFromSnapId = "" if not incremental else latestSnap.guid
         jobUuid = str(uuid.uuid4())
         poolName = self.structReporter.getPool(targetHost.poolGuid).name
         size = BackupDaemon.getSendSize(poolName, incrementalFromSnapName, snapName)
 
-        self.backupWriter.createBackupProcess(schema.BackupProcess(jobUuid, hostUuid, targetHost.poolGuid, "", incrementalFromSnapName, snapName, size, 0, datetime.now().timestamp(), 0, 0))
+        self.backupWriter.createBackupProcess(schema.BackupProcess(jobUuid, hostUuid, targetHost.poolGuid, "", incrementalFromSnapId, toSnapId, size, 0, datetime.now().timestamp(), 0, 0))
 
         if targetHost.type == "ZFS":
             subprocess.Popen(['StorageControlBackup', jobUuid, poolName, snapName, incrementalFromSnapName,

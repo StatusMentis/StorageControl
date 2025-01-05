@@ -18,13 +18,13 @@ class HostAdapter:
         pass
 
     @abstractmethod
-    def getIsAvailable(self):
+    def getIsAvailable(self) -> bool:
         pass
 
     @abstractmethod
-    def getStatusMsg(self):
+    def getStatusMsg(self) -> str:
         pass
 
     @abstractmethod
-    def getLatestSnap(self):
+    def getLatestSnap(self) -> schema.ZpoolSnapshot:
         pass
