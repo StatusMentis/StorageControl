@@ -93,21 +93,25 @@
 
 
     <script>
-        var upBtn = document.getElementById("upDirBtn");
-        var openBtn = document.getElementById("openFileLoc")
+        document.body.addEventListener('htmx:afterSettle', () => {
+            var upBtn = document.getElementById("upDirBtn");
+            var openBtn = document.getElementById("openFileLoc")
 
-        upBtn.addEventListener("click", goUpDir);
-        openBtn.addEventListener("click", loadSelDir);
-        var dirSelGrps = document.querySelectorAll(".dir-grp");
-        for (var i = 0; i < dirSelGrps.length; i++) {
-            dirSelGrps[i].addEventListener("change", updateSelDir);
-        }
-        var dirSelBtns = document.querySelectorAll(".dir-btn");
-        for (var i = 0; i < dirSelBtns.length; i++) {
-            dirSelBtns[i].addEventListener("dblclick", loadSelDir);
-        }
-        var dirSel
-        document.getElementById("chronoFileBrowser").addEventListener("click", clearSelDir);
+            upBtn.addEventListener("click", goUpDir);
+            openBtn.addEventListener("click", loadSelDir);
+            var dirSelGrps = document.querySelectorAll(".dir-grp");
+            for (var i = 0; i < dirSelGrps.length; i++) {
+                dirSelGrps[i].addEventListener("change", updateSelDir);
+            }
+            var dirSelBtns = document.querySelectorAll(".dir-btn");
+            for (var i = 0; i < dirSelBtns.length; i++) {
+                dirSelBtns[i].addEventListener("dblclick", loadSelDir);
+            }
+            var dirSel
+            document.getElementById("chronoFileBrowser").addEventListener("click", clearSelDir);
+            updateSelDir();
+        });
+        
 
         function getSelectedLoc() {
             const currentDir = "{{currentDirectory}}";
@@ -155,7 +159,6 @@
                 document.getElementById("path-preview").textContent = "/" + selectedFileBtn.value;
             }
         }
-        updateSelDir();
 
         function setSelectionReadable(isReadable) {
             document.getElementById("openFileLoc").disabled = !isReadable;
