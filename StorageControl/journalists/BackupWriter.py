@@ -17,15 +17,15 @@ class BackupWriter:
                       destUser: str, destPool: str, fileFormat: str):
         hostUuid = str(uuid.uuid4())
         # Scan for availability and last snap
-        host = schema.BackupHost(hostUuid, poolId, type, location, "", "", destUser, destPool, fileFormat, 0, "")
-        self.dbm.writeBackupHost(host)
+        host = schema.BackupHost(hostUuid, poolId, type, location, 0, "", destUser, destPool, fileFormat, 0, "")
+        self.dbm.createBackupHost(host)
         self.updateHostAvailability([host.poolGuid])
 
     def updateHostAvailability(self, poolIds: List[str]):
         for pool in poolIds:
             for host in self.dbm.getPoolBackupHosts(pool):
-                backupJob = self.dbm.getProcessesByHostId(host.uuid)
-                if len(backupJob > 0):
+                backupJobs = self.dbm.getProcessesByHostId(host.uuid)
+                if len(backupJobs) > 0:
                     # If backup is running, don't update, but set available
                     self.dbm.updateHostAvailability(host.uuid, host.latestSnapId, 1, "Backup in progress")
                     return
@@ -35,8 +35,8 @@ class BackupWriter:
                 if not adapter.getIsAvailable():
                     self.dbm.updateHostAvailability(host.uuid, host.latestSnapId, 0, adapter.getStatusMsg())
                     return
-                
-                self.dbm.updateHostAvailability(host.uuid, adapter.getLatestSnap().guid, 1, adapter.getStatusMsg())
+                latestSnap = adapter.getLatestSnap()
+                self.dbm.updateHostAvailability(host.uuid, "" if latestSnap == None else adapter.getLatestSnap().guid, 1, adapter.getStatusMsg())
         
 
     def removeHostById(self, hostId: str) -> bool:
@@ -63,7 +63,7 @@ class BackupWriter:
         lines = []
         with open(pidPath) as f:
             lines = f.readlines()
-        self.dbm.writeBackupProcessPid(''.join(lines).strip())
+        self.dbm.writeBackupProcessPid(processId, ''.join(lines).strip())
         return True
 
     def writeProcessStatus(self, processId: str, completionPerc: float, updateTime: float, status: int, statusMsg: str):

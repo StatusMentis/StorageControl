@@ -135,123 +135,121 @@
     </div>
 
     {% for backupHost in backupHosts %}
-        {% if backupHost.poolId == curPool.guid %}
-            <div class="mt-3" style="border: 1px solid black; border-radius: 5px; padding: 1%">
-                <div class="d-flex align-items-center">
-                    <div class="d-inline-block">
-                        <span style="font-weight: bold; font-size: larger">{{backupHost.type}} at {{backupHost.location}}</span>
-                        <br>
-                        {% if backupHost.lastAccess|length == 0 %}
-                            <span style="font-style: italic">No Previous Backups</span>
-                        {% else %}
-                            <span style="font-style: italic">Last backed up: {{backupHost.lastAccess}}</span>
-                        {% endif %}
-                    </div>
-                    <div class="d-inline-block ms-auto">
-                        <button class="btn btn-outline-danger" type="button"
-                                hx-post="/RemoveHost?poolId={{curPool.guid}}" hx-target="#poolBackups"
-                                hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
-                    </div>
+        <div class="mt-3" style="border: 1px solid black; border-radius: 5px; padding: 1%">
+            <div class="d-flex align-items-center">
+                <div class="d-inline-block">
+                    <span style="font-weight: bold; font-size: larger">{{backupHost.type}} at {{backupHost.location}}</span>
+                    <br>
+                    {% if backupHost.lastAccess < 10.0 %}
+                        <span style="font-style: italic">No Previous Backups</span>
+                    {% else %}
+                        <span style="font-style: italic">Last backed up: {{backupHost.lastAccess}}</span>
+                    {% endif %}
                 </div>
-                <hr>
-                
-                {% if backupHost.available %}
-                <div class="d-flex">
-                    <div>
-                        {% if backupHost.type == "ZFS" %}
-                            <span>Dataset: {{backupHost.destPool}}</span><br>
-                            <span>User: {{backupHost.destUser}}</span>
-                        {% else %}
-                            <span>File format: {{backupHost.fileFormat}}</span>
-                        {% endif %}
-                    </div>
-                
-                    <div class="ms-auto">
-                        {% if backupHost.inProgressUuid|length > 0 %}
-                            <div id="backupProgressIndicator-{{backupHost.uuid}}">
-                                <script>
-                                    htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
-                                </script>
-                            </div>
-                        {% else %}
-                            <div>
-                                {% if backupHost.lastSnap|length == 0 %}
-                                    <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" disabled>
-                                    <label class="form-check-label" for="incrementalCheck">No Prior Snapshot</label>
-                                {% else %}
-                                    <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" checked>
-                                    <label class="form-check-label" for="incrementalCheck">Increment: {{backupHost.lastSnap}}</label>
-                                {% endif %}
-                            </div>
-                            {% if backupHost.newerSnaps|length == 0 %}
-                                <div class="d-flex justify-content-end">
-                                    <div>
-                                        <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select" disabled>
-                                                <option value="None">No newer snapshots</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <button class="btn btn-secondary" type="button" disabled>Send</button>
-                                    </div>
-                                </div>
+                <div class="d-inline-block ms-auto">
+                    <button class="btn btn-outline-danger" type="button"
+                            hx-post="/RemoveHost?poolId={{curPool.guid}}" hx-target="#poolBackups"
+                            hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
+                </div>
+            </div>
+            <hr>
+            
+            {% if backupHost.available %}
+            <div class="d-flex">
+                <div>
+                    {% if backupHost.type == "ZFS" %}
+                        <span>Dataset: {{backupHost.destPool}}</span><br>
+                        <span>User: {{backupHost.destUser}}</span>
+                    {% else %}
+                        <span>File format: {{backupHost.fileFormat}}</span>
+                    {% endif %}
+                </div>
+            
+                <div class="ms-auto">
+                    {% if backupHost.inProgressUuid|length > 0 %}
+                        <div id="backupProgressIndicator-{{backupHost.uuid}}">
+                            <script>
+                                htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
+                            </script>
+                        </div>
+                    {% else %}
+                        <div>
+                            {% if backupHost.lastSnap|length == 0 %}
+                                <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" disabled>
+                                <label class="form-check-label" for="incrementalCheck">No Prior Snapshot</label>
                             {% else %}
-                                <div class="d-flex justify-content-end">
-                                    <div>
-                                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select" style="display: none">
-                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
-                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                            {% endfor %}
-                                        </select>
-                                        <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
-                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.incremSnapSizes) %}
-                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                            {% endfor %}
-                                        </select>
+                                <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" checked>
+                                <label class="form-check-label" for="incrementalCheck">Increment: {{backupHost.lastSnap}}</label>
+                            {% endif %}
+                        </div>
+                        {% if backupHost.newerSnaps|length == 0 %}
+                            <div class="d-flex justify-content-end">
+                                <div>
+                                    <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select" disabled>
+                                            <option value="None">No newer snapshots</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <button class="btn btn-secondary" type="button" disabled>Send</button>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="d-flex justify-content-end">
+                                <div>
+                                    <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select" style="display: none">
+                                        {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
+                                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                                        {% endfor %}
+                                    </select>
+                                    <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
+                                        {% for snap, size in zip(backupHost.newerSnaps, backupHost.incremSnapSizes) %}
+                                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                                        {% endfor %}
+                                    </select>
 
-                                        <script>
-                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").addEventListener('change', function() {
-                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").value = this.value
-                                            })
-                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").addEventListener('change', function() {
-                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").value = this.value
-                                            })
-                                    
-                                            document.getElementById("incrementalCheck-{{backupHost.uuid}}").addEventListener('change', function(){
-                                                if (this.checked) {
-                                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'block'
-                                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'none'
-                                                } else {
-                                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
-                                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
-                                                }
-                                            })
-
-                                            if (document.getElementById("incrementalCheck-{{backupHost.uuid}}").disabled) {
+                                    <script>
+                                        document.getElementById("newerSnaps-full-{{backupHost.uuid}}").addEventListener('change', function() {
+                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").value = this.value
+                                        })
+                                        document.getElementById("newerSnaps-{{backupHost.uuid}}").addEventListener('change', function() {
+                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").value = this.value
+                                        })
+                                
+                                        document.getElementById("incrementalCheck-{{backupHost.uuid}}").addEventListener('change', function(){
+                                            if (this.checked) {
+                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'block'
+                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'none'
+                                            } else {
                                                 document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
                                                 document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
                                             }
-                                        </script>
-                                    </div>
-                                    <div>
-                                        <button class="btn btn-secondary" type="button"
-                                            hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
-                                            hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
-                                            hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
-                                            snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">
-                                            Send
-                                        </button>
-                                    </div>
+                                        })
+
+                                        if (document.getElementById("incrementalCheck-{{backupHost.uuid}}").disabled) {
+                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
+                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
+                                        }
+                                    </script>
                                 </div>
-                            {% endif %}
+                                <div>
+                                    <button class="btn btn-secondary" type="button"
+                                        hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
+                                        hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
+                                        hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
+                                        snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">
+                                        Send
+                                    </button>
+                                </div>
+                            </div>
                         {% endif %}
-                    </div>
+                    {% endif %}
                 </div>
-                {% else %}
-                <div class="d-flex">
-                    <span style="font-weight:bold">Host is currently unreachable. {{backupHost.statusMsg}}</span>
-                </div>
-                {% endif %}
             </div>
-        {% endif %}
+            {% else %}
+            <div class="d-flex">
+                <span style="font-weight:bold">Host is currently unreachable. {{backupHost.statusMsg}}</span>
+            </div>
+            {% endif %}
+        </div>
     {% endfor %}
 </div>

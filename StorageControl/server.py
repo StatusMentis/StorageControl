@@ -5,7 +5,9 @@ import os
 from dbManager.DBManager import DBManager
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
+from journalists.BackupWriter import BackupWriter
 from journalists.Util import toTimeString, toSizeString
+from reporters.backupReporter import BackupReporter
 from reporters.contentsReporter import ContentsReporter
 from reporters.structureReporter import StructureReporter
 from reporters.statusReporter import StatusReporter
@@ -22,7 +24,7 @@ dbm: DBManager = SysInterface.getDBManager()
 structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
-backupHandler: BackupManager = BackupManager(SysInterface.getWorkspace(), structReporter)
+backupHandler: BackupManager = BackupManager(BackupReporter(dbm, timedelta(seconds=10).total_seconds()), structReporter, BackupWriter(dbm))
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
@@ -341,7 +343,7 @@ def poolBackups():
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
-                            allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(),
+                            allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
                             toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
@@ -350,7 +352,7 @@ def poolBackupsWithToast(toastCause: str, toastMsg: str):
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
-                           allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(),
+                           allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
                            toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
@@ -381,12 +383,11 @@ def addBackupHost():
     if hostType == "ZFS" and '/' not in hostDestPool:
         return poolBackupsWithToast("Failed Adding Host",
             "Target dataset is invalid. Must target a new dataset within an existing pool. E.g. ExistingPool/NewDataset")
-    if backupHandler.similarHostExists(hostType, hostLoc, hostDestPool):
+    if backupHandler.similarHostExists(poolId, hostType, hostLoc, hostDestPool):
         return poolBackupsWithToast("Failed Adding Host",
             "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")
     
-    backupHandler.addBackupHost(poolId, hostType, hostLoc, hostType == "ZFS",
-                             hostDestUser, hostDestPool, hostFileFormat)
+    backupHandler.addBackupHost(poolId, hostType, hostLoc, hostDestUser, hostDestPool, hostFileFormat)
     updateAndRefresh(False)
     return poolBackups()
 
@@ -400,6 +401,9 @@ def removeBackup():
 
 @app.route("/SendHostSnapshot", methods = ['POST'])
 def sendHostSnapshot():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
     hostUuid = request.form.get("uuid", "")
     snapshot = request.form.get("snap", "")
     incremental = request.form.get("incremental", None) == 'true'
@@ -411,7 +415,7 @@ def sendHostSnapshot():
     if len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
         return poolBackupsWithToast("Failed Sending Snapshot", "Failed to read host, snapshot, or incremental checkbox")
     
-    errMsg = backupHandler.sendSnapToHost(hostUuid, snapshot, incremental, password)
+    errMsg = backupHandler.sendSnapToHost(poolId, hostUuid, snapshot, incremental, password)
     if errMsg != None:
         return poolBackupsWithToast("Failed Sending Snapshot", errMsg)
     updateAndRefresh(False)
@@ -422,15 +426,13 @@ def pollBackupJob():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    hostUuid = request.args.get("uuid", "")
 
     inProgressSnap = backupHandler.getInProgressSnap(hostUuid)
-        
-    hostUuid = request.args.get("uuid", "")
     status, completionPercent = backupHandler.pollBackupJob(hostUuid)
     pool = structReporter.getPool(poolId)
     if status == "FAIL":
         # TODO: Send failure toast
-        logging.error("Backup job failed")
         return render_template("/templates/statusComponents/jobProgressBar.html",
                            percentComplete="Done", inProgressSnap=inProgressSnap,
                            hostUuid=hostUuid, curPool=pool)

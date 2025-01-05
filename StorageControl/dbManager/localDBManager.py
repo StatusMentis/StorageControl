@@ -24,6 +24,8 @@ class LocalDBManager(DBManager):
         self.initializeUsageTable()
         self.initializeSnapshotTable()
         self.initializeCloneTable()
+        self.initializeBackupHostTable()
+        self.initializeBackupProcessTable()
 
 
     
@@ -114,9 +116,9 @@ class LocalDBManager(DBManager):
         snap = None
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT * FROM " + self.SNAP_TABLE + " WHERE guid = ?", (snapId,))
-                if len(res) > 0:
-                    snap = schema.ZpoolSnapshot(*res[0])
+                row = cursor.execute("SELECT * FROM " + self.SNAP_TABLE + " WHERE guid = ?", (snapId,)).fetchone()
+                if row:
+                    snap = schema.ZpoolSnapshot(*row)
         return snap
 
     # Clone Table
@@ -148,9 +150,9 @@ class LocalDBManager(DBManager):
         clone = None
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT * FROM " + self.CLONE_TABLE + " WHERE guid = ?", (cloneId,))
-                if len(res) > 0:
-                    clone = schema.ZpoolClone(*res[0])
+                row = cursor.execute("SELECT * FROM " + self.CLONE_TABLE + " WHERE guid = ?", (cloneId,)).fetchone()
+                if row:
+                    clone = schema.ZpoolClone(*row)
         return clone
 
 
@@ -253,7 +255,7 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 # TODO: Doesn't work. Overwrites updates to last access
                 cursor.execute("DELETE FROM " + self.BACKUP_HOST_TABLE + " WHERE hostUuid = ?", (host.uuid,))
-                cursor.execute("INSERT INTO " + self.BACKUP_HOST_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (host.uuid, host.poolGuid, host.type, host.location, host.lastAccess, host.latestSnapId, host.destUser, host.destPool, host.fileFormat, host.available, host.statusMsg))
+                cursor.execute("INSERT INTO " + self.BACKUP_HOST_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (host.uuid, host.poolGuid, host.type, host.location, host.lastAccess, host.latestSnapId, host.destUser, host.destPool, host.fileFormat, host.available, host.statusMsg))
             connection.commit()
 
     def removeBackupHostById(self, hostUuid: str):
@@ -280,7 +282,7 @@ class LocalDBManager(DBManager):
     def updateHostAvailability(self, hostUuid: str, lastSnap: str, available: int, statusMsg: str):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("UPDATE " + self.BACKUP_HOST_TABLE + " SET lastSnapGuid = ?, available = ? statusMsg = ? WHERE hostUuid = ?", (lastSnap, available, statusMsg, hostUuid))
+                cursor.execute("UPDATE " + self.BACKUP_HOST_TABLE + " SET lastSnapGuid = ?, available = ?, statusMsg = ? WHERE hostUuid = ?", (lastSnap, available, statusMsg, hostUuid))
             connection.commit()
 
 
@@ -301,7 +303,7 @@ class LocalDBManager(DBManager):
     def writeBackupProcessPid(self, processId: str, localPid: str):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("UPDATE " + self.BACKUP_PROC_TABLE + " SET localPID = ?", (localPid, processId))
+                cursor.execute("UPDATE " + self.BACKUP_PROC_TABLE + " SET localPID = ? WHERE processUuid = ?", (localPid, processId))
             connection.commit()
 
     def updateProcessStatus(self, processId: str, completionPerc: float, updateTime: float, status: int, statusMsg: str):
@@ -320,7 +322,7 @@ class LocalDBManager(DBManager):
         processes = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT FROM " + self.BACKUP_PROC_TABLE + " WHERE hostUuid = ?", (hostUuid,))
+                res = cursor.execute("SELECT * FROM " + self.BACKUP_PROC_TABLE + " WHERE hostUuid = ?", (hostUuid,))
                 for row in res:
                     processes.append(schema.BackupProcess(*row))
         return processes

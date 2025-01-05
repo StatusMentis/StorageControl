@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 import os
 from pathlib import Path
 import signal
@@ -60,40 +61,47 @@ class BackupManager:
             return
         if job.localPID != None:
             os.kill(int(job.localPID), signal.SIGTERM)
-        # TODO: UPDATE FULL DB ON ALL MODIFYING CALLS IN MANAGER
         self.cleanupDaemonComplete(job.processUuid)
 
     def getInProgressSnap(self, hostUuid: str) -> str:
         job: schema.BackupProcess = self.backupReporter.getBackupProcByHostId(hostUuid)
+        if job == None:
+            return None
         return self.structReporter.getSnapshotById(job.toSnapId).name
 
     def pollBackupJob(self, hostUuid: str) -> Tuple[str, str]:
         job = self.backupReporter.getBackupProcByHostId(hostUuid)
+        if job == None:
+            logging.error("Backup job not found for host ID " + hostUuid + ". Polling failed")
+            return "LOST", "100"
         jobIsAlive = datetime.now().timestamp() - job.lastUpdated < 120
         if job.status != 0 or not jobIsAlive:
             status = "FAIL" if job.status > 1 or (not jobIsAlive and job.status == 0) else "DONE"
+            if job.status > 1:
+                logging.error("Backup job failed with message: " + job.statusMsg)
             self.cleanupDaemonComplete(job.processUuid)
-            self.backupWriter.updateHostLastAccess(hostUuid, datetime.now().timestamp)
+            self.backupWriter.updateHostLastAccess(hostUuid, datetime.now().timestamp())
             return status, "Done"
         return "RUNNING", str(job.percentComplete)
 
-    def sendSnapToHost(self, hostUuid: str, snapName: str, incremental: bool, password: str) -> str:
-        targetHost: schema.BackupHost = self.backupReporter.getHostById(hostUuid)
+    def sendSnapToHost(self, poolGuid: str, hostUuid: str, snapName: str, incremental: bool, password: str) -> str:
+        targetHost: schema.BackupHost = self.backupReporter.getHostById(poolGuid, hostUuid)
         if targetHost == None:
             return "Host does not exist"
         existingProc = self.backupReporter.getBackupProcByHostId(hostUuid)
         if existingProc != None:
             return "Backup already in progress"
         
-        toSnapId = self.structReporter.getSnapshotByName(targetHost.poolGuid, snapName)
+        toSnapId = self.structReporter.getSnapshotByName(targetHost.poolGuid, snapName).guid
         latestSnap = self.structReporter.getSnapshotById(targetHost.latestSnapId)
         incrementalFromSnapName = "" if not incremental else latestSnap.name
         incrementalFromSnapId = "" if not incremental else latestSnap.guid
         jobUuid = str(uuid.uuid4())
         poolName = self.structReporter.getPool(targetHost.poolGuid).name
         size = BackupDaemon.getSendSize(poolName, incrementalFromSnapName, snapName)
+        curTimestamp = datetime.now().timestamp()
 
-        self.backupWriter.createBackupProcess(schema.BackupProcess(jobUuid, hostUuid, targetHost.poolGuid, "", incrementalFromSnapId, toSnapId, size, 0, datetime.now().timestamp(), 0, 0))
+        self.backupWriter.createBackupProcess(schema.BackupProcess(jobUuid, hostUuid, targetHost.poolGuid, "", incrementalFromSnapId, toSnapId, size, 0, curTimestamp, curTimestamp, 0, ""))
 
         if targetHost.type == "ZFS":
             subprocess.Popen(['StorageControlBackup', jobUuid, poolName, snapName, incrementalFromSnapName,

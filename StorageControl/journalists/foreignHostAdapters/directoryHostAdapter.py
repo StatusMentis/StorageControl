@@ -1,11 +1,10 @@
 from pathlib import Path
 from typing import List
-from backupDaemon import BackupDaemon
 from dbManager import schema
-from journalists.foreignHostAdapters.hostAdapter import HostAdapter
+import journalists.foreignHostAdapters.hostAdapter as hostAdapter
 
 
-class DirectoryHostAdapter(HostAdapter):
+class DirectoryHostAdapter(hostAdapter.HostAdapter):
     available: bool
     statusMsg: str = ""
     latestCommonSnap: schema.ZpoolSnapshot
@@ -30,16 +29,26 @@ class DirectoryHostAdapter(HostAdapter):
         for toSnap in self.localSnaps:
             if self.latestCommonSnap != None and toSnap.creationTime < self.latestCommonSnap.creationTime:
                 continue
-            bareSnapPath = BackupDaemon.getLocalBackupPath(toSnap.name, "", self.host.location, self.host.fileFormat)
+            bareSnapPath = DirectoryHostAdapter.getLocalBackupPath(toSnap.name, "", self.host.location, self.host.fileFormat)
             toSnapExists = Path(bareSnapPath).is_file()
             for fromSnap in self.localSnaps:
                 if toSnapExists:
                     break
-                incremSnapPath = BackupDaemon.getLocalBackupPath(toSnap.name, fromSnap.name, self.host.location, self.host.fileFormat)
+                incremSnapPath = DirectoryHostAdapter.getLocalBackupPath(toSnap.name, fromSnap.name, self.host.location, self.host.fileFormat)
                 # TODO: May want to validate config for each candidate. Snapshot must be reachable incrementally from a standalone base snapshot
                 toSnapExists = Path(incremSnapPath).is_file()
             if toSnapExists:
                 self.latestCommonSnap = toSnap
+
+    def getLocalBackupPath(snapName, incrementalFromSnapName, directory: str, fileFormat: str) -> str:
+        filename = (directory + '/' + snapName) if len(incrementalFromSnapName) == 0 else \
+            (directory + '/' + incrementalFromSnapName + '--' + snapName)
+        if fileFormat == "Uncompressed":
+            return filename + ".backup"
+        elif fileFormat == "Gzip":
+            return filename + ".gz"
+        else:
+            return filename + ".backup"
 
     def build(self):
         self.buildIsAvailable()

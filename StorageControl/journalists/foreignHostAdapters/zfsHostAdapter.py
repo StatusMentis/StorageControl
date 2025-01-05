@@ -4,11 +4,11 @@ from typing import List, Tuple
 from dbManager import schema
 from journalists.ZFSListParser import ZFSListParser
 from journalists.ZFSSnapshotParser import SnapshotParser
-from journalists.foreignHostAdapters.hostAdapter import HostAdapter
+import journalists.foreignHostAdapters.hostAdapter as hostAdapter
 from sysInterface import SysInterface
 
 
-class ZFSHostAdapter(HostAdapter):
+class ZFSHostAdapter(hostAdapter.HostAdapter):
     available: bool
     statusMsg: str = ""
     latestCommonSnap: schema.ZpoolSnapshot

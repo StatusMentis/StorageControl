@@ -106,7 +106,7 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def writeBackupHost(self, host: schema.BackupHost):
+    def createBackupHost(self, host: schema.BackupHost):
         pass
 
     @abstractmethod

@@ -12,6 +12,7 @@ from argparse import ArgumentParser
 
 from journalists import Util
 from journalists.BackupWriter import BackupWriter
+from journalists.foreignHostAdapters.directoryHostAdapter import DirectoryHostAdapter
 from notifier import notifyBackupEnd, notifyBackupStart
 from sysInterface import SysInterface
 
@@ -137,16 +138,6 @@ class BackupDaemon:
         _, stderr = sudoProc.communicate(self.password.encode())
         return None, sendProc, sshProc
 
-    def getLocalBackupPath(snapName, incrementalFromSnapName, directory: str, fileFormat: str) -> str:
-        filename = (directory + '/' + snapName) if len(incrementalFromSnapName) == 0 else \
-            (directory + '/' + incrementalFromSnapName + '--' + snapName)
-        if fileFormat == "Uncompressed":
-            return filename + ".backup"
-        elif fileFormat == "Gzip":
-            return filename + ".gz"
-        else:
-            return filename + ".backup"
-
     def sendSnapToLocalDir(self, directory: str, fileFormat: str) -> tuple[str, subprocess.Popen, subprocess.Popen]:
         self.directory = directory
         self.fileFormat = fileFormat
@@ -154,7 +145,7 @@ class BackupDaemon:
             Path(directory).mkdir(mode=0o777)
             if not Path(directory).is_dir():
                 return "Directory does not exist and failed to create it", None, None
-        backupFilename = BackupDaemon.getLocalBackupPath(self.snapName, self.incrementalFromSnapName, directory, fileFormat)
+        backupFilename = DirectoryHostAdapter.getLocalBackupPath(self.snapName, self.incrementalFromSnapName, directory, fileFormat)
         if Path(backupFilename).exists():
             return "Backup file already exists", None, None
 
@@ -213,7 +204,7 @@ class BackupDaemon:
         if self.recvProc is not None:
             self.recvProc.kill()
         if self.directory is not None and self.fileFormat is not None:
-            partial_path = BackupDaemon.getLocalBackupPath(self.snapName, self.incrementalFromSnapName, self.directory, self.fileFormat)
+            partial_path = DirectoryHostAdapter.getLocalBackupPath(self.snapName, self.incrementalFromSnapName, self.directory, self.fileFormat)
             Path(partial_path).unlink(True)
 
 def main():
@@ -246,7 +237,6 @@ def main():
     with daemon.DaemonContext(
             pidfile=daemon.pidfile.PIDLockFile(os.path.join(workspace, options.id + ".pid")),
             signal_map={signal.SIGTERM: cancelHandler}):
-
         pidWritten = job.statusWriter.writeProcessPid(job.uuid)
         if not pidWritten:
             logging.error("Failed to write PID. Job may not be able to be canceled")

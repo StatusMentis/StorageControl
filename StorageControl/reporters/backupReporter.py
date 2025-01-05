@@ -10,7 +10,7 @@ from reporters.cacher import AgeCacher
 
 class BackupReporter:
 
-    poolHosts: Dict[str, AgeCacher]
+    poolHosts: Dict[str, AgeCacher] = {}
 
     def __init__(self, dbManager: DBManager, maxCacheAge: float):
         self.dbm = dbManager
@@ -20,7 +20,7 @@ class BackupReporter:
         hosts: List[schema.BackupHost] = self.poolHosts.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getPoolBackupHosts(poolGuid))).get()
         return hosts
 
-    def getHostById(self, poolGuid: str, hostId) -> schema.BackupHost:
+    def getHostById(self, poolGuid: str, hostId: str) -> schema.BackupHost:
         hosts = self.getPoolHosts(poolGuid)
         for host in hosts:
             if host.uuid == hostId:
@@ -40,7 +40,6 @@ class BackupReporter:
         # Do not cache for now. Status updates regularly
         processes = self.dbm.getProcessesByHostId(hostUuid)
         if len(processes) == 0:
-            logging.warning("Backup process for host ID " + hostUuid + " not found")
             return None
         if len(processes) > 1:
             logging.warning("Multiple backup processes for host ID " + hostUuid + " found")
