@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 import logging
 from argparse import ArgumentParser
 from typing import List
+from journalists.BackupWriter import BackupWriter
 from notifier import notifyStatus
 from sysInterface import SysInterface
 
@@ -44,6 +45,8 @@ def run(runDU: bool, silent: bool):
             mount = poolMounts[id]
             duParser = PoolDuParser(mount, 3, id)
             duParser.journal("du", dbm)
+    backupChecker = BackupWriter(dbm)
+    backupChecker.updateHostAvailability(poolIdMap.values())
 
     dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=SysInterface.getMaxHistAge())).timestamp())
     dbm.cleanUsageTable((datetime.now() - timedelta(days=SysInterface.getMaxHistAge())).timestamp())
