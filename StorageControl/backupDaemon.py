@@ -11,6 +11,7 @@ import daemon.pidfile
 from argparse import ArgumentParser
 
 from journalists import Util
+from journalists.BackupWriter import BackupWriter
 from notifier import notifyBackupEnd, notifyBackupStart
 from sysInterface import SysInterface
 
@@ -36,19 +37,12 @@ class BackupDaemon:
         self.uuid = uuid
         self.expectedSizeStr = expectedSizeStr
         self.expectedSize = int(float(expectedSizeStr[:-1]) * Util.DATA_UNITS[expectedSizeStr[-1]])
-        self.setupLogFiles()
-
-    def setupLogFiles(self):
-        self.infoLog = os.path.join(self.workspace, self.uuid + ".info")
-        self.completeLog = os.path.join(self.workspace, self.uuid + ".complete")
+        self.statusWriter = BackupWriter(SysInterface.getDBManager())
 
     def runSSHBackup(self, remoteHost: str, remoteUser: str, remotePool: str):
         err_str, sendProcess, recvProcess = self.sendSnapToSSH(remoteHost, remoteUser, remotePool)
         if err_str is not None:
-            with open(self.completeLog, "w") as f:
-                f.write("Complete\n")
-                f.write("Status: Error\n")
-                f.write(err_str + "\n")
+            self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now().timestamp(), 2, err_str)
             return
         
         self.sendProc = sendProcess
@@ -59,30 +53,19 @@ class BackupDaemon:
         while ret_code is None:
             sleep(1)
             progress = BackupDaemon.getCompletionPercent(self.expectedSize, sendProcess)
-            with open(self.infoLog, "w") as f:
-                f.write("PercentComplete: " + progress + "\n")
-                f.write("Updated: " + datetime.datetime.now().isoformat() + "\n")
+            self.statusWriter.writeProcessStatus(self.uuid, progress, datetime.datetime.now().timestamp(), 0, "")
             ret_code = BackupDaemon.pollReturnCode(sendProcess, recvProcess)
 
         if self.canceled:
             return
             
-        with open(self.completeLog, "w") as f:
-            f.write("Complete\n")
-            if ret_code == 0:
-                f.write("Status: Success\n")
-            else:
-                f.write("Status: Failure\n")
-                f.write("Status code " + str(ret_code) + "\n")
-            notifyBackupEnd(self.pool, self.snapName, 0 if ret_code == 0 else 2)
+        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now(), 1 if ret_code == 0 else 2, "Status code " + str(ret_code))
+        notifyBackupEnd(self.pool, self.snapName, 0 if ret_code == 0 else 2)
 
     def runLocalBackup(self, directory: str, fileFormat: str):
         err_str, sendProcess, recvProcess = self.sendSnapToLocalDir(directory, fileFormat)
         if err_str is not None:
-            with open(self.completeLog, "w") as f:
-                f.write("Complete\n")
-                f.write("Status: Error\n")
-                f.write("Msg: " + err_str + "\n")
+            self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now().timestamp(), 2, err_str)
             return
         
         self.sendProc = sendProcess
@@ -93,22 +76,14 @@ class BackupDaemon:
         while ret_code is None:
             sleep(1)
             progress = BackupDaemon.getCompletionPercent(self.expectedSize, sendProcess)
-            with open(self.infoLog, "w") as f:
-                f.write("PercentComplete: " + progress + "\n")
-                f.write("Updated: " + datetime.datetime.now().isoformat() + "\n")
+            self.statusWriter.writeProcessStatus(self.uuid, progress, datetime.datetime.now().timestamp(), 0, "")
             ret_code = BackupDaemon.pollReturnCode(sendProcess, recvProcess)
 
         if self.canceled:
             return
 
-        with open(self.completeLog, "w") as f:
-            f.write("Complete\n")
-            if ret_code == 0:
-                f.write("Status: Success\n")
-            else:
-                f.write("Status: Failure\n")
-                f.write("Msg: Status code " + str(ret_code) + "\n")
-            notifyBackupEnd(self.pool, self.snapName, 0 if ret_code == 0 else 2)
+        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now(), 1 if ret_code == 0 else 2, "Status code " + str(ret_code))
+        notifyBackupEnd(self.pool, self.snapName, 0 if ret_code == 0 else 2)
 
     def pollReturnCode(sendProcess: subprocess.Popen, recvProcess: subprocess.Popen) -> int | None:
         sendRetCode = sendProcess.poll()
@@ -271,7 +246,11 @@ def main():
     with daemon.DaemonContext(
             pidfile=daemon.pidfile.PIDLockFile(os.path.join(workspace, options.id + ".pid")),
             signal_map={signal.SIGTERM: cancelHandler}):
-    
+
+        pidWritten = job.statusWriter.writeProcessPid(job.uuid)
+        if not pidWritten:
+            logging.error("Failed to write PID. Job may not be able to be canceled")
+
         if options.backupType == "ZFS":
             job.runSSHBackup(options.remoteHost, options.remoteUser, options.remoteDataset)
         else:

@@ -24,13 +24,25 @@ class DBManager(ABC):
     @abstractmethod
     def readDeviceTables(self, poolGuid: str) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
         pass
+
+    @abstractmethod
+    def initializeSnapshotTable(self):
+        pass
     
     @abstractmethod
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
         pass
 
     @abstractmethod
-    def readSnapshotTable(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
+    def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
+        pass
+
+    @abstractmethod
+    def getSnapshotById(self, snapId: str) -> schema.ZpoolSnapshot:
+        pass
+
+    @abstractmethod
+    def initializeCloneTable(self):
         pass
 
     @abstractmethod
@@ -38,7 +50,11 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def readCloneTable(self, poolGuid: str) -> List[schema.ZpoolClone]:
+    def readPoolClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
+        pass
+
+    @abstractmethod
+    def getCloneById(self, cloneId: str) -> schema.ZpoolClone:
         pass
 
     @abstractmethod
@@ -79,4 +95,52 @@ class DBManager(ABC):
 
     @abstractmethod
     def cleanStaleStatusHistory(self, minTimestamp: float):
+        pass
+
+    @abstractmethod
+    def initializeBackupHostTable(self):
+        pass
+
+    @abstractmethod
+    def removeBackupHostById(self, hostUuid: str):
+        pass
+
+    @abstractmethod
+    def writeBackupHost(self, host: schema.BackupHost):
+        pass
+
+    @abstractmethod
+    def getPoolBackupHosts(self, poolGuid: str) -> List[schema.BackupHost]:
+        pass
+
+    @abstractmethod
+    def updateHostLastAccess(self, hostUuid: str, timestamp: float):
+        pass
+
+    @abstractmethod
+    def updateHostAvailability(self, hostUuid: str, lastSnap: str, available: int):
+        pass
+
+    @abstractmethod
+    def initializeBackupProcessTable(self):
+        pass
+
+    @abstractmethod
+    def writeNewBackupProcess(self, proc: schema.BackupProcess):
+        pass
+
+    @abstractmethod
+    def writeBackupProcessPid(self, processId: str, localPid: str):
+        pass
+
+    @abstractmethod
+    def updateProcessStatus(self, processId: str, completionPerc: float, updateTime: float, status: int, statusMsg: str):
+        pass
+
+    @abstractmethod
+    def deleteProcessById(self, processUuid: str):
+        pass
+
+    @abstractmethod
+    def getProcessesByHostId(self, hostUuid: str) -> List[schema.BackupProcess]:
         pass

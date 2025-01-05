@@ -8,8 +8,10 @@ from reporters.cacher import AgeCacher
 class StructureReporter:
     
     poolsCache: AgeCacher
-    snapshotCache: Dict[str, AgeCacher] = {}
-    cloneCache: Dict[str, AgeCacher] = {}
+    poolSnapshotCache: Dict[str, AgeCacher] = {}
+    poolCloneCache: Dict[str, AgeCacher] = {}
+    idSnapshotCache: Dict[str, AgeCacher] = {}
+    idCloneCache: Dict[str, AgeCacher] = {}
 
     def __init__(self, dbManager: DBManager, maxCacheAge: float):
         self.dbm = dbManager
@@ -39,11 +41,11 @@ class StructureReporter:
         return selPool
     
     def getSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
-        snaps = self.snapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readSnapshotTable(poolGuid))).get()
+        snaps = self.poolSnapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolSnapshots(poolGuid))).get()
         return snaps
     
     def getClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
-        clones = self.cloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readCloneTable(poolGuid))).get()
+        clones = self.poolCloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolClones(poolGuid))).get()
         return clones
     
     def getSnapshotsDeletable(self, poolGuid: str) -> Dict[str, bool]:
@@ -87,6 +89,14 @@ class StructureReporter:
                 return snap
         return None
     
+    def getSnapshotById(self, snapId: str) -> schema.ZpoolSnapshot:
+        snap = self.idSnapshotCache.setdefault(snapId, AgeCacher(self.maxCacheAge, lambda : self.dbm.getSnapshotById(snapId))).get()
+        return snap
+    
+    def getCloneById(self, cloneId: str) -> schema.ZpoolClone:
+        clone = self.idCloneCache.setdefault(cloneId, AgeCacher(self.maxCacheAge, lambda : self.dbm.getCloneById(cloneId))).get()
+        return clone
+    
     def cloneNameExists(self, cloneName: str, poolGuid: str) -> bool:
         clones = self.getClones(poolGuid)
         pool = self.getPool(poolGuid)
@@ -109,7 +119,11 @@ class StructureReporter:
 
     def invalidateCache(self):
         self.poolsCache.invalidate()
-        for snapCache in self.snapshotCache.values():
+        for snapCache in self.poolSnapshotCache.values():
             snapCache.invalidate()
-        for cloneCache in self.cloneCache.values():
+        for cloneCache in self.poolCloneCache.values():
+            cloneCache.invalidate()
+        for snapCache in self.idSnapshotCache.values():
+            snapCache.invalidate()
+        for cloneCache in self.idCloneCache.values():
             cloneCache.invalidate()

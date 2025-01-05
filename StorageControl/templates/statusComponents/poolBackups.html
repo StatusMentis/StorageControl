@@ -158,7 +158,7 @@
                 {% if backupHost.available %}
                 <div class="d-flex">
                     <div>
-                        {% if backupHost.isRemote %}
+                        {% if backupHost.type == "ZFS" %}
                             <span>Dataset: {{backupHost.destPool}}</span><br>
                             <span>User: {{backupHost.destUser}}</span>
                         {% else %}
@@ -248,7 +248,7 @@
                 </div>
                 {% else %}
                 <div class="d-flex">
-                    <span style="font-weight:bold">Host is currently unreachable. {{backupHost.unavailableMsg}}</span>
+                    <span style="font-weight:bold">Host is currently unreachable. {{backupHost.statusMsg}}</span>
                 </div>
                 {% endif %}
             </div>

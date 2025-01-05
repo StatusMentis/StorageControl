@@ -74,3 +74,32 @@ class DirectoryTreeNode:
     size: float
     children: int
     isFile: int
+
+@dataclass
+class BackupHost:
+    uuid: str
+    poolGuid: str
+    type: str
+    location: str
+    lastAccess: float
+    latestSnapId: str
+    destUser: str
+    destPool: str
+    fileFormat: str
+    available: int
+    statusMsg: str
+
+@dataclass
+class BackupProcess:
+    processUuid: str
+    hostUuid: str
+    poolGuid: str
+    localPID: str
+    fromSnapId: str
+    toSnapId: str
+    size: float
+    percentComplete: float
+    startTime: float
+    lastUpdated: float
+    status: int
+    statusMsg: str

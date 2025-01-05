@@ -8,8 +8,12 @@ import dbManager.schema as schema
 
 class LocalDBManager(DBManager):
     POOL_TABLE: str = "Pools"
+    SNAP_TABLE: str = "Snapshots"
+    CLONE_TABLE: str = "Clones"
     STATUS_TABLE: str = "StatusHistory"
     USAGE_TABLE: str = "UsageHistory"
+    BACKUP_HOST_TABLE: str = "BackupHosts"
+    BACKUP_PROC_TABLE: str = "BackupProcesses"
 
     dbPath: str
 
@@ -18,6 +22,8 @@ class LocalDBManager(DBManager):
         self.initializeStatusHistory()
         self.initializePools()
         self.initializeUsageTable()
+        self.initializeSnapshotTable()
+        self.initializeCloneTable()
 
 
     
@@ -79,48 +85,73 @@ class LocalDBManager(DBManager):
     
 
 
-    # Snapshot Table Per-Pool
+    # Snapshot Table
+
+    def initializeSnapshotTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT, name TEXT, poolGuid TEXT, origin TEXT, creationTime REAL, refer REAL, used REAL)")
+            connection.commit()
     
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("DROP TABLE if EXISTS Snapshots" + poolGuid)
-                cursor.execute("CREATE TABLE Snapshots" + poolGuid + "(guid TEXT, name TEXT, poolGuid TEXT, origin TEXT, creationTime REAL, refer REAL, used REAL)")
+                cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for snap in snaps:
-                    cursor.execute("INSERT INTO Snapshots" + poolGuid + " VALUES (?, ?, ?, ?, ?, ?, ?)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
+                    cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
             connection.commit()
 
-    def readSnapshotTable(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
+    def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
         snaps: List[schema.ZpoolSnapshot] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT * FROM Snapshots" + poolGuid)
+                res = cursor.execute("SELECT * FROM " + self.SNAP_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for row in res:
                     snaps.append(schema.ZpoolSnapshot(*row))
         return snaps
     
+    def getSnapshotById(self, snapId: str) -> schema.ZpoolSnapshot:
+        snap = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.SNAP_TABLE + " WHERE guid = ?", (snapId,))
+                if len(res) > 0:
+                    snap = schema.ZpoolSnapshot(*res[0])
+        return snap
 
+    # Clone Table
 
-    # Clone Table Per-Pool
+    def initializeCloneTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.CLONE_TABLE + "(guid TEXT, name TEXT, poolGuid TEXT, origin TEXT, mount TEXT, creationTime REAL, refer REAL, used REAL)")
+            connection.commit()
 
     def writeCloneTable(self, clones: List[schema.ZpoolClone], poolGuid: str):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("DROP TABLE if EXISTS Clones" + poolGuid)
-                cursor.execute("CREATE TABLE Clones" + poolGuid + "(guid TEXT, name TEXT, poolGuid TEXT, origin TEXT, mount TEXT, creationTime REAL, refer REAL, used REAL)")
+                cursor.execute("DELETE FROM " + self.CLONE_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for clone in clones:
-                    cursor.execute("INSERT INTO Clones" + poolGuid + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (clone.guid, clone.name, clone.poolGuid, clone.origin, clone.mount, clone.creationTime, clone.refer, clone.used))
+                    cursor.execute("INSERT INTO " + self.CLONE_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (clone.guid, clone.name, clone.poolGuid, clone.origin, clone.mount, clone.creationTime, clone.refer, clone.used))
             connection.commit()
 
-    def readCloneTable(self, poolGuid: str) -> List[schema.ZpoolClone]:
+    def readPoolClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
         clones: List[schema.ZpoolClone] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT * FROM Clones" + poolGuid)
+                res = cursor.execute("SELECT * FROM " + self.CLONE_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for row in res:
                     clones.append(schema.ZpoolClone(*row))
         return clones
     
+    def getCloneById(self, cloneId: str) -> schema.ZpoolClone:
+        clone = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.CLONE_TABLE + " WHERE guid = ?", (cloneId,))
+                if len(res) > 0:
+                    clone = schema.ZpoolClone(*res[0])
+        return clone
 
 
     # Directory Table Per-Pool
@@ -207,3 +238,89 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.STATUS_TABLE + " WHERE time < ?", (minTimestamp,))
             connection.commit()
+
+
+    # Backup Host Table
+
+    def initializeBackupHostTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.BACKUP_HOST_TABLE + "(hostUuid TEXT, poolGuid TEXT, hostType TEXT, location TEXT, lastAccess REAL, lastSnapGuid TEXT, destUser TEXT, destPool TEXT, fileFormat TEXT, available INTEGER, statusMsg TEXT)")
+            connection.commit()
+
+    def createBackupHost(self, host: schema.BackupHost):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                # TODO: Doesn't work. Overwrites updates to last access
+                cursor.execute("DELETE FROM " + self.BACKUP_HOST_TABLE + " WHERE hostUuid = ?", (host.uuid,))
+                cursor.execute("INSERT INTO " + self.BACKUP_HOST_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (host.uuid, host.poolGuid, host.type, host.location, host.lastAccess, host.latestSnapId, host.destUser, host.destPool, host.fileFormat, host.available, host.statusMsg))
+            connection.commit()
+
+    def removeBackupHostById(self, hostUuid: str):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("DELETE FROM " + self.BACKUP_HOST_TABLE + " WHERE hostUuid = ?", (hostUuid,))
+            connection.commit()
+
+    def getPoolBackupHosts(self, poolGuid: str) -> List[schema.BackupHost]:
+        hosts = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.BACKUP_HOST_TABLE + " WHERE poolGuid = ?", (poolGuid,))
+                for row in res:
+                    hosts.append(schema.BackupHost(*row))
+        return hosts
+    
+    def updateHostLastAccess(self, hostUuid: str, timestamp: float):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("UPDATE " + self.BACKUP_HOST_TABLE + " SET lastAccess = ? WHERE hostUuid = ?", (timestamp, hostUuid))
+            connection.commit()
+
+    def updateHostAvailability(self, hostUuid: str, lastSnap: str, available: int, statusMsg: str):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("UPDATE " + self.BACKUP_HOST_TABLE + " SET lastSnapGuid = ?, available = ? statusMsg = ? WHERE hostUuid = ?", (lastSnap, available, statusMsg, hostUuid))
+            connection.commit()
+
+
+    # Backup Process Table
+
+    def initializeBackupProcessTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.BACKUP_PROC_TABLE + "(processUuid TEXT, hostUuid TEXT, poolGuid TEXT, localPID TEXT, fromSnapId TEXT, toSnapId TEXT, size REAL, percentComplete REAL, startTime REAL, lastUpdated REAL, status INTEGER, statusMsg TEXT)")
+            connection.commit()
+
+    def writeNewBackupProcess(self, proc: schema.BackupProcess):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("INSERT INTO " + self.BACKUP_PROC_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (proc.processUuid, proc.hostUuid, proc.poolGuid, proc.localPID, proc.fromSnapId, proc.toSnapId, proc.size, proc.percentComplete, proc.startTime, proc.lastUpdated, proc.status, proc.statusMsg))
+            connection.commit()
+
+    def writeBackupProcessPid(self, processId: str, localPid: str):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("UPDATE " + self.BACKUP_PROC_TABLE + " SET localPID = ?", (localPid, processId))
+            connection.commit()
+
+    def updateProcessStatus(self, processId: str, completionPerc: float, updateTime: float, status: int, statusMsg: str):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("UPDATE " + self.BACKUP_PROC_TABLE + " SET percentComplete = ?, lastUpdated = ?, status = ?, statusMsg = ? WHERE processUuid = ?", (completionPerc, updateTime, status, statusMsg, processId))
+            connection.commit()
+
+    def deleteProcessById(self, processUuid: str):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("DELETE FROM " + self.BACKUP_PROC_TABLE + " WHERE processUuid = ?", (processUuid,))
+            connection.commit()
+    
+    def getProcessesByHostId(self, hostUuid: str) -> List[schema.BackupProcess]:
+        processes = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT FROM " + self.BACKUP_PROC_TABLE + " WHERE hostUuid = ?", (hostUuid,))
+                for row in res:
+                    processes.append(schema.BackupProcess(*row))
+        return processes

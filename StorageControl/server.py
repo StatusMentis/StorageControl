@@ -22,7 +22,7 @@ dbm: DBManager = SysInterface.getDBManager()
 structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
-zfsHandler: BackupManager = BackupManager(SysInterface.getWorkspace(), structReporter)
+backupHandler: BackupManager = BackupManager(SysInterface.getWorkspace(), structReporter)
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
@@ -35,6 +35,7 @@ def updateAndRefresh(updateDU: bool):
     structReporter.invalidateCache()
     contReporter.invalidateCache()
     statReporter.invalidateCache()
+    backupHandler.invalidateCache()
 
 @app.route("/")
 def home():
@@ -300,9 +301,6 @@ def snapshotsSudoModal():
                            pubKey=passwordHandler.getPublicKeyPEM())
 
 
-
-
-
 @app.route("/ServerFileSelector", methods = ['POST'])
 def fileSelector():
     curDir = request.form.get("currentDir", "/")
@@ -325,6 +323,10 @@ def createServerDir():
     return fileSelector()
 
 
+
+
+
+
 @app.route("/Backups")
 def backups():
     poolId = request.args.get("poolId", "")
@@ -339,7 +341,7 @@ def poolBackups():
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
-                            allPools=structReporter.getPools(), backupHosts=zfsHandler.getBackupHosts(),
+                            allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(),
                             toast=None)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
@@ -348,7 +350,7 @@ def poolBackupsWithToast(toastCause: str, toastMsg: str):
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
-                           allPools=structReporter.getPools(), backupHosts=zfsHandler.getBackupHosts(),
+                           allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(),
                            toastCause=toastCause, toast=toastMsg)
 
 @app.route("/UpdatedBackups")
@@ -376,19 +378,15 @@ def addBackupHost():
 
     if hostType == basicDetailsIncomplete or remoteDetailsIncomplete or localDetailsIncomplete:
         return poolBackupsWithToast("Failed Adding Host", "Backup host form incomplete. All input fields are required")
-    if not BackupManager.isValidBackupLocation(hostType, hostLoc):
-        return poolBackupsWithToast("Failed Adding Host",
-            "Host location invalid. Must be either an absolute path (starting with \'/\') with existing parent directory or (for remote ZFS) a valid IPv4/6 address")
     if hostType == "ZFS" and '/' not in hostDestPool:
         return poolBackupsWithToast("Failed Adding Host",
             "Target dataset is invalid. Must target a new dataset within an existing pool. E.g. ExistingPool/NewDataset")
-    if zfsHandler.similarHostExists(hostType, hostLoc, hostDestPool):
+    if backupHandler.similarHostExists(hostType, hostLoc, hostDestPool):
         return poolBackupsWithToast("Failed Adding Host",
             "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")
     
-    zfsHandler.addBackupHost(poolId, hostType, hostLoc, hostType == "ZFS",
+    backupHandler.addBackupHost(poolId, hostType, hostLoc, hostType == "ZFS",
                              hostDestUser, hostDestPool, hostFileFormat)
-    zfsHandler.updateHostStatus()
     updateAndRefresh(False)
     return poolBackups()
 
@@ -396,7 +394,7 @@ def addBackupHost():
 def removeBackup():
     hostUuid = request.form.get("uuid", "")
     if len(hostUuid) != 0:
-        zfsHandler.removeBackupHostById(hostUuid)
+        backupHandler.removeBackupHost(hostUuid)
     updateAndRefresh(False)
     return poolBackups()
 
@@ -413,33 +411,37 @@ def sendHostSnapshot():
     if len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
         return poolBackupsWithToast("Failed Sending Snapshot", "Failed to read host, snapshot, or incremental checkbox")
     
-    errMsg = zfsHandler.sendSnapToHost(hostUuid, snapshot, incremental, password)
+    errMsg = backupHandler.sendSnapToHost(hostUuid, snapshot, incremental, password)
     if errMsg != None:
         return poolBackupsWithToast("Failed Sending Snapshot", errMsg)
+    updateAndRefresh(False)
     return poolBackups()
 
 @app.route("/PollBackupJob")
 def pollBackupJob():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+
+    inProgressSnap = backupHandler.getInProgressSnap(hostUuid)
+        
     hostUuid = request.args.get("uuid", "")
-    completionPercent = zfsHandler.pollBackupJob(hostUuid)
-    host = zfsHandler.getBackupHostById(hostUuid)
-    pool = structReporter.getPool(host.poolId)
-    if completionPercent == "Fail" or completionPercent == "Lost":
-        # Send failure toast
+    status, completionPercent = backupHandler.pollBackupJob(hostUuid)
+    pool = structReporter.getPool(poolId)
+    if status == "FAIL":
+        # TODO: Send failure toast
         logging.error("Backup job failed")
         return render_template("/templates/statusComponents/jobProgressBar.html",
-                           backupHost=host,
-                           percentComplete="Done",
+                           percentComplete="Done", inProgressSnap=inProgressSnap,
                            hostUuid=hostUuid, curPool=pool)
     return render_template("/templates/statusComponents/jobProgressBar.html",
-                           backupHost=host,
-                           percentComplete=completionPercent,
+                           percentComplete=completionPercent, inProgressSnap=inProgressSnap,
                            hostUuid=hostUuid, curPool=pool)
 
 @app.route("/CancelBackupJob")
 def cancelBackupJob():
     hostUuid = request.args.get("uuid", "")
-    zfsHandler.cancelBackupJob(hostUuid)
+    backupHandler.cancelBackupJob(hostUuid)
     return pollBackupJob()
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
@@ -481,6 +483,9 @@ def backupsSudoModal():
                            sudoSwapTarget=swapTarget,
                            type=redType,
                            pubKey=passwordHandler.getPublicKeyPEM())
+
+
+
 
 
 @app.route("/ChronoBrowser")
