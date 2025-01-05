@@ -60,7 +60,7 @@ class BackupDaemon:
         if self.canceled:
             return
             
-        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now(), 1 if ret_code == 0 else 2, "Status code " + str(ret_code))
+        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now().timestamp(), 1 if ret_code == 0 else 2, "Status code " + str(ret_code))
         notifyBackupEnd(self.pool, self.snapName, 0 if ret_code == 0 else 2)
 
     def runLocalBackup(self, directory: str, fileFormat: str):
@@ -83,7 +83,7 @@ class BackupDaemon:
         if self.canceled:
             return
 
-        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now(), 1 if ret_code == 0 else 2, "Status code " + str(ret_code))
+        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now().timestamp(), 1 if ret_code == 0 else 2, "Status code " + str(ret_code))
         notifyBackupEnd(self.pool, self.snapName, 0 if ret_code == 0 else 2)
 
     def pollReturnCode(sendProcess: subprocess.Popen, recvProcess: subprocess.Popen) -> int | None:
@@ -105,8 +105,8 @@ class BackupDaemon:
         return str(math.floor(min(100.0, 100.0 * float(lastReport[1]) / float(expectedSize))))
     
     def getSendSize(pool: str, lastSnap: str, newerSnap: str) -> str:
-        cmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Rnvpi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
-            [SysInterface.getCommandLoc('zfs'), 'send', '-Rnv', pool + '@' + newerSnap]
+        cmd = [SysInterface.getCommandLoc('zfs'), 'send', '-nvpi', pool + '@' + lastSnap, pool + '@' + newerSnap] if len(lastSnap) > 0 else \
+            [SysInterface.getCommandLoc('zfs'), 'send', '-nv', pool + '@' + newerSnap]
         sendDryProc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         dryRunOut = sendDryProc.stdout.decode()
         sizeStr = dryRunOut.split(' ')[-1].strip()
@@ -238,13 +238,13 @@ def main():
             pidfile=daemon.pidfile.PIDLockFile(os.path.join(workspace, options.id + ".pid")),
             signal_map={signal.SIGTERM: cancelHandler}):
         pidWritten = job.statusWriter.writeProcessPid(job.uuid)
-        if not pidWritten:
-            logging.error("Failed to write PID. Job may not be able to be canceled")
-
-        if options.backupType == "ZFS":
-            job.runSSHBackup(options.remoteHost, options.remoteUser, options.remoteDataset)
+        if pidWritten:
+            if options.backupType == "ZFS":
+                job.runSSHBackup(options.remoteHost, options.remoteUser, options.remoteDataset)
+            else:
+                job.runLocalBackup(options.directory, options.fileFormat)
         else:
-            job.runLocalBackup(options.directory, options.fileFormat)
+            job.statusWriter.writeProcessStatus(job.uuid, 100, datetime.datetime.now().timestamp(), 2, "Failed to write backup daemon PID file")
 
 if __name__ == "__main__":
     main()

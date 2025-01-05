@@ -1,6 +1,6 @@
 Sending snapshot "{{inProgressSnap}}": {{percentComplete}}%<br>
 <div class="progress"><div class="progress-bar progress-bar-striped progress-bar-animated bg-info" role="progressbar" aria-valuenow="{{percentComplete}}" aria-valuemin="0" aria-valuemax="100" style="width: {{percentComplete}}%"></div></div>
-<div class="d-flex"><button class="btn btn-danger ms-auto mt-2" type="button" hx-get="/CancelBackupJob?uuid={{hostUuid}}" hx-target="#backupProgressIndicator-{{hostUuid}}" hx-swap="innerHTML">Cancel</button></div>
+<div class="d-flex"><button class="btn btn-danger ms-auto mt-2" type="button" hx-get="/CancelBackupJob?uuid={{hostUuid}}&poolId={{curPool.guid}}" hx-target="#backupProgressIndicator-{{hostUuid}}" hx-swap="innerHTML">Cancel</button></div>
 {% if percentComplete != "Done" %}
 <div hx-get="/PollBackupJob?uuid={{hostUuid}}&poolId={{curPool.guid}}" hx-target="#backupProgressIndicator-{{hostUuid}}" hx-swap="innerHTML" hx-trigger="every 1s"></div>
 {% else %}

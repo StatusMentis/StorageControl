@@ -28,6 +28,7 @@ class BackupManager:
             activeJob = self.backupReporter.getBackupProcByHostId(host.uuid)
             host.inProgressUuid = "" if activeJob == None else activeJob.processUuid
             latestSnap = self.structReporter.getSnapshotById(host.latestSnapId)
+            host.latestSnapName = "" if latestSnap is None else latestSnap.name
 
             if latestSnap == None:
                 host.newerSnaps = [snap for snap in self.structReporter.getSnapshots(host.poolGuid) if snap.origin == ""]
@@ -73,10 +74,10 @@ class BackupManager:
         job = self.backupReporter.getBackupProcByHostId(hostUuid)
         if job == None:
             logging.error("Backup job not found for host ID " + hostUuid + ". Polling failed")
-            return "LOST", "100"
+            return "LOST", "Done"
         jobIsAlive = datetime.now().timestamp() - job.lastUpdated < 120
         if job.status != 0 or not jobIsAlive:
-            status = "FAIL" if job.status > 1 or (not jobIsAlive and job.status == 0) else "DONE"
+            status = "FAIL" if job.status > 1 or (not jobIsAlive and job.status == 0) else "FIN"
             if job.status > 1:
                 logging.error("Backup job failed with message: " + job.statusMsg)
             self.cleanupDaemonComplete(job.processUuid)

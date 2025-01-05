@@ -424,18 +424,14 @@ def sendHostSnapshot():
 @app.route("/PollBackupJob")
 def pollBackupJob():
     poolId = request.args.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = structReporter.getDefaultPoolId()
     hostUuid = request.args.get("uuid", "")
 
     inProgressSnap = backupHandler.getInProgressSnap(hostUuid)
     status, completionPercent = backupHandler.pollBackupJob(hostUuid)
     pool = structReporter.getPool(poolId)
-    if status == "FAIL":
-        # TODO: Send failure toast
-        return render_template("/templates/statusComponents/jobProgressBar.html",
-                           percentComplete="Done", inProgressSnap=inProgressSnap,
-                           hostUuid=hostUuid, curPool=pool)
+    if completionPercent == "Done":
+        updateAndRefresh(False)
+    # TODO: Send toast on failure status
     return render_template("/templates/statusComponents/jobProgressBar.html",
                            percentComplete=completionPercent, inProgressSnap=inProgressSnap,
                            hostUuid=hostUuid, curPool=pool)

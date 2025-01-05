@@ -143,7 +143,7 @@
                     {% if backupHost.lastAccess < 10.0 %}
                         <span style="font-style: italic">No Previous Backups</span>
                     {% else %}
-                        <span style="font-style: italic">Last backed up: {{backupHost.lastAccess}}</span>
+                        <span style="font-style: italic">Last backed up: {{toTimeString(backupHost.lastAccess)}}</span>
                     {% endif %}
                 </div>
                 <div class="d-inline-block ms-auto">
@@ -169,17 +169,17 @@
                     {% if backupHost.inProgressUuid|length > 0 %}
                         <div id="backupProgressIndicator-{{backupHost.uuid}}">
                             <script>
-                                htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
+                                htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
                             </script>
                         </div>
                     {% else %}
                         <div>
-                            {% if backupHost.lastSnap|length == 0 %}
+                            {% if backupHost.lastestSnapId == None or backupHost.latestSnapId|length == 0 %}
                                 <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" disabled>
                                 <label class="form-check-label" for="incrementalCheck">No Prior Snapshot</label>
                             {% else %}
                                 <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" checked>
-                                <label class="form-check-label" for="incrementalCheck">Increment: {{backupHost.lastSnap}}</label>
+                                <label class="form-check-label" for="incrementalCheck">Increment: {{backupHost.latestSnapName}}</label>
                             {% endif %}
                         </div>
                         {% if backupHost.newerSnaps|length == 0 %}
@@ -196,40 +196,43 @@
                         {% else %}
                             <div class="d-flex justify-content-end">
                                 <div>
-                                    <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select" style="display: none">
-                                        {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
-                                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                        {% endfor %}
-                                    </select>
-                                    <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
-                                        {% for snap, size in zip(backupHost.newerSnaps, backupHost.incremSnapSizes) %}
-                                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                        {% endfor %}
-                                    </select>
+                                    {% if backupHost.lastestSnapId == None or backupHost.latestSnapId|length == 0 %}
+                                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select">
+                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
+                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                                            {% endfor %}
+                                        </select>
+                                    {% else %}
+                                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select" style="display: none">
+                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
+                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                                            {% endfor %}
+                                        </select>
+                                        <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
+                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.incremSnapSizes) %}
+                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                                            {% endfor %}
+                                        </select>
 
-                                    <script>
-                                        document.getElementById("newerSnaps-full-{{backupHost.uuid}}").addEventListener('change', function() {
-                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").value = this.value
-                                        })
-                                        document.getElementById("newerSnaps-{{backupHost.uuid}}").addEventListener('change', function() {
-                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").value = this.value
-                                        })
-                                
-                                        document.getElementById("incrementalCheck-{{backupHost.uuid}}").addEventListener('change', function(){
-                                            if (this.checked) {
-                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'block'
-                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'none'
-                                            } else {
-                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
-                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
-                                            }
-                                        })
-
-                                        if (document.getElementById("incrementalCheck-{{backupHost.uuid}}").disabled) {
-                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
-                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
-                                        }
-                                    </script>
+                                        <script>
+                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").addEventListener('change', function() {
+                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").value = this.value
+                                            })
+                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").addEventListener('change', function() {
+                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").value = this.value
+                                            })
+                                    
+                                            document.getElementById("incrementalCheck-{{backupHost.uuid}}").addEventListener('change', function(){
+                                                if (this.checked) {
+                                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'block'
+                                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'none'
+                                                } else {
+                                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
+                                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
+                                                }
+                                            })
+                                        </script>
+                                    {% endif %}
                                 </div>
                                 <div>
                                     <button class="btn btn-secondary" type="button"
