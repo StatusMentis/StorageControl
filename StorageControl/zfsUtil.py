@@ -72,7 +72,7 @@ class ZfsUtil:
             return False
         return True
     
-    def isValidCloneName(name: str) -> str:
+    def isValidCloneName(name: str) -> bool:
         if name == None or '/' not in name:
             return False
         poolName, cloneName = name.split('/', maxsplit=1)
@@ -80,12 +80,12 @@ class ZfsUtil:
             return False
         return True
     
-    def getDirInSnapshot(poolMount, snapName, dir):
-        leftSnapSplit = snapName.split('@')
-        if len(leftSnapSplit) < 2:
+    def getDirInSnapshot(poolMount, snapName: str, dir: str) -> str:
+        snapSplit = snapName.split('@')
+        if len(snapSplit) < 2:
             return poolMount + dir
         else:
-            leftSnapMntExt = "" if len(leftSnapSplit[0].split('/')) < 2 else '/'.join(leftSnapSplit[0].split('/')[1:])
-            return os.path.join(poolMount, leftSnapMntExt, ".zfs/snapshot", leftSnapSplit[1] + dir)
+            snapMntExt = "" if len(snapSplit[0].split('/')) < 2 else '/'.join(snapSplit[0].split('/')[1:])
+            return os.path.join(poolMount, snapMntExt, ".zfs/snapshot", snapSplit[1] + dir)
         
     

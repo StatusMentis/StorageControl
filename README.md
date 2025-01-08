@@ -58,6 +58,7 @@ First, you'll need the non-python system dependencies listed below, all of which
 - gzip
 - openssh-client
 - sudo
+- diffutils
 
 The easiest way for most systems to install StorageControl is by grabbing the source and using pip to install from the setup.py. We'll do this in a new python virtual environment below. Note that the workspace will need to be setup manually. Creation of the default /var/lib/storagecontrol directory is shown, but see [configuration](#shared-conf-file) for configuring an alternate workspace via /etc/storagecontrol/conf. 
 

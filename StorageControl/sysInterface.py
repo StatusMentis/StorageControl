@@ -135,7 +135,7 @@ class SysInterface:
         return True
     
     def checkExpectedExecutables() -> bool:
-        commands = ['zfs', 'zpool', 'zdb', 'ssh', 'gzip', 'sudo', 'id', 'du']
+        commands = ['zfs', 'zpool', 'zdb', 'ssh', 'gzip', 'sudo', 'id', 'du', 'diff', 'cp']
         for command in commands:
             loc = shutil.which(command)
             if loc is None:
@@ -295,6 +295,36 @@ class SysInterface:
                 files[file.name] = CompFileInfo(file.name, False, True, "", file.size)
 
         return dirs, files
+    
+    def buildDiffGenerator(leftLoc: str, rightLoc: str):
+        def genDiff():
+            if Path(leftLoc).is_dir():
+                diffProc = subprocess.Popen([SysInterface.getCommandLoc('diff'), "-uqr", leftLoc, rightLoc], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            else:
+                diffProc = subprocess.Popen([SysInterface.getCommandLoc('diff'), "-ur", leftLoc, rightLoc], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            while True:
+                chunk = diffProc.stdout.read(4 * 1024)
+                if len(chunk) == 0:
+                    break
+                yield chunk
+        return genDiff
+    
+    def buildFileGenerator(loc: str):
+        if not Path(loc).is_file():
+            return None
+        def genFileChunks():
+            with open(loc, 'rb') as f:
+                while True:
+                    chunk = f.read(4 * 1024)
+                    if len(chunk) == 0:
+                        break
+                    yield chunk
+        return genFileChunks
+    
+    def copyTo(targetFile: str, destDir: str) -> bool:
+        cpProc = subprocess.Popen([SysInterface.getCommandLoc('cp'), '-r', targetFile, destDir])
+        cpProc.communicate()
+        return cpProc.poll() == 0
     
     def getSubprocessUser() -> str:
         return subprocess.run([SysInterface.getCommandLoc('id'), '-u', '-n'], stdout=subprocess.PIPE).stdout.decode('utf-8').strip()
