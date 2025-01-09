@@ -2,8 +2,8 @@
     <div class="d-flex justify-content-between align-items-end">
         <span style="width:15vw; font-weight:bold">{{lSnapName}}</span>
         <div class="d-flex ps-3 pe-2 align-items-center" style="min-width:30vw; max-width:70vw; border: 1px; border-style: solid; border-radius: 2em">
-            <div class="flex-fill align-items-center" style="vertical-align:middle">{{currentDirectory}}<span id="path-preview" style="color:#0d6efd"></span></div>
-            <button class="btn" id="upDirBtn">..</button>
+            <div class="flex-fill align-items-center" style="vertical-align:middle">{{currentDirectory}}<span id="path-preview-chrono" style="color:#0d6efd"></span></div>
+            <button class="btn" id="upDirBtn-chrono">..</button>
         </div>
         <span style="width:15vw; text-align:right; font-weight:bold">{{rSnapName}}</span>
     </div>
@@ -13,32 +13,32 @@
         <div class="row flex-nowrap">
             <div class="col">
                 <input type="radio"
-                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
-                    name="subDirSelect" id="{{file.name}}-l" value="{{file.name}}" autocomplete="off">
+                    class="btn-check dir-grp-chrono dir-chrono {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %} {% if file.rightExists %}both-exist-chrono{% endif %}"
+                    name="subDirSelect-chrono" id="{{file.name}}-left-chrono" value="{{file.name}}" autocomplete="off">
                 {% if file.leftExists %}
-                <label class="btn btn-outline-primary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-l">
+                <label class="btn btn-outline-primary border-0 text-start dir-btn-chrono" id="left-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-left-chrono">
                     <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
                 </label>
                 {% else %}
-                <label class="btn btn-outline-primary border-0 text-start dir-btn disabled" id="left-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-l">
+                <label class="btn btn-outline-primary border-0 text-start dir-btn-chrono disabled" id="left-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-left-chrono">
                     <span>-</span><span class="float-end">-</span>
                 </label>
                 {% endif %}
             </div>
             <div class="col">
                 <input type="radio"
-                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
-                    name="subDirSelect" id="{{file.name}}-r" value="{{file.name}}" autocomplete="off">
+                    class="btn-check dir-grp-chrono dir-chrono {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %} {% if file.leftExists %}both-exist-chrono{% endif %}"
+                    name="subDirSelect-chrono" id="{{file.name}}-right-chrono" value="{{file.name}}" autocomplete="off">
                 {% if file.rightExists %}
-                <label class="btn btn-outline-primary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-r">
+                <label class="btn btn-outline-primary border-0 text-start dir-btn-chrono" id="right-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-right-chrono">
                     <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
                 </label>
                 {% else %}
-                <label class="btn btn-outline-primary border-0 text-start dir-btn disabled" id="right-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-r">
+                <label class="btn btn-outline-primary border-0 text-start dir-btn-chrono disabled" id="right-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-right-chrono">
                     <span>-</span><span class="float-end">-</span>
                 </label>
                 {% endif %}
@@ -50,16 +50,16 @@
         <div class="row">
             <div class="col">
                 <input type="radio"
-                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
-                    name="subDirSelect" id="{{file.name}}-l" value="{{file.name}}" autocomplete="off">
+                    class="btn-check dir-grp-chrono file-chrono {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %} {% if file.rightExists %}both-exist-chrono{% endif %}"
+                    name="subDirSelect-chrono" id="{{file.name}}-left-chrono" value="{{file.name}}" autocomplete="off">
                 {% if file.leftExists %}
-                <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="left-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-l">
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn-chrono" id="left-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-left-chrono">
                     <span>{{file.name}}</span><span class="float-end">{{file.leftSize}}</span>
                 </label>
                 {% else %}
-                <label class="btn btn-outline-secondary border-0 text-start dir-btn disabled" id="left-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-l">
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn-chrono disabled" id="left-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-left-chrono">
                     <span>-</span><span class="float-end">-</span>
                 </label>
                 {% endif %}
@@ -67,16 +67,16 @@
             </div>
             <div class="col">
                 <input type="radio"
-                    class="btn-check dir-grp {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %}"
-                    name="subDirSelect" id="{{file.name}}-r" value="{{file.name}}" autocomplete="off">
+                    class="btn-check dir-grp-chrono file-chrono {% if file.readable %}readable{% endif %} {% if file.writeable %}writeable{% endif %} {% if file.leftExists %}both-exist-chrono{% endif %}"
+                    name="subDirSelect-chrono" id="{{file.name}}-right-chrono" value="{{file.name}}" autocomplete="off">
                 {% if file.rightExists %}
-                <label class="btn btn-outline-secondary border-0 text-start dir-btn" id="right-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-r">
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn-chrono" id="right-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-right-chrono">
                     <span>{{file.name}}</span><span class="float-end">{{file.rightSize}}</span>
                 </label>
                 {% else %}
-                <label class="btn btn-outline-secondary border-0 text-start dir-btn disabled" id="right-{{file.name}}-btn"
-                    style="width: 100%;" for="{{file.name}}-r">
+                <label class="btn btn-outline-secondary border-0 text-start dir-btn-chrono disabled" id="right-{{file.name}}-btn-chrono"
+                    style="width: 100%;" for="{{file.name}}-right-chrono">
                     <span>-</span><span class="float-end">-</span>
                 </label>
                 {% endif %}
@@ -88,34 +88,142 @@
 
 
     <div class="d-flex">
-        <button id="openFileLoc" type="button" class="me-auto btn btn-secondary">Open</button>
+        <button id="openFileLoc-chrono" type="button" class="me-auto btn btn-secondary">Open</button>
+        <button id="download-chrono" type="button" class="ms-auto me-1 btn btn-secondary">⤓</button>
+        <button id="downloadDiff-chrono" type="button" class="me-1 btn btn-primary">Download&nbsp;Diff</button>
+        <button id="restoreFile-chrono" type="button" class="btn btn-success"
+                hx-post="/ServerFileSelector" hx-target="#modalContainer" hx-swap="innerHTML"
+                data-bs-toggle="modal" data-bs-target="#modalContainer" hx-vals="js:{browseTargetId:'cherryPickLoc-chrono',currentDir:'{{curPool.mountpoint}}',filenameSelect:getSelectedFilenameChrono(), enableFilenameSelect:true}">Bring&nbsp;to&nbsp;Current</button>
+        <span id="cherryPickLoc-chrono" style="display:none"></span>
     </div>
 
 
     <script>
         document.body.addEventListener('htmx:afterSettle', () => {
-            var upBtn = document.getElementById("upDirBtn");
-            var openBtn = document.getElementById("openFileLoc")
+            var upBtn = document.getElementById("upDirBtn-chrono");
+            var openBtn = document.getElementById("openFileLoc-chrono")
 
-            upBtn.addEventListener("click", goUpDir);
-            openBtn.addEventListener("click", loadSelDir);
-            var dirSelGrps = document.querySelectorAll(".dir-grp");
+            upBtn.addEventListener("click", goUpDirChrono);
+            openBtn.addEventListener("click", loadSelDirChrono);
+            var dirSelGrps = document.querySelectorAll(".dir-grp-chrono");
             for (var i = 0; i < dirSelGrps.length; i++) {
-                dirSelGrps[i].addEventListener("change", updateSelDir);
+                dirSelGrps[i].addEventListener("change", updateSelDirChrono);
             }
-            var dirSelBtns = document.querySelectorAll(".dir-btn");
+            var dirSelBtns = document.querySelectorAll(".dir-btn-chrono");
             for (var i = 0; i < dirSelBtns.length; i++) {
-                dirSelBtns[i].addEventListener("dblclick", loadSelDir);
+                dirSelBtns[i].addEventListener("dblclick", loadSelDirChrono);
             }
-            var dirSel
-            document.getElementById("chronoFileBrowser").addEventListener("click", clearSelDir);
-            updateSelDir();
+            document.getElementById("chronoFileBrowser").addEventListener("click", clearSelDirChrono);
+            document.getElementById("download-chrono").addEventListener("click", downloadFileChrono)
+
+            document.getElementById("downloadDiff-chrono").addEventListener("click", startDiffDownloadChrono);
+            var cherryPickObserver = new MutationObserver(cherryPickChrono);
+            cherryPickObserver.observe(document.getElementById("cherryPickLoc-chrono"), { childList: true });
+
+            updateSelDirChrono();
         });
+
+        function downloadFileChrono() {
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
+            if (selectedFileBtn == null) {
+                return;
+            }
+
+            var selFile = currentDir;
+            if (currentDir == "/") {
+                selFile += selectedFileBtn.value;
+            } else {
+                selFile += "/" + selectedFileBtn.value;
+            }
+
+            var selSnap;
+            if (selectedFileBtn.id.includes("left")) {
+                selSnap = '{{leftSnap}}';
+            } else {
+                selSnap = '{{rightSnap}}';
+            }
+
+            const dlUrl = new URL('/ChronoDownload', window.location.href);
+            dlUrl.searchParams.append("poolId", "{{curPool.guid}}");
+            dlUrl.searchParams.append("selSnap", selSnap);
+            dlUrl.searchParams.append("targetFile", selFile);
+            const link = document.createElement('a');
+            link.href = dlUrl;
+            link.setAttribute('download', selSnap + "_" + selectedFileBtn.value);
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function getSelectedFilenameChrono() {
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
+            if (selectedFileBtn == null) {
+                return "";
+            }
+            return selectedFileBtn.value
+        }
+
+        function cherryPickChrono() {
+            locationReciever = document.getElementById("cherryPickLoc-chrono");
+            var pickLocation = locationReciever.innerText;
+            locationReciever.innerText = "";
+            if (pickLocation == null || pickLocation.length == 0) {
+                return;
+            }
+            console.log("Calling cherryPick to " + pickLocation);
+
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
+            if (selectedFileBtn == null) {
+                return;
+            }
+
+            var selSnap;
+            if (selectedFileBtn.id.includes("left")) {
+                selSnap = '{{leftSnap}}';
+            } else {
+                selSnap = '{{rightSnap}}';
+            }
+
+            var selectedLoc = getSelectedLocChrono();
+            htmx.ajax('POST', '/ChronoCherryPick', { target: '#toastContainer', swap: 'innerHTML', values: { poolId: '{{curPool.guid}}', snap: selSnap, targetFile: selectedLoc, destDir: pickLocation } });
+        }
+
+        function startDiffDownloadChrono() {
+            const currentDir = "{{currentDirectory}}";
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
+            if (selectedFileBtn == null || !selectedFileBtn.classList.contains("both-exist-chrono")) {
+                return;
+            }
+
+            var selFile = currentDir;
+            if (currentDir == "/") {
+                selFile += selectedFileBtn.value;
+            } else {
+                selFile += "/" + selectedFileBtn.value;
+            }
+
+            const diffUrl = new URL('/ChronoDiff', window.location.href);
+            diffUrl.searchParams.append("poolId", "{{curPool.guid}}");
+            diffUrl.searchParams.append("leftSnap", "{{leftSnap}}");
+            diffUrl.searchParams.append("rightSnap", "{{rightSnap}}");
+            diffUrl.searchParams.append("targetFile", selFile);
+            const link = document.createElement('a');
+            link.href = diffUrl;
+            link.setAttribute('download', '{{lSnapName}}--{{rSnapName}}_' + selectedFileBtn.value);
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
         
 
-        function getSelectedLoc() {
+        function getSelectedLocChrono() {
             const currentDir = "{{currentDirectory}}";
-            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
             if (selectedFileBtn == null) {
                 return currentDir;
             }
@@ -128,7 +236,7 @@
         }
 
 
-        function goUpDir() {
+        function goUpDirChrono() {
             const currentDir = "{{currentDirectory}}";
             if (currentDir == "/") {
                 return;
@@ -140,45 +248,51 @@
             if (aboveDir.length == 0) {
                 aboveDir = "/";
             }
-            loadDir(aboveDir);
+            loadDirChrono(aboveDir);
         }
 
-        function updateSelDir() {
+        function updateSelDirChrono() {
             const currentDir = "{{currentDirectory}}";
-            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
             if (selectedFileBtn == null) {
                 var defaultWriteable = "{{writeable}}" == "True";
-                setSelectionReadable(false);
-                document.getElementById("path-preview").textContent = "";
+                setSelectionReadableChrono(false);
+                document.getElementById("path-preview-chrono").textContent = "";
+                document.getElementById("downloadDiff-chrono").disabled = true;
+                document.getElementById("restoreFile-chrono").disabled = true;
+                document.getElementById("download-chrono").disabled = true;
                 return;
             }
-            setSelectionReadable(selectedFileBtn.classList.contains("readable"));
+            document.getElementById("downloadDiff-chrono").disabled = !selectedFileBtn.classList.contains("both-exist-chrono");
+            document.getElementById("download-chrono").disabled = !selectedFileBtn.classList.contains("file-chrono")
+            document.getElementById("restoreFile-chrono").disabled = false;
+            setSelectionReadableChrono(selectedFileBtn.classList.contains("readable"));
             if (currentDir.endsWith("/")) {
-                document.getElementById("path-preview").textContent = selectedFileBtn.value;
+                document.getElementById("path-preview-chrono").textContent = selectedFileBtn.value;
             } else {
-                document.getElementById("path-preview").textContent = "/" + selectedFileBtn.value;
+                document.getElementById("path-preview-chrono").textContent = "/" + selectedFileBtn.value;
             }
         }
 
-        function setSelectionReadable(isReadable) {
-            document.getElementById("openFileLoc").disabled = !isReadable;
+        function setSelectionReadableChrono(isReadable) {
+            document.getElementById("openFileLoc-chrono").disabled = !isReadable;
         }
 
-        function clearSelDir() {
+        function clearSelDirChrono() {
             if (event.target.tagName != "DIV") {
                 return;
             }
-            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
             if (selectedFileBtn == null) {
                 return;
             }
             selectedFileBtn.checked = false;
-            updateSelDir();
+            updateSelDirChrono();
         }
 
-        function loadSelDir() {
+        function loadSelDirChrono() {
             const currentDir = "{{currentDirectory}}";
-            var selectedFileBtn = document.querySelector('input[name="subDirSelect"]:checked');
+            var selectedFileBtn = document.querySelector('input[name="subDirSelect-chrono"]:checked');
             if (selectedFileBtn == null) {
                 return;
             }
@@ -190,14 +304,14 @@
                     selDir += "/" + selectedFileBtn.value;
                 }
 
-                loadDir(selDir)
+                loadDirChrono(selDir)
             }
         }
 
-        function loadDir(dir) {
+        function loadDirChrono(dir) {
             var e = new CustomEvent("changeDir", { bubbles: true, detail: dir });
             document.getElementById("chronoFileBrowser").dispatchEvent(e);
-            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoFileBrowser', swap: 'outerHTML', values: { currentDir: dir, poolId: '{{pool.guid}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
+            htmx.ajax('POST', '/ChronoFileBrowser', { target: '#chronoFileBrowser', swap: 'outerHTML', values: { currentDir: dir, poolId: '{{curPool.guid}}', leftSnap: '{{leftSnap}}', rightSnap: '{{rightSnap}}' } });
         }
     </script>
 </div>

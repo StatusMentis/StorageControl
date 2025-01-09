@@ -45,6 +45,8 @@
             <div class="modal-content"></div>
         </div>
     </div>
+    
+    <div id="toastContainer"></div>
     {% if toast != None %}
         <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="toast-header bg-warning">
@@ -54,6 +56,7 @@
             <div class="toast-body">{{toast}}</div>
         </div>
     {% endif %}
+    </div>
 
     <div id="snapshotBrowser" hx-post="/SnapshotBrowser" hx-trigger="load" hx-swap="innerHTML" hx-vals="js:{format:'table', poolId: '{{curPool.guid}}'}"></div>
 

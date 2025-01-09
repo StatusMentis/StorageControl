@@ -19,7 +19,7 @@
                     <input class="flex-fill" id="createDirName" name="createDirName" type="text">
                     <button class="btn btn-outline-success" hx-post="/ServerCreateDir" hx-target="#fileModal"
                         hx-swap="outerHTML"
-                        hx-vals="js:{currentDir:'{{currentDirectory}}', addDirName:document.getElementById('createDirName').value, browseTargetId:'{{browseTargetId}}'}">+</button>
+                        hx-vals="js:{currentDir:'{{currentDirectory}}', addDirName:document.getElementById('createDirName').value, browseTargetId:'{{browseTargetId}}', filenameSelect:getSelectFilename(), enableFilenameSelect:getEnableFilenameSelect() }">+</button>
                     <button class="btn btn-outline-danger" id="closeAddDir">-</button>
                     <script>
                         document.getElementById("closeAddDir").addEventListener("click", closeCreateDir)
@@ -49,19 +49,38 @@
         </div>
 
 
-        <div class="modal-footer">
+        <div class="modal-footer d-flex">
             <button id="openFileLoc" type="button" class="me-auto btn btn-secondary" hx-post="/ServerFileSelector"
                 hx-target="#fileModal" hx-swap="outerHTML"
-                hx-vals="js:{currentDir: getSelectedLoc(), browseTargetId:'{{browseTargetId}}'}">Open</button>
+                hx-vals="js:{currentDir: getSelectedLoc(), browseTargetId:'{{browseTargetId}}', filenameSelect: getSelectFilename(), enableFilenameSelect: getEnableFilenameSelect() }">Open</button>
+
+            {% if enableFilenameSelect %}
+                <input class="flex-fill" id="filenameSelector" name="filenameSelector" type="text" value="{{editableFilename}}">
+            {% endif %}
 
             <div id="enabledSelBtn" style="display:none">
                 <button id="subFileLoc" type="button" class="btn btn-success" data-bs-dismiss="modal">Select</button>
+                {% if enableFilenameSelect %}
+                <script>
+                    document.getElementById("subFileLoc").addEventListener("click", submitBrowsePath);
+                    function submitBrowsePath() {
+                        loc = getSelectedLoc();
+                        if (loc === '/') {
+                            loc += getSelectFilename();
+                        } else {
+                            loc += '/' + getSelectFilename();
+                        }
+                        document.getElementById("{{browseTargetId}}").innerHTML = loc;
+                    }
+                </script>
+                {% else %}
                 <script>
                     document.getElementById("subFileLoc").addEventListener("click", submitBrowsePath);
                     function submitBrowsePath() {
                         document.getElementById("{{browseTargetId}}").innerHTML = getSelectedLoc();
                     }
                 </script>
+                {% endif %}
             </div>
 
             <div id="disabledSelBtn">
@@ -80,7 +99,6 @@
                 var selBtn = document.getElementById("subFileLocDisabled");
                 new bootstrap.Tooltip(addBtn);
                 new bootstrap.Tooltip(selBtn);
-
                 upBtn.addEventListener("click", goUpDir);
                 addBtn.addEventListener("click", showCreate);
                 var dirSelGrps = document.querySelectorAll(".dir-grp");
@@ -92,6 +110,18 @@
                 document.getElementById("fileModal").addEventListener("click", clearSelDir);
                 updateSelDir();
             });
+
+
+            function getSelectFilename() {
+                if (getEnableFilenameSelect()) {
+                    return document.getElementById("filenameSelector").value;
+                }
+                return "";
+            }
+
+            function getEnableFilenameSelect() {
+                return '{{enableFilenameSelect}}' === 'True';
+            }
 
 
             function getSelectedLoc() {
@@ -123,7 +153,9 @@
                 }
                 var body = {
                     "currentDir": aboveDir,
-                    browseTargetId: '{{browseTargetId}}'
+                    browseTargetId: '{{browseTargetId}}',
+                    filenameSelect: getSelectFilename(),
+                    enableFilenameSelect: getEnableFilenameSelect()
                 };
                 htmx.ajax('POST', '/ServerFileSelector', { target: '#fileModal', swap: 'outerHTML', values: body });
             }
@@ -196,7 +228,7 @@
                         selDir += "/" + selectedFileBtn.value;
                     }
 
-                    htmx.ajax('POST', '/ServerFileSelector', { target: '#fileModal', swap: 'outerHTML', values: { currentDir: selDir, browseTargetId: '{{browseTargetId}}' } });
+                    htmx.ajax('POST', '/ServerFileSelector', { target: '#fileModal', swap: 'outerHTML', values: { currentDir: selDir, browseTargetId: '{{browseTargetId}}', filenameSelect: getSelectFilename(), enableFilenameSelect: getEnableFilenameSelect() } });
                 }
             }
         </script>

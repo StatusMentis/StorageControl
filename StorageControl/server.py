@@ -1,6 +1,6 @@
 from datetime import timedelta
-import logging
 import os
+from pathlib import Path
 
 from dbManager.DBManager import DBManager
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
@@ -310,12 +310,16 @@ def fileSelector():
     files = SysInterface.getFileInfoIn(curDir)
     writeable = SysInterface.getCreatePermission(curDir)
     browseTargetId = request.form.get("browseTargetId", "")
+    filenameSelect = request.form.get("filenameSelect", "")
+    enableFilenameSelect = request.form.get("enableFilenameSelect", "false") == "true"
     return render_template("templates/statusComponents/fileNavModal.html",
                     currentDirectory=curDir,
                     dirList=subDirs,
                     fileList=files,
                     writeable=writeable,
-                    browseTargetId=browseTargetId)
+                    browseTargetId=browseTargetId,
+                    editableFilename=filenameSelect,
+                    enableFilenameSelect=enableFilenameSelect)
 
 @app.route("/ServerCreateDir", methods = ["POST"])
 def createServerDir():
@@ -520,8 +524,6 @@ def snapshotBrowser():
 @app.route('/ChronoFileBrowser', methods=['POST'])
 def chronoFileBrowser():
     poolId = request.form.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     leftSnap = request.form.get("leftSnap", "")
     rightSnap = request.form.get("rightSnap", "")
@@ -537,8 +539,63 @@ def chronoFileBrowser():
     dirs, files = SysInterface.compareDirAndFiles(leftDirInfo, rightDirInfo, leftFileInfo, rightFileInfo)
 
     return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
-                           currentDirectory=currentDir, pool=pool, leftSnap=leftSnap, lSnapName=lSnapName,
+                           currentDirectory=currentDir, curPool=pool, leftSnap=leftSnap, lSnapName=lSnapName,
                            rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
+
+@app.route('/ChronoDiff', methods=['GET'])
+def chronoDiff():
+    poolId = request.args.get("poolId", "")
+    pool = structReporter.getPool(poolId)
+    leftSnap = request.args.get("leftSnap", "")
+    rightSnap = request.args.get("rightSnap", "")
+    targetFile = request.args.get("targetFile", "")
+
+    lSnapName = leftSnap.split('@')[1] if '@' in leftSnap else "Current"
+    leftSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, leftSnap, targetFile)
+    rSnapName = rightSnap.split('@')[1] if '@' in rightSnap else "Current"
+    rightSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, rightSnap, targetFile)
+
+    diffGen = SysInterface.buildDiffGenerator(leftSnapDir, rightSnapDir)
+    
+    res = Response(diffGen(), mimetype='application/octet-stream')
+    res.headers['Content-Disposition'] = 'attachment;filename=' + lSnapName + "--" + rSnapName + "_" + targetFile.split('/')[-1]
+    return res
+
+@app.route('/ChronoCherryPick', methods=['POST'])
+def chronoCopy():
+    poolId = request.form.get("poolId", "")
+    pool = structReporter.getPool(poolId)
+    originSnap = request.form.get("snap", "")
+    targetFile = request.form.get("targetFile", "")
+    destinationDir = request.form.get("destDir", "")
+    snapFileLoc = ZfsUtil.getDirInSnapshot(pool.mountpoint, originSnap, targetFile)
+
+    if Path(destinationDir).is_file():
+        success = False
+        toast = "Failed to copy to " + destinationDir + ". Target already exists"
+    else:
+        success = SysInterface.copyTo(snapFileLoc, destinationDir)
+        toast = "Successfully copied" + targetFile + " to " + destinationDir if success else "Failed to copy " + targetFile + " to " + destinationDir
+    return render_template("/templates/statusComponents/toast.html", toastCause="Cherry Pick Succeeded" if success else "Cherry Pick Failed",
+                           toast=toast)
+
+@app.route('/ChronoDownload', methods=['GET'])
+def chronoDownload():
+    poolId = request.args.get("poolId", "")
+    pool = structReporter.getPool(poolId)
+    selSnap = request.args.get("selSnap", "")
+    targetFile = request.args.get("targetFile", "")
+
+    snapName = selSnap.split('@')[1] if '@' in selSnap else "Current"
+    selSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, selSnap, targetFile)
+
+    fileGen = SysInterface.buildFileGenerator(selSnapDir)
+    
+    res = Response(fileGen(), mimetype='application/octet-stream')
+    res.headers['Content-Disposition'] = 'attachment;filename=' + snapName + "_" + targetFile.split('/')[-1]
+    res.headers['Content-Length'] = str(SysInterface.getFileSizeBytes(selSnapDir))
+    return res
+
 
 
 @app.route('/favicon.ico')
