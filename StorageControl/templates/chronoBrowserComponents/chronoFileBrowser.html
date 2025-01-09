@@ -144,30 +144,17 @@
                 selSnap = '{{rightSnap}}';
             }
 
-            fetch('/ChronoDownload', {
-                method: 'POST',
-                headers: {
-                'Accept': 'application/octet-stream',
-                'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    "poolId": "{{curPool.guid}}",
-                    "selSnap": selSnap,
-                    "targetFile": selFile
-                })
-            })
-            .then(response => response.arrayBuffer())
-            .then(buffer => {
-                const blob = new Blob([buffer], { type: 'application/octet-stream' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.setAttribute('download', selSnap + "_" + selectedFileBtn.value);
+            const dlUrl = new URL('/ChronoDownload', window.location.href);
+            dlUrl.searchParams.append("poolId", "{{curPool.guid}}");
+            dlUrl.searchParams.append("selSnap", selSnap);
+            dlUrl.searchParams.append("targetFile", selFile);
+            const link = document.createElement('a');
+            link.href = dlUrl;
+            link.setAttribute('download', selSnap + "_" + selectedFileBtn.value);
 
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            });
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         }
 
         function getSelectedFilenameChrono() {
@@ -219,31 +206,18 @@
                 selFile += "/" + selectedFileBtn.value;
             }
 
-            fetch('/ChronoDiff', {
-                method: 'POST',
-                headers: {
-                'Accept': 'application/octet-stream',
-                'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    "poolId": "{{curPool.guid}}",
-                    "leftSnap": "{{leftSnap}}",
-                    "rightSnap": "{{rightSnap}}",
-                    "targetFile": selFile
-                })
-            })
-            .then(response => response.arrayBuffer())
-            .then(buffer => {
-                const blob = new Blob([buffer], { type: 'application/octet-stream' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.setAttribute('download', '{{lSnapName}}--{{rSnapName}}_' + selectedFileBtn.value);
+            const diffUrl = new URL('/ChronoDiff', window.location.href);
+            diffUrl.searchParams.append("poolId", "{{curPool.guid}}");
+            diffUrl.searchParams.append("leftSnap", "{{leftSnap}}");
+            diffUrl.searchParams.append("rightSnap", "{{rightSnap}}");
+            diffUrl.searchParams.append("targetFile", selFile);
+            const link = document.createElement('a');
+            link.href = diffUrl;
+            link.setAttribute('download', '{{lSnapName}}--{{rSnapName}}_' + selectedFileBtn.value);
 
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            });
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         }
         
 
@@ -271,7 +245,7 @@
             var splitDirString = currentDir.split("/");
             splitDirString.pop();
             var aboveDir = splitDirString.join("/");
-            if (aboveDir.length == 0) {diffGen
+            if (aboveDir.length == 0) {
                 aboveDir = "/";
             }
             loadDirChrono(aboveDir);

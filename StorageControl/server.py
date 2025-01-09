@@ -542,13 +542,13 @@ def chronoFileBrowser():
                            currentDirectory=currentDir, curPool=pool, leftSnap=leftSnap, lSnapName=lSnapName,
                            rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
 
-@app.route('/ChronoDiff', methods=['POST'])
+@app.route('/ChronoDiff', methods=['GET'])
 def chronoDiff():
-    poolId = request.json.get("poolId", "")
+    poolId = request.args.get("poolId", "")
     pool = structReporter.getPool(poolId)
-    leftSnap = request.json.get("leftSnap", "")
-    rightSnap = request.json.get("rightSnap", "")
-    targetFile = request.json.get("targetFile", "")
+    leftSnap = request.args.get("leftSnap", "")
+    rightSnap = request.args.get("rightSnap", "")
+    targetFile = request.args.get("targetFile", "")
 
     lSnapName = leftSnap.split('@')[1] if '@' in leftSnap else "Current"
     leftSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, leftSnap, targetFile)
@@ -579,12 +579,12 @@ def chronoCopy():
     return render_template("/templates/statusComponents/toast.html", toastCause="Cherry Pick Succeeded" if success else "Cherry Pick Failed",
                            toast=toast)
 
-@app.route('/ChronoDownload', methods=['POST'])
+@app.route('/ChronoDownload', methods=['GET'])
 def chronoDownload():
-    poolId = request.json.get("poolId", "")
+    poolId = request.args.get("poolId", "")
     pool = structReporter.getPool(poolId)
-    selSnap = request.json.get("selSnap", "")
-    targetFile = request.json.get("targetFile", "")
+    selSnap = request.args.get("selSnap", "")
+    targetFile = request.args.get("targetFile", "")
 
     snapName = selSnap.split('@')[1] if '@' in selSnap else "Current"
     selSnapDir = ZfsUtil.getDirInSnapshot(pool.mountpoint, selSnap, targetFile)
@@ -593,6 +593,7 @@ def chronoDownload():
     
     res = Response(fileGen(), mimetype='application/octet-stream')
     res.headers['Content-Disposition'] = 'attachment;filename=' + snapName + "_" + targetFile.split('/')[-1]
+    res.headers['Content-Length'] = str(SysInterface.getFileSizeBytes(selSnapDir))
     return res
 
 

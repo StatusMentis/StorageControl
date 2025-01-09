@@ -242,6 +242,9 @@ class SysInterface:
         dirNames = [f for f in os.listdir(parentDir) if not Path(os.path.join(parentDir, f)).is_dir()]
         return dirNames
     
+    def getFileSizeBytes(filePath: str) -> int:
+        return os.path.getsize(filePath)
+    
     def getFileSizeStr(filePath: str) -> str:
         byteSize: int = os.path.getsize(filePath)
         for unit, power in DATA_UNITS.items():
@@ -315,7 +318,7 @@ class SysInterface:
         def genFileChunks():
             with open(loc, 'rb') as f:
                 while True:
-                    chunk = f.read(4 * 1024)
+                    chunk = f.read(100 * 1024)
                     if len(chunk) == 0:
                         break
                     yield chunk
