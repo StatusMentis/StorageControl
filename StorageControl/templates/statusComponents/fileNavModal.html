@@ -95,6 +95,9 @@
         <script>
             document.body.addEventListener('htmx:afterSettle', () => {
                 var upBtn = document.getElementById("upDirBtn");
+                if (upBtn == null) {
+                    return;
+                }
                 var addBtn = document.getElementById("createBtn");
                 var selBtn = document.getElementById("subFileLocDisabled");
                 new bootstrap.Tooltip(addBtn);
