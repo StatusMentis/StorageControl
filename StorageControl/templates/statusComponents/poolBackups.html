@@ -116,6 +116,7 @@
         <script>
             var typeSelector = document.getElementById("newHostTypeDropdown");
             typeSelector.addEventListener('change', updateSelectedHostType);
+            document.body.addEventListener('htmx:afterSettle', updateSelectedHostType);
 
             function updateSelectedHostType() {
                 if (typeSelector.value == "ZFS") {
@@ -130,7 +131,6 @@
                     document.getElementById("locationInput").style.display = "none";
                 }
             }
-            updateSelectedHostType();
         </script>
     </div>
 
@@ -167,10 +167,12 @@
             
                 <div class="ms-auto">
                     {% if backupHost.inProgressUuid|length > 0 %}
-                        <div id="backupProgressIndicator-{{backupHost.uuid}}">
+                        <div id="backupMonitorContainer-{{backupHost.uuid}}">
+                            <div id="backupProgressIndicator-{{backupHost.uuid}}"></div>
                             <script>
                                 htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
                             </script>
+                            <div class="d-flex"><button class="btn btn-danger ms-auto mt-2" type="button" hx-get="/BackupCancelConfirmationModal?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}" hx-target="#modalContainer" hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Cancel</button></div>
                         </div>
                     {% else %}
                         <div>

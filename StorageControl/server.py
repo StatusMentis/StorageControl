@@ -446,6 +446,15 @@ def cancelBackupJob():
     backupHandler.cancelBackupJob(hostUuid)
     return pollBackupJob()
 
+@app.route("/BackupCancelConfirmationModal")
+def cancelModal():
+    hostUuid = request.args.get("uuid", "")
+    poolId = request.args.get("poolId", "")
+    swapTarget = "#backupProgressIndicator-" + hostUuid
+    return render_template("/templates/statusComponents/confirmationModal.html",
+                           confirmAction="cancel backup job in progress", confirmSwapTarget=swapTarget,
+                           confirmURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId)
+
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
     poolId = request.args.get("poolId", "")
