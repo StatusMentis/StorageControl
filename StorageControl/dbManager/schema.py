@@ -103,3 +103,13 @@ class BackupProcess:
     lastUpdated: float
     status: int
     statusMsg: str
+
+@dataclass
+class GlobalConfig:
+    usageTreeDepth: int
+    statusMaxAgeDays: int
+    usageMaxAgeDays: int
+    criticalUsagePercent: int
+    alwaysNotify: int
+    discordWebhook: str
+    slackWebhook: str

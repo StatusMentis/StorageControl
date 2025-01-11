@@ -2,8 +2,8 @@ import time
 from typing import List
 import requests, logging
 
+from configManager import ConfigManager
 from dbManager.messageSchema import StorageStatusMessage
-from sysInterface import SysInterface
 
 def notifyStatus(messages: List[StorageStatusMessage]):
     messages.sort(key=lambda msg: msg.code)
@@ -23,7 +23,7 @@ def logNotifyStatus(messages: List[StorageStatusMessage]):
             logging.error(msg.message)
 
 def discordNotifyStatus(messages: List[StorageStatusMessage]):
-    hookUrl = SysInterface.getDiscordWebhook()
+    hookUrl = ConfigManager.getDiscordWebhook()
     if len(hookUrl) == 0:
         return
     
@@ -42,7 +42,7 @@ def discordNotifyStatus(messages: List[StorageStatusMessage]):
                       + response.content.decode())
         
 def slackNotifyStatus(messages: List[StorageStatusMessage]):
-    hookUrl = SysInterface.getSlackWebhook()
+    hookUrl = ConfigManager.getSlackWebhook()
     if len(hookUrl) == 0:
         return
     
@@ -70,7 +70,7 @@ def logNotifyBackupStart(pool: str, snap: str, method: str, location: str, size:
                  " at " + location)
 
 def discordNotifyBackupStart(pool: str, snap: str, method: str, location: str, size: str):
-    hookUrl = SysInterface.getDiscordWebhook()
+    hookUrl = ConfigManager.getDiscordWebhook()
     if len(hookUrl) == 0:
         return
     
@@ -83,7 +83,7 @@ def discordNotifyBackupStart(pool: str, snap: str, method: str, location: str, s
                       + response.content.decode())
         
 def slackNotifyBackupStart(pool: str, snap: str, method: str, location: str, size: str):
-    hookUrl = SysInterface.getSlackWebhook()
+    hookUrl = ConfigManager.getSlackWebhook()
     if len(hookUrl) == 0:
         return
     
@@ -109,7 +109,7 @@ def logNotifyBackupEnd(pool: str, snap: str, status: int):
         logging.error("Backup failed for snapshot " + snap + " of pool " + pool)
 
 def discordNotifyBackupEnd(pool: str, snap: str, status: int):
-    hookUrl = SysInterface.getDiscordWebhook()
+    hookUrl = ConfigManager.getDiscordWebhook()
     if len(hookUrl) == 0:
         return
     
@@ -126,7 +126,7 @@ def discordNotifyBackupEnd(pool: str, snap: str, status: int):
                       + response.content.decode())
         
 def slackNotifyBackupEnd(pool: str, snap: str, status: int):
-    hookUrl = SysInterface.getSlackWebhook()
+    hookUrl = ConfigManager.getSlackWebhook()
     if len(hookUrl) == 0:
         return
     

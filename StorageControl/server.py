@@ -2,6 +2,7 @@ from datetime import timedelta
 import os
 from pathlib import Path
 
+from configManager import ConfigManager
 from dbManager.DBManager import DBManager
 from flask import Flask, Response, render_template, request, redirect, send_from_directory
 
@@ -20,7 +21,7 @@ app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
 app.jinja_env.globals.update(toTimeString=toTimeString)
 app.jinja_env.globals.update(toSizeString=toSizeString)
-dbm: DBManager = SysInterface.getDBManager()
+dbm: DBManager = ConfigManager.getDBManager()
 structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
@@ -85,7 +86,7 @@ def poolStatus(toast=None):
 
     poolStatuses = statReporter.getRecentStatusTree(poolId)
     historyJsons, faultTotals = statReporter.getHistoryJson(poolId)
-    statusAge = SysInterface.getMaxHistAge()
+    statusAge = ConfigManager.getMaxStatusAge()
 
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=pool, allPools=structReporter.getPools(),

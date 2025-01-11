@@ -7,6 +7,7 @@ import subprocess
 from typing import List, Tuple
 import uuid
 from backupDaemon import BackupDaemon
+from configManager import ConfigManager
 from dbManager import schema
 from journalists.BackupWriter import BackupWriter
 from reporters.backupReporter import BackupReporter
@@ -51,7 +52,7 @@ class BackupManager:
         self.backupWriter.removeHostById(hostId)
 
     def cleanupDaemonComplete(self, procUuid: str):
-        backupWorkspace = SysInterface.getBackupDaemonWorkspace()
+        backupWorkspace = SysInterface.getBackupDaemonWorkspace(ConfigManager.getWorkspace())
         pidPath = Path(os.path.join(backupWorkspace, procUuid + ".pid"))
         pidPath.unlink(True)
         self.backupWriter.deleteBackupProcess(procUuid)

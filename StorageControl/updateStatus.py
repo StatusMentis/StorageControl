@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 import logging
 from argparse import ArgumentParser
 from typing import List
+from configManager import ConfigManager
 from journalists.BackupWriter import BackupWriter
 from notifier import notifyStatus
 from sysInterface import SysInterface
@@ -20,7 +21,8 @@ def main():
     arg_parser.add_argument("-s", "--silent", action="store_true", help="Overrides notification settings to run silently unless failure is present")
     options = arg_parser.parse_args()
 
-    config_ok = SysInterface.loadSystemConfig()
+    config_ok = SysInterface.loadSystemBinds()
+    config_ok = config_ok and ConfigManager.loadLocalConfig()
     if not config_ok:
         exit(1)
 
@@ -28,7 +30,7 @@ def main():
 
 def run(runDU: bool, silent: bool):
     logging.info("Acquiring database manager...")
-    dbm: DBManager = SysInterface.getDBManager()
+    dbm: DBManager = ConfigManager.getDBManager()
 
     logging.info("Journaling status update...")
     devParser = ZDBDeviceParser()
@@ -48,11 +50,11 @@ def run(runDU: bool, silent: bool):
     backupChecker = BackupWriter(dbm)
     backupChecker.updateHostAvailability(poolIdMap.values())
 
-    dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=SysInterface.getMaxHistAge())).timestamp())
-    dbm.cleanUsageTable((datetime.now() - timedelta(days=SysInterface.getMaxHistAge())).timestamp())
+    dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=ConfigManager.getMaxStatusAge())).timestamp())
+    dbm.cleanUsageTable((datetime.now() - timedelta(days=ConfigManager.getMaxUsageAge())).timestamp())
 
     logging.info("Post-processing status update...")
-    statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(SysInterface.getCriticalDiskUsage(), poolIdMap)
+    statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(ConfigManager.getCriticalDiskUsage(), poolIdMap)
     statusMessages += statParser.healthCheck()
 
     allOk = False
@@ -61,7 +63,7 @@ def run(runDU: bool, silent: bool):
         statusMessages.append(messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["OK"], "All pools healthy!"))
 
     logging.info("Status update finished")
-    if not allOk or (not silent and SysInterface.getAlwaysNotify()):
+    if not allOk or (not silent and ConfigManager.getAlwaysNotify()):
         notifyStatus(statusMessages)
 
 if __name__ == '__main__':

@@ -144,3 +144,11 @@ class DBManager(ABC):
     @abstractmethod
     def getProcessesByHostId(self, hostUuid: str) -> List[schema.BackupProcess]:
         pass
+
+    @abstractmethod
+    def writeGlobalConfig(self, config: schema.GlobalConfig):
+        pass
+
+    @abstractmethod
+    def readGlobalConfig(self) -> schema.GlobalConfig:
+        pass

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 from typing import List
 import uuid
+from configManager import ConfigManager
 from dbManager import schema
 from dbManager.DBManager import DBManager
 from journalists.foreignHostAdapters.hostAdapter import HostAdapter
@@ -57,7 +58,7 @@ class BackupWriter:
         self.dbm.writeNewBackupProcess(proc)
 
     def writeProcessPid(self, processId: str) -> bool:
-        pidPath = Path(os.path.join(SysInterface.getBackupDaemonWorkspace(), processId + ".pid"))
+        pidPath = Path(os.path.join(SysInterface.getBackupDaemonWorkspace(ConfigManager.getWorkspace()), processId + ".pid"))
         if not (pidPath.exists() and pidPath.is_file()):
             return False
         lines = []

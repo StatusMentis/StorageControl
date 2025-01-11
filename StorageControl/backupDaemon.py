@@ -10,6 +10,7 @@ import daemon
 import daemon.pidfile
 from argparse import ArgumentParser
 
+from configManager import ConfigManager
 from journalists import Util
 from journalists.BackupWriter import BackupWriter
 from journalists.foreignHostAdapters.directoryHostAdapter import DirectoryHostAdapter
@@ -38,7 +39,7 @@ class BackupDaemon:
         self.uuid = uuid
         self.expectedSizeStr = expectedSizeStr
         self.expectedSize = int(float(expectedSizeStr[:-1]) * Util.DATA_UNITS[expectedSizeStr[-1]])
-        self.statusWriter = BackupWriter(SysInterface.getDBManager())
+        self.statusWriter = BackupWriter(ConfigManager.getDBManager())
 
     def runSSHBackup(self, remoteHost: str, remoteUser: str, remotePool: str):
         err_str, sendProcess, recvProcess = self.sendSnapToSSH(remoteHost, remoteUser, remotePool)
@@ -230,7 +231,7 @@ def main():
     options = arg_parser.parse_args()
 
     estimated_size_str = BackupDaemon.getSendSize(options.dataset, options.incrementFrom, options.snapshot)
-    workspace = SysInterface.getBackupDaemonWorkspace()
+    workspace = SysInterface.getBackupDaemonWorkspace(ConfigManager.getWorkspace())
     job = BackupDaemon(workspace, options.id, options.dataset, options.snapshot, options.incrementFrom, options.password, estimated_size_str)
     def cancelHandler(_signum, _frame):
         job.cleanupAbort()
