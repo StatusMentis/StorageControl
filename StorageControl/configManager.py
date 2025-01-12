@@ -1,8 +1,11 @@
 from datetime import timedelta
+import json
 import logging
 from pathlib import Path
+from dbManager import schema
 from dbManager.DBManager import DBManager
 from dbManager.localDBManager import LocalDBManager
+from journalists.ConfigWriter import ConfigWriter
 from reporters.configReporter import ConfigReporter
 from sysInterface import SysInterface
 
@@ -78,6 +81,11 @@ class ConfigManager:
         if not localConfig.config_loaded:
             ConfigManager.loadLocalConfig()
         return localConfig.default_port
+    
+    def getGlobalConfigState() -> schema.GlobalConfig:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig()
 
     def getCriticalDiskUsage() -> int:
         if globalConfig == None:
@@ -99,10 +107,15 @@ class ConfigManager:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().usageMaxAgeDays
     
-    def getAlwaysNotify() -> bool:
+    def getEnableNotify() -> bool:
         if globalConfig == None:
             ConfigManager.loadGlobalConfig()
-        return globalConfig.getGlobalConfig().alwaysNotify == 1
+        return globalConfig.getGlobalConfig().enableNotify == 1
+    
+    def getNtfyWebhook() -> str:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig().ntfyWebhook
     
     def getDiscordWebhook() -> str:
         if globalConfig == None:
@@ -113,3 +126,10 @@ class ConfigManager:
         if globalConfig == None:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().slackWebhook
+    
+    def getConfigFromJsonStr(jsonStr: str) -> schema.GlobalConfig:
+        return json.loads(jsonStr, object_hook = lambda d: schema.GlobalConfig(**d))
+    
+    def writeGlobalConfig(configState: schema.GlobalConfig):
+        cfgWriter = ConfigWriter(ConfigManager.getDBManager())
+        cfgWriter.writeGlobalConfig(configState)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from configManager import ConfigManager
 from dbManager.DBManager import DBManager
-from flask import Flask, Response, render_template, request, redirect, send_from_directory
+from flask import Flask, Response, jsonify, render_template, request, redirect, send_from_directory
 
 from journalists.BackupWriter import BackupWriter
 from journalists.Util import toTimeString, toSizeString
@@ -57,7 +57,7 @@ def poolUsage():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     selPool = structReporter.getPool(poolId)
-    directories = contReporter.getPoolDirectories(poolId, 3)
+    directories = contReporter.getPoolDirectories(poolId, ConfigManager.getUsageTreeDepth())
     directories.sort(key=lambda dir : dir.size, reverse=True)
     return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
                            allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories)
@@ -608,10 +608,23 @@ def chronoDownload():
 
 
 
+
+
+@app.route('/Settings', methods=['GET'])
+def settingsMenu():
+    globalConfig = ConfigManager.getGlobalConfigState()
+    return render_template("/templates/SettingsTemplate.html", configState=globalConfig)
+
+@app.route('/SaveSettings', methods=['PUT'])
+def saveSettings():
+    config = ConfigManager.getConfigFromJsonStr(request.data)
+    ConfigManager.writeGlobalConfig(config)
+    return jsonify({'message': 'Global config updated successfully'}), 200
+
+
+
+
+
 @app.route('/favicon.ico')
 def favicon():
     return send_from_directory(os.path.join(app.root_path, 'static'), 'favicon.ico')
-
-@app.route('/spinner.svg')
-def spinner():
-    return send_from_directory(os.path.join(app.root_path, 'static'), 'spinner.svg')

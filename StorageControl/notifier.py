@@ -6,6 +6,8 @@ from configManager import ConfigManager
 from dbManager.messageSchema import StorageStatusMessage
 
 def notifyStatus(messages: List[StorageStatusMessage]):
+    if not ConfigManager.getEnableNotify():
+        return
     messages.sort(key=lambda msg: msg.code)
     messages.reverse()
     logNotifyStatus(messages)

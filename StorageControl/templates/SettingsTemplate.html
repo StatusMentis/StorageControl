@@ -1,0 +1,259 @@
+{% extends "templates/PageTemplate.html" %}
+{% block page %}
+<div class="row gap-2">
+    <div class="col-sm-1 col-md-2 col-lg-3 col-xl-4"></div>
+    <div class="col-xs-12 col-sm-10 col-md-8 col-lg-6 col-xl-4">
+        <div class="text-container">
+            <div class="container-fluid mt-2 mb-2 pb-2">
+                <style>
+                    .settings-container {
+                        background-color: white;
+                    }
+
+                    .settings-header {
+                        text-align: center;
+                        color: #333;
+                    }
+
+                    .settings-subheader {
+                        color: #555;
+                        margin-bottom: 0.3em;
+                    }
+
+                    .setting-group {
+                        margin-bottom: 3em;
+                    }
+
+                    .setting-subgroup {
+                        margin-bottom: 1.5em;
+                    }
+
+                    .setting-group label {
+                        font-size: larger;
+                        color: #555;
+                        margin-bottom: 0.05em;
+                    }
+
+                    .save-settings-btn {
+                        width: 100%;
+                    }
+
+                    .form-control {
+                        margin-bottom: 0.2em;
+                        color: #777;
+                    }
+
+                    .form-control::placeholder {
+                        color: #888;
+                        opacity: 1;
+                    }
+
+                    .form-check-input {
+                        width: 20px;
+                        height: 20px;
+                    }
+
+                    input:invalid {
+                        outline: 2px solid red;
+                    }
+                </style>
+
+                <div class="settings-container">
+                    <h1 class="settings-header">Settings</h1>
+
+                    <hr>
+                    <div class="setting-group">
+                        <h2 class="settings-subheader">Notifications</h2>
+                        <div class="setting-subgroup">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="notifications-toggle"
+                                    autocomplete="off" {% if configState.enableNotify==1 %}checked{% endif %}>
+                                <label class="form-check-label" for="notifications-toggle">Enable
+                                    notifications</label>
+                            </div>
+                        </div>
+
+                        <div class="setting-subgroup">
+                            <label for="critical-usage">Notify Above Disk Usage Threshold</label>
+                            <input type="number" id="critical-usage" class="form-control notification-details"
+                                placeholder="Enter critical usage (%)" autocomplete="off"
+                                value="{{configState.criticalUsagePercent}}">
+                        </div>
+
+                        <div class="setting-subgroup">
+                            <label for="ntfy-webhook">Ntfy Webhook URL</label>
+                            <input type="url" id="ntfy-webhook" class="form-control notification-details"
+                                placeholder="Enter webhook URL" autocomplete="off" value="{{configState.ntfyWebhook}}">
+
+                            <label for="discord-webhook">Discord Webhook URL</label>
+                            <input type="url" id="discord-webhook" class="form-control notification-details"
+                                placeholder="Enter webhook URL" autocomplete="off"
+                                value="{{configState.discordWebhook}}">
+
+                            <label for="slack-webhook">Slack Webhook URL</label>
+                            <input type="url" id="slack-webhook" class="form-control notification-details"
+                                placeholder="Enter webhook URL" autocomplete="off" value="{{configState.slackWebhook}}">
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h2 class="settings-subheader">Reporting</h2>
+
+                        <div class="setting-subgroup">
+                            <label for="usage-tree-depth">Usage Directory Tree Depth</label>
+                            <input type="number" id="usage-tree-depth" class="form-control"
+                                placeholder="Enter Tree Depth" autocomplete="off"
+                                value="{{configState.usageTreeDepth}}">
+                        </div>
+
+                        <div class="setting-subgroup">
+                            <label for="usage-hist-age">Usage History Length</label>
+                            <input type="number" id="usage-hist-age" class="form-control"
+                                placeholder="Enter maximum history age (days)" autocomplete="off"
+                                value="{{configState.usageMaxAgeDays}}">
+
+                            <label for="status-hist-age">Status History Length</label>
+                            <input type="number" id="status-hist-age" class="form-control"
+                                placeholder="Enter maximum history age (days)" autocomplete="off"
+                                value="{{configState.statusMaxAgeDays}}">
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h2 class="settings-subheader">Theme</h2>
+                        <div class="setting-subgroup">
+                            <label for="theme-select">Choose a theme</label>
+                            <select id="theme-select" class="form-select" autocomplete="off">
+                                <option value="light">Light</option>
+                                <option value="dark">Dark</option>
+                                <option value="blue">Blue</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="save-settings-btn" class="btn btn-primary save-settings-btn" disabled>Save
+                        Settings</button>
+                </div>
+
+                <script>
+                    const mustReloadOnSave = false;
+
+                    window.onload = () => {
+                        updateEnableNotificationSettings();
+                    };
+
+                    // Notification Settings
+                    document.getElementById('notifications-toggle').addEventListener("input", () => {
+                        updateEnableNotificationSettings();
+                        notReloadStateChange();
+                    });
+                    document.getElementById('critical-usage').addEventListener("input", (event) => {
+                        if (event.target.validity.typeMismatch) {
+                            event.target.setCustomValidity("Please enter a number");
+                        } else if (parseInt(event.target.value) < 1 || parseInt(event.target.value) > 99) {
+                            event.target.setCustomValidity("Number must be between 1 and 99");
+                        } else {
+                            event.target.setCustomValidity("");
+                        }
+                        notReloadStateChange();
+                    });
+                    document.getElementById('ntfy-webhook').addEventListener("input", notReloadStateChange);
+                    document.getElementById('discord-webhook').addEventListener("input", notReloadStateChange);
+                    document.getElementById('slack-webhook').addEventListener("input", notReloadStateChange);
+
+                    // Reporting Settings
+                    document.getElementById('usage-tree-depth').addEventListener("input", validateInputAboveZero);
+                    document.getElementById('usage-hist-age').addEventListener("input", validateInputAboveZero);
+                    document.getElementById('status-hist-age').addEventListener("input", validateInputAboveZero);
+
+                    // Theme Settings
+                    document.getElementById('theme-select').addEventListener("input", reloadStateChange);
+
+                    function notReloadStateChange() {
+                        // Notification Settings
+                        stateValid = document.getElementById('notifications-toggle').validity.valid;
+                        stateValid &= document.getElementById('critical-usage').validity.valid;
+                        stateValid &= document.getElementById('ntfy-webhook').validity.valid;
+                        stateValid &= document.getElementById('discord-webhook').validity.valid;
+                        stateValid &= document.getElementById('slack-webhook').validity.valid;
+
+                        // Reporting Settings
+                        stateValid &= document.getElementById('usage-tree-depth').validity.valid;
+                        stateValid &= document.getElementById('usage-hist-age').validity.valid;
+                        stateValid &= document.getElementById('status-hist-age').validity.valid;
+
+                        // Theme Settings
+                        stateValid &= document.getElementById('theme-select').validity.valid;
+
+                        document.getElementById('save-settings-btn').disabled = !stateValid;
+                    }
+
+                    function reloadStateChange() {
+                        notReloadStateChange();
+                        mustReloadOnSave = true;
+                    }
+
+                    function updateEnableNotificationSettings() {
+                        var notifyElements = document.querySelectorAll(".notification-details");
+                        for (var i = 0; i < notifyElements.length; i++) {
+                            notifyElements[i].disabled = !document.getElementById('notifications-toggle').checked;
+                        }
+                    }
+
+                    function validateInputAboveZero(event) {
+                        if (event.target.validity.typeMismatch) {
+                            event.target.setCustomValidity("Please enter a number");
+                        } else if (parseInt(event.target.value) <= 0) {
+                            event.target.setCustomValidity("Number must be greater than zero");
+                        } else {
+                            event.target.setCustomValidity("");
+                        }
+                        notReloadStateChange();
+                    }
+
+                    document.getElementById('save-settings-btn').addEventListener('click', function () {
+                        var newConfigState = {
+                            // Notification Settings
+                            enableNotify: document.getElementById('notifications-toggle').value,
+                            criticalUsagePercent: document.getElementById('critical-usage').value,
+                            ntfyWebhook: document.getElementById('ntfy-webhook').value,
+                            discordWebhook: document.getElementById('discord-webhook').value,
+                            slackWebhook: document.getElementById('slack-webhook').value,
+
+                            // Reporting Settings
+                            usageTreeDepth: document.getElementById('usage-tree-depth').value,
+                            usageMaxAgeDays: document.getElementById('usage-hist-age').value,
+                            statusMaxAgeDays: document.getElementById('status-hist-age').value,
+
+                            // Theme Settings
+                            //theme: document.getElementById('theme-select').value,
+                        };
+
+                        fetch("/SaveSettings", {
+                            method: 'PUT',
+                            headers: {
+                                'Content-type': 'application/json'
+                            },
+                            body: JSON.stringify(newConfigState)
+                        }).then((res) => {
+                            if (!res.ok) {
+                                alert("Failed to save settings. Status code " + res.status);
+                                return;
+                            }
+                            if (mustReloadOnSave) {
+                                location.reload(true);
+                            } else {
+                                document.getElementById('save-settings-btn').disabled = true;
+                            }
+                        }).catch((e) => {
+                            alert("Failed to save settings. " + e);
+                        });
+                    });
+                </script>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="col-sm-1 col-md-2 col-lg-3 col-xl-4"></div>
+</div>
+{% endblock page %}

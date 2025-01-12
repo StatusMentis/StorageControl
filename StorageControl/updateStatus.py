@@ -63,7 +63,7 @@ def run(runDU: bool, silent: bool):
         statusMessages.append(messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["OK"], "All pools healthy!"))
 
     logging.info("Status update finished")
-    if not allOk or (not silent and ConfigManager.getAlwaysNotify()):
+    if not allOk:
         notifyStatus(statusMessages)
 
 if __name__ == '__main__':

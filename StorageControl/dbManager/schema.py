@@ -110,6 +110,7 @@ class GlobalConfig:
     statusMaxAgeDays: int
     usageMaxAgeDays: int
     criticalUsagePercent: int
-    alwaysNotify: int
+    enableNotify: int
+    ntfyWebhook: str
     discordWebhook: str
     slackWebhook: str
