@@ -1,3 +1,4 @@
+from configManager import ConfigManager
 from server import app
 import subprocess, logging, shutil, sys, os, pathlib
 from sysInterface import SysInterface
@@ -11,12 +12,13 @@ def main():
                             help="Testing utility to run StorageControl on a flask development server instead of gunicorn. Do not use regularly")
     options = arg_parser.parse_args()
 
-    config_ok = SysInterface.loadSystemConfig()
+    config_ok = SysInterface.loadSystemBinds()
+    config_ok = config_ok and ConfigManager.loadLocalConfig()
     if not config_ok:
         exit(1)
 
-    host = options.bind if options.bind is not None else SysInterface.getHost()
-    port = options.port if options.port is not None else SysInterface.getPort()
+    host = options.bind if options.bind is not None else ConfigManager.getHost()
+    port = options.port if options.port is not None else ConfigManager.getPort()
 
     gunicorn_loc = shutil.which('gunicorn')
     if gunicorn_loc is None:

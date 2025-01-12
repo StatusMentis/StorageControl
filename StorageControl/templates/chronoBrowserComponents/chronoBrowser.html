@@ -60,7 +60,7 @@
 
     <div id="snapshotBrowser" hx-post="/SnapshotBrowser" hx-trigger="load" hx-swap="innerHTML" hx-vals="js:{format:'table', poolId: '{{curPool.guid}}'}"></div>
 
-    <div id="dualBrowser"></div>
+    <div id="dualBrowser" class="pb-2"></div>
 
     <script>
         document.getElementById("snapshotBrowser").addEventListener("left-snap-select", selSnapLeft);

@@ -14,6 +14,7 @@ class LocalDBManager(DBManager):
     USAGE_TABLE: str = "UsageHistory"
     BACKUP_HOST_TABLE: str = "BackupHosts"
     BACKUP_PROC_TABLE: str = "BackupProcesses"
+    GLOBAL_CONFIG_TABLE: str = "GlobalConfig"
 
     dbPath: str
 
@@ -326,3 +327,21 @@ class LocalDBManager(DBManager):
                 for row in res:
                     processes.append(schema.BackupProcess(*row))
         return processes
+
+    def writeGlobalConfig(self, config: schema.GlobalConfig):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("DROP TABLE if EXISTS " + self.GLOBAL_CONFIG_TABLE)
+                cursor.execute("CREATE TABLE " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INTEGER, statusMaxAgeDays INTEGER, usageMaxAgeDays INTEGER, criticalUsagePercent INTEGER, enableNotify INTEGER, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT)")
+                cursor.execute("INSERT INTO " + self.GLOBAL_CONFIG_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (config.usageTreeDepth, config.statusMaxAgeDays, config.usageMaxAgeDays, config.criticalUsagePercent, config.enableNotify, config.ntfyWebhook, config.discordWebhook, config.slackWebhook))
+            connection.commit()
+
+    def readGlobalConfig(self) -> schema.GlobalConfig:
+        config = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INTEGER, statusMaxAgeDays INTEGER, usageMaxAgeDays INTEGER, criticalUsagePercent INTEGER, enableNotify INTEGER, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT)")
+                res = cursor.execute("SELECT * FROM " + self.GLOBAL_CONFIG_TABLE)
+                for row in res:
+                    config = schema.GlobalConfig(*row)
+        return config
