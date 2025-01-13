@@ -37,5 +37,5 @@ class ContentsReporter:
     def invalidateCache(self):
         for cache in self.usageCache.values():
             cache.invalidate()
-        for cache in self.poolDirCaches.values():
-            cache.invalidate()
+        # Need to rebuild lambdas when depth setting is changed
+        self.poolDirCaches = {}

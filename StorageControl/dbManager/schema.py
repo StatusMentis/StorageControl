@@ -114,3 +114,4 @@ class GlobalConfig:
     ntfyWebhook: str
     discordWebhook: str
     slackWebhook: str
+    themeName: str

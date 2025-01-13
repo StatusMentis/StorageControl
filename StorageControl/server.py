@@ -15,6 +15,7 @@ from reporters.statusReporter import StatusReporter
 from rsaUtil import RSAUtil
 from backupManager import BackupManager
 from sysInterface import SysInterface
+from themes import Theme
 from zfsUtil import ZfsUtil
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
@@ -39,6 +40,7 @@ def updateAndRefresh(updateDU: bool):
     contReporter.invalidateCache()
     statReporter.invalidateCache()
     backupHandler.invalidateCache()
+    ConfigManager.invalidateCache()
 
 @app.route("/")
 def home():
@@ -49,7 +51,8 @@ def usage():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, theme=theme)
 
 @app.route("/PoolUsage")
 def poolUsage():
@@ -59,8 +62,9 @@ def poolUsage():
     selPool = structReporter.getPool(poolId)
     directories = contReporter.getPoolDirectories(poolId, ConfigManager.getUsageTreeDepth())
     directories.sort(key=lambda dir : dir.size, reverse=True)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
-                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories)
+                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
@@ -75,7 +79,8 @@ def status():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId, theme=theme)
 
 @app.route("/PoolStatus")
 def poolStatus(toast=None):
@@ -88,10 +93,11 @@ def poolStatus(toast=None):
     historyJsons, faultTotals = statReporter.getHistoryJson(poolId)
     statusAge = ConfigManager.getMaxStatusAge()
 
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=pool, allPools=structReporter.getPools(),
                            historyJsons=historyJsons, faultTotals=faultTotals,
-                           poolStatuses=poolStatuses, statusAge=statusAge, toast=toast)
+                           poolStatuses=poolStatuses, statusAge=statusAge, toast=toast, theme=theme)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
@@ -127,6 +133,7 @@ def statusSudoModal():
     if reqType == "clearStatus":
         completionUrl = "/ClearStatus?poolId=" + poolId
         commandStatement = "clear errors in " + pool.name
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
                            poolId=poolId,
@@ -134,7 +141,8 @@ def statusSudoModal():
                            completionURL=completionUrl,
                            warningMsg="",
                            sudoSwapTarget="#poolStatus",
-                           pubKey=passwordHandler.getPublicKeyPEM())
+                           pubKey=passwordHandler.getPublicKeyPEM(),
+                           theme=theme)
 
 
 
@@ -143,7 +151,8 @@ def snapshots():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, theme=theme)
 
 @app.route("/PoolSnapshots")
 def poolSnapshots():
@@ -155,12 +164,13 @@ def poolSnapshots():
     pool = structReporter.getPool(poolId)
     deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
     deletableClones = structReporter.getClonesDeletable(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolSnapshots.html",
                            curPool=pool, allPools=structReporter.getPools(),
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
-                           toast=None)
+                           toast=None, theme=theme)
 
 def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
     poolId = request.args.get("poolId", "")
@@ -171,12 +181,13 @@ def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
     pool = structReporter.getPool(poolId)
     deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
     deletableClones = structReporter.getClonesDeletable(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolSnapshots.html",
                            curPool=pool, allPools=structReporter.getPools(),
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
-                           toastCause=toastCause, toast=toastMsg)
+                           toastCause=toastCause, toast=toastMsg, theme=theme)
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
@@ -294,6 +305,7 @@ def snapshotsSudoModal():
     elif reqType == "cloneSnap":
         completionUrl = "/CloneSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "clone snapshot " + name
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
                            poolId=poolId,
@@ -301,7 +313,8 @@ def snapshotsSudoModal():
                            completionURL=completionUrl,
                            warningMsg="",
                            sudoSwapTarget="#poolSnapshots",
-                           pubKey=passwordHandler.getPublicKeyPEM())
+                           pubKey=passwordHandler.getPublicKeyPEM(),
+                           theme=theme)
 
 
 @app.route("/ServerFileSelector", methods = ['POST'])
@@ -313,6 +326,7 @@ def fileSelector():
     browseTargetId = request.form.get("browseTargetId", "")
     filenameSelect = request.form.get("filenameSelect", "")
     enableFilenameSelect = request.form.get("enableFilenameSelect", "false") == "true"
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/fileNavModal.html",
                     currentDirectory=curDir,
                     dirList=subDirs,
@@ -320,7 +334,8 @@ def fileSelector():
                     writeable=writeable,
                     browseTargetId=browseTargetId,
                     editableFilename=filenameSelect,
-                    enableFilenameSelect=enableFilenameSelect)
+                    enableFilenameSelect=enableFilenameSelect,
+                    theme=theme)
 
 @app.route("/ServerCreateDir", methods = ["POST"])
 def createServerDir():
@@ -339,7 +354,8 @@ def backups():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId, theme=theme)
 
 @app.route("/PoolBackups")
 def poolBackups():
@@ -347,18 +363,20 @@ def poolBackups():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
                             allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
-                            toast=None)
+                            toast=None, theme=theme)
 
 def poolBackupsWithToast(toastCause: str, toastMsg: str):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
                            allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
-                           toastCause=toastCause, toast=toastMsg)
+                           toastCause=toastCause, toast=toastMsg, theme=theme)
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
@@ -436,10 +454,11 @@ def pollBackupJob():
     pool = structReporter.getPool(poolId)
     if completionPercent == "Done":
         updateAndRefresh(False)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     # TODO: Send toast on failure status
     return render_template("/templates/statusComponents/jobProgressBar.html",
                            percentComplete=completionPercent, inProgressSnap=inProgressSnap,
-                           hostUuid=hostUuid, curPool=pool)
+                           hostUuid=hostUuid, curPool=pool, theme=theme)
 
 @app.route("/CancelBackupJob")
 def cancelBackupJob():
@@ -452,9 +471,10 @@ def cancelModal():
     hostUuid = request.args.get("uuid", "")
     poolId = request.args.get("poolId", "")
     swapTarget = "#backupProgressIndicator-" + hostUuid
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("/templates/statusComponents/confirmationModal.html",
                            confirmAction="cancel backup job in progress", confirmSwapTarget=swapTarget,
-                           confirmURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId)
+                           confirmURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId, theme=theme)
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
@@ -482,6 +502,7 @@ def backupsSudoModal():
         warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
         swapTarget="#poolBackups"
         redType = "htmx"
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/sudoModal.html",
                            user="\"" + SysInterface.getSubprocessUser() + "\"",
                            commandStatement=commandStatement,
@@ -494,7 +515,8 @@ def backupsSudoModal():
                            warningMsg=warningMsg,
                            sudoSwapTarget=swapTarget,
                            type=redType,
-                           pubKey=passwordHandler.getPublicKeyPEM())
+                           pubKey=passwordHandler.getPublicKeyPEM(),
+                           theme=theme)
 
 
 
@@ -505,7 +527,8 @@ def chronoBrowser():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId, theme=theme)
 
 @app.route("/PoolChronoBrowser")
 def poolChronoBrowser():
@@ -513,8 +536,9 @@ def poolChronoBrowser():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=pool,
-                           allPools=structReporter.getPools(), toast=None)
+                           allPools=structReporter.getPools(), toast=None, theme=theme)
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
@@ -528,8 +552,9 @@ def snapshotBrowser():
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     snapshots = structReporter.getSnapshots(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=pool,
-                           snapshots=snapshots)
+                           snapshots=snapshots, theme=theme)
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
 def chronoFileBrowser():
@@ -548,9 +573,10 @@ def chronoFileBrowser():
     rightDirInfo, rightFileInfo = SysInterface.getDirContents(rightSnapDir)
     dirs, files = SysInterface.compareDirAndFiles(leftDirInfo, rightDirInfo, leftFileInfo, rightFileInfo)
 
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("/templates/chronoBrowserComponents/chronoFileBrowser.html",
                            currentDirectory=currentDir, curPool=pool, leftSnap=leftSnap, lSnapName=lSnapName,
-                           rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values())
+                           rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values(), theme=theme)
 
 @app.route('/ChronoDiff', methods=['GET'])
 def chronoDiff():
@@ -586,8 +612,9 @@ def chronoCopy():
     else:
         success = SysInterface.copyTo(snapFileLoc, destinationDir)
         toast = "Successfully copied" + targetFile + " to " + destinationDir if success else "Failed to copy " + targetFile + " to " + destinationDir
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("/templates/statusComponents/toast.html", toastCause="Cherry Pick Succeeded" if success else "Cherry Pick Failed",
-                           toast=toast)
+                           toast=toast, theme=theme)
 
 @app.route('/ChronoDownload', methods=['GET'])
 def chronoDownload():
@@ -613,12 +640,14 @@ def chronoDownload():
 @app.route('/Settings', methods=['GET'])
 def settingsMenu():
     globalConfig = ConfigManager.getGlobalConfigState()
-    return render_template("/templates/SettingsTemplate.html", configState=globalConfig)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("/templates/SettingsTemplate.html", configState=globalConfig, theme=theme)
 
 @app.route('/SaveSettings', methods=['PUT'])
 def saveSettings():
     config = ConfigManager.getConfigFromJsonStr(request.data)
     ConfigManager.writeGlobalConfig(config)
+    ConfigManager.invalidateCache()
     return jsonify({'message': 'Global config updated successfully'}), 200
 
 

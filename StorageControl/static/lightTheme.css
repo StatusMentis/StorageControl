@@ -1,0 +1,156 @@
+
+/* Global Settings */
+body {
+    background-color: rgb(221, 221, 221);
+}
+
+nav {
+    background-color: rgb(121, 109, 0);
+}
+
+.nav-separator {
+    font-size: x-large;
+    position: relative;
+    top: 5px;
+    color: rgb(218, 218, 218);
+}
+
+.text-container {
+    background-color: rgb(255, 255, 255);
+    border-radius: 8px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    padding-top: 0.5em;
+}
+
+.toast {
+    background-color: white !important;
+}
+
+.modal-content {
+    background-color: white !important;
+}
+
+.text-header {
+    color: #333;
+}
+
+.text-highlight {
+    color:#0d6efd
+}
+
+.text-subheader {
+    color: #555;
+    margin-bottom: 0.3em;
+}
+
+.text-default {
+    color: #555;
+}
+
+.text-light {
+    color: #777;
+}
+
+.text-input {
+    color: #777;
+}
+
+.text-fine-print {
+    color: #777;
+    font-style: italic;
+    font-size: smaller
+}
+
+.text-label {
+    font-size: larger;
+    color: #555;
+    margin-bottom: 0.05em;
+}
+
+.form-control::placeholder {
+    color: #888;
+    opacity: 1;
+}
+
+input:invalid {
+    outline: 2px solid red;
+}
+
+.table-container {
+    overflow-x: scroll;
+}
+
+.table-scroller {
+    overflow-y: scroll;
+}
+
+table {
+    margin-bottom: 0px !important;
+}
+
+
+
+/* Settings Page */
+.settings-header {
+    text-align: center;
+}
+
+.setting-group {
+    margin-bottom: 3em;
+}
+
+.setting-subgroup {
+    margin-bottom: 1.5em;
+}
+
+.save-settings-btn {
+    width: 100%;
+}
+
+.settings-input {
+    margin-bottom: 0.2em;
+}
+
+.form-check-input {
+    width: 20px;
+    height: 20px;
+}
+
+
+/* Usage Page */
+.square-container {
+    margin: 2% 2% 2% 2%;
+    aspect-ratio: 1 / 1;
+}
+
+/* Status Page */
+.status-vdev-row>td,
+.status-vdev-row>th {
+    background-color: rgb(226, 226, 226) !important;
+}
+
+/* Backups Page */
+
+.listing-container {
+    border: 1px solid black;
+    border-radius: 5px;
+    padding: 1%
+}
+
+/* ChronoBrowser */
+
+.file-browser-container {
+    border: 1px;
+    border-style: solid;
+    border-radius: 2em
+}
+
+.dir-scroller {
+    border: 1px;
+    border-style: solid none
+}
+
+.snap-scroller {
+    border: rgb(179, 179, 179) 1px;
+    border-style: solid none
+}

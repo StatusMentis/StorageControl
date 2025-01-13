@@ -127,9 +127,19 @@ class ConfigManager:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().slackWebhook
     
+    def getThemeName() -> str:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig().themeName
+    
     def getConfigFromJsonStr(jsonStr: str) -> schema.GlobalConfig:
         return json.loads(jsonStr, object_hook = lambda d: schema.GlobalConfig(**d))
     
     def writeGlobalConfig(configState: schema.GlobalConfig):
         cfgWriter = ConfigWriter(ConfigManager.getDBManager())
         cfgWriter.writeGlobalConfig(configState)
+
+    def invalidateCache():
+        if globalConfig == None:
+            return
+        globalConfig.invalidate()
