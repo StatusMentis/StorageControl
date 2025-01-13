@@ -1,14 +1,14 @@
 <div id="chronoFileBrowser">
     <div class="d-flex justify-content-between align-items-end">
         <span style="width:15vw; font-weight:bold">{{lSnapName}}</span>
-        <div class="d-flex ps-3 pe-2 align-items-center" style="min-width:30vw; max-width:70vw; border: 1px; border-style: solid; border-radius: 2em">
-            <div class="flex-fill align-items-center" style="vertical-align:middle">{{currentDirectory}}<span id="path-preview-chrono" style="color:#0d6efd"></span></div>
+        <div class="d-flex ps-3 pe-2 align-items-center file-browser-container" style="min-width:30vw; max-width:70vw;">
+            <div class="flex-fill align-items-center" style="vertical-align:middle">{{currentDirectory}}<span id="path-preview-chrono" class="text-highlight"></span></div>
             <button class="btn" id="upDirBtn-chrono">..</button>
         </div>
         <span style="width:15vw; text-align:right; font-weight:bold">{{rSnapName}}</span>
     </div>
 
-    <div class="dir-scroller mt-1 mb-1" style="height: 30vh; overflow-y: scroll; overflow-x:hidden; border: 1px; border-style: solid none">
+    <div class="dir-scroller mt-1 mb-1" style="height: 30vh; overflow-y: scroll; overflow-x:hidden;">
         {% for file in dirList %}
         <div class="row flex-nowrap">
             <div class="col">

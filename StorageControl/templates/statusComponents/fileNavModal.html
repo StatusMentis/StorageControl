@@ -1,7 +1,7 @@
 <div id="fileModal" class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
         <div class="modal-header">
-            <span class="flex-fill">{{currentDirectory}}<span id="path-preview" style="color:#0d6efd"></span></span>
+            <span class="flex-fill">{{currentDirectory}}<span class="text-highlight" id="path-preview"></span></span>
             <button class="btn" id="upDirBtn">..</button>
             {% if writeable %}
             <button class="btn" data-toggle="tooltip" data-placement="top" title="Create directory"
@@ -14,10 +14,10 @@
 
 
         <div class="modal-body" style="height: 30vh; overflow-y: scroll;">
-            <div id="dirAdder" style="display: none">
+            <div class="mb-1" id="dirAdder" style="display: none">
                 <div class="d-flex">
-                    <input class="flex-fill" id="createDirName" name="createDirName" type="text">
-                    <button class="btn btn-outline-success" hx-post="/ServerCreateDir" hx-target="#fileModal"
+                    <input class="flex-fill form-control me-1" id="createDirName" name="createDirName" type="text">
+                    <button class="btn btn-outline-success me-1" hx-post="/ServerCreateDir" hx-target="#fileModal"
                         hx-swap="outerHTML"
                         hx-vals="js:{currentDir:'{{currentDirectory}}', addDirName:document.getElementById('createDirName').value, browseTargetId:'{{browseTargetId}}', filenameSelect:getSelectFilename(), enableFilenameSelect:getEnableFilenameSelect() }">+</button>
                     <button class="btn btn-outline-danger" id="closeAddDir">-</button>
@@ -167,7 +167,10 @@
             function showCreate() {
                 var allowShow = "{{writeable}}";
                 if (allowShow == "True") {
-                    document.getElementById("dirAdder").style.display = "block";
+                    var dirAdder = document.getElementById("dirAdder")
+                    dirAdder.style.display = "block";
+                    dirAdder.focus();
+                    dirAdder.scrollIntoView(true);
                 }
             }
 

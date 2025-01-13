@@ -56,9 +56,9 @@
         </div>
     {% endif %}
     
-    <h4 style="text-align:center">Health Summary</h4>
+    <h4 class="text-header" style="text-align:center">Health Summary</h4>
     <div class="table-container">
-        <table class="table table-bordered">
+        <table class="table table-bordered table-status">
             <thead class="table-dark">
                 <tr>
                     <th scope="col" colspan="2" style="text-align:center">Device</th>
@@ -96,14 +96,14 @@
                 {% endif %}
                 {% for vdev in poolStatuses.vdevs %}
                     {% if vdev.readErrors > 0 or vdev.writeErrors > 0 or vdev.checksumErrors > 0 %}
-                        <tr class="table-active table-danger">
+                        <tr class="status-vdev-row table-danger">
                             <th scope="row">{{vdev.name}}</th>
                             <td>{{vdev.state}}</td>
                             <td style="text-align:right">{{vdev.readErrors}}/{{vdev.writeErrors}}/{{vdev.checksumErrors}}</td>
                             <td style="text-align:right">{{faultTotals[vdev.guid]}}</td>
                         </tr>
                     {% else %}
-                        <tr class="table-active">
+                        <tr class="status-vdev-row">
                             <th scope="row">{{vdev.name}}</th>
                             <td>{{vdev.state}}</td>
                             <td style="text-align:right">{{vdev.readErrors}}/{{vdev.writeErrors}}/{{vdev.checksumErrors}}</td>
@@ -134,7 +134,7 @@
 
     <br><br>
 
-    <h4 style="text-align:center">Fault History</h4>
+    <h4 class="text-header" style="text-align:center">Fault History</h4>
 
     <div class="row">
         {% for dev, histJson in historyJsons.items() %}
@@ -191,7 +191,8 @@
                                     display: true,
                                     font: {
                                         size: 20
-                                    }
+                                    },
+                                    color: '{{theme.chartTextColor}}'
                                 },
                                 tooltip: {
                                     titleFont: {
@@ -199,6 +200,11 @@
                                     },
                                     bodyFont: {
                                         size: 18
+                                    }
+                                },
+                                legend: {
+                                    labels: {
+                                        color: '{{theme.chartTextColor}}'
                                     }
                                 }
                             },
@@ -211,13 +217,27 @@
                                     },
                                     title: {
                                         display: true,
-                                        text: 'Date'
+                                        text: 'Date',
+                                        color: '{{theme.chartTextColor}}',
+                                    },
+                                    ticks: {
+                                        color: '{{theme.chartTextColor}}'
+                                    },
+                                    grid: {
+                                        color: '#777'
                                     }
                                 },
                                 y: {
                                     title: {
                                         display: true,
-                                        text: 'Error Incidence'
+                                        text: 'Error Incidence',
+                                        color: '{{theme.chartTextColor}}'
+                                    },
+                                    ticks: {
+                                        color: '{{theme.chartTextColor}}'
+                                    },
+                                    grid: {
+                                        color: '#777'
                                     }
                                 }
                             }

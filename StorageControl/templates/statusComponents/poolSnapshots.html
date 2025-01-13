@@ -55,13 +55,7 @@
         </div>
     {% endif %}
     
-    <style>
-        .table-container {
-            overflow-x: scroll;
-
-        }
-    </style>
-    <h4 style="text-align:center">Snapshots of {{curPool.name}}</h4>
+    <h4 class="text-header" style="text-align:center">Snapshots of {{curPool.name}}</h4>
     <div class="table-container">
         <table class="table table-striped table-bordered">
             <thead class="table-dark">
@@ -76,7 +70,7 @@
             </thead>
             <tbody class="align-middle">
                 <tr>
-                    <th scope="row"><input name="name" value="{{curPool.name}}@" type="text"></th>
+                    <th scope="row"><input class="form-control" name="name" value="{{curPool.name}}@" type="text"></th>
                     <td></td>
                     <td></td>
                     <td></td>
@@ -121,7 +115,7 @@
 
     <br><br>
     
-    <h4 style="text-align:center">Clones of {{curPool.name}}</h4>
+    <h4 class="text-header" style="text-align:center">Clones of {{curPool.name}}</h4>
     <div class="table-container">
         <table class="table table-striped table-bordered">
             <thead class="table-dark">

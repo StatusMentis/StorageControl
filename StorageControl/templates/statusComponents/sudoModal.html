@@ -9,10 +9,10 @@
           Your password will be encrypted, even over plain HTTP.
       </p>
       
-      <input id="sudoPass" name="sudoPass" type="password">
+      <input class="form-control" style="width: 100%;" id="sudoPass" name="sudoPass" type="password">
 
       {% if warningMsg|length != 0 %}
-        <p style="font-style: italic; font-size: smaller">
+        <p class="text-fine-print">
             {{warningMsg}}
         </p>
       {% endif %}

@@ -2,33 +2,31 @@
     <div class="d-flex align-items-center">
         <span class="fs-2 fw-bold">Pool Backups</span>
         <div class="d-inline-block ms-auto">
-            <button id="updateButton"
-                class="btn btn-secondary"
-                hx-get="/UpdatedBackups?poolId={{curPool.guid}}"
-                hx-target="#poolBackups"
-                hx-swap="outerHTML">
+            <button id="updateButton" class="btn btn-secondary" hx-get="/UpdatedBackups?poolId={{curPool.guid}}"
+                hx-target="#poolBackups" hx-swap="outerHTML">
                 Update
             </button>
             <script>
                 var updateButton = document.getElementById("updateButton")
                 updateButton.addEventListener("click", indicateLoadingPage)
-            
+
                 function indicateLoadingPage() {
                     document.getElementById("poolBackups").style.display = "none"
                 }
             </script>
 
             <div class="dropdown d-inline-block">
-                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
-                Pool
+                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+                    Pool
                 </button>
                 <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
                     {% for pool in allPools %}
-                        {% if curPool.guid == pool.guid %}
-                            <li><a class="dropdown-item active" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                        {% else %}
-                            <li><a class="dropdown-item" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                        {% endif %}
+                    {% if curPool.guid == pool.guid %}
+                    <li><a class="dropdown-item active" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
+                    {% else %}
+                    <li><a class="dropdown-item" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
+                    {% endif %}
                     {% endfor %}
                 </ul>
             </div>
@@ -37,29 +35,25 @@
     <hr>
 
 
-    <div id="modalContainer"
-            class="modal modal-blur"
-            style="display: none"
-            aria-hidden="false"
-            tabindex="-1">
+    <div id="modalContainer" class="modal modal-blur" style="display: none" aria-hidden="false" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
             <div class="modal-content"></div>
         </div>
     </div>
     {% if toast != None %}
-        <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="toast-header bg-warning">
-                <strong class="me-auto">{{toastCause}}</strong>
-                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-            <div class="toast-body">{{toast}}</div>
+    <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="toast-header bg-warning">
+            <strong class="me-auto">{{toastCause}}</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
         </div>
+        <div class="toast-body">{{toast}}</div>
+    </div>
     {% endif %}
 
 
-    <h4 style="text-align:center">Backup Hosts for {{curPool.name}}</h4>
+    <h4 class="text-header" style="text-align:center">Backup Hosts for {{curPool.name}}</h4>
 
-    <div class="mt-4" style="border: 1px solid black; border-radius: 5px; padding: 1%">
+    <div class="mt-4 listing-container">
         <div class="d-flex align-items-center">
             <div class="d-inline-block">
                 <select name="type" class="form-select" id="newHostTypeDropdown">
@@ -68,14 +62,15 @@
                 </select>
             </div>
             &nbsp;&nbsp;at&nbsp;&nbsp;
-            <input name="location" id="locationInput" value="" type="text" placeholder="e.g. 192.168.1.1" style="min-width:25%; max-width:35%">
-            <button class="btn btn-outline-secondary" id="dirSelectBtn" hx-post="/ServerFileSelector" hx-target="#modalContainer" hx-swap="innerHTML"
-                data-bs-toggle="modal" data-bs-target="#modalContainer" hx-vals="js:{browseTargetId:'dirSelectBtn'}"
+            <input class="form-control" name="location" id="locationInput" value="" type="text"
+                placeholder="e.g. 192.168.1.1" style="min-width:25%; max-width:35%">
+            <button class="btn btn-outline-secondary" id="dirSelectBtn" hx-post="/ServerFileSelector"
+                hx-target="#modalContainer" hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
+                hx-vals="js:{browseTargetId:'dirSelectBtn'}"
                 style="max-width:35%; white-space: nowrap; overflow:hidden; text-overflow:ellipsis">Browse</button>
             <div class="d-inline-block ms-auto">
-                <button class="btn btn-outline-success" type="button"
-                    hx-post="/AddBackupHost?poolId={{curPool.guid}}" hx-target="#poolBackups" hx-swap="outerHTML"
-                    hx-vals="js:{type: document.getElementById(&quot;newHostTypeDropdown&quot;).value, 
+                <button class="btn btn-outline-success" type="button" hx-post="/AddBackupHost?poolId={{curPool.guid}}"
+                    hx-target="#poolBackups" hx-swap="outerHTML" hx-vals="js:{type: document.getElementById(&quot;newHostTypeDropdown&quot;).value, 
                     location: document.getElementById(&quot;locationInput&quot;).value,
                     fileLocation: document.getElementById(&quot;dirSelectBtn&quot;).textContent || document.getElementById(&quot;dirSelectBtn&quot;).innerText,
                     fileFormat: document.getElementById(&quot;fileFormatSelector&quot;).value,
@@ -96,18 +91,24 @@
         </div>
         <div id="remoteInfoInput">
             <div class="d-flex flex-sm-row flex-column">
-                <div class="p-2 me-auto">
-                    Target SSH User*&nbsp;&nbsp;
-                    <input name="destUser" value="" type="text" id="destUserInput"><br>
-                    Target Dataset**&nbsp;&nbsp;
-                    <input name="destPool" value="" type="text" id="destPoolInput">
+                <div class="pl-2 pt-1 me-auto d-flex">
+                    <div class="d-inline-block">
+                        <label class="text-label" for="destUser">Target SSH User*</label>
+                        <input class="form-control" name="destUser" value="" type="text" id="destUserInput">
+                    </div>
+                    <div class="d-inline-block ms-4">
+                        <label class="text-label" for="destPool">Target Dataset**</label>
+                        <input class="form-control" name="destPool" value="" type="text" id="destPoolInput">
+                    </div>
                 </div>
-                <div class="ms-auto p-2">
-                    <span style="font-size:smaller; font-style:italic">
-                        * SSH user must be configured for password-less login and ZFS-delegated "receive", "create", and "mount" permissions for the target pool
+                <div class="ms-auto pr-2 pt-1">
+                    <span class="text-fine-print">
+                        * SSH user must be configured for password-less login and ZFS-delegated "receive", "create", and
+                        "mount" permissions for the target pool
                     </span><br>
-                    <span style="font-size:smaller; font-style:italic">
-                        ** Must use an existing pool with a new dataset. E.g. for target Tank/Backups, the Tank pool must exist, but Backups dataset must be new
+                    <span class="text-fine-print">
+                        ** Must use an existing pool with a new dataset. E.g. for target Tank/Backups, the Tank pool
+                        must exist, but Backups dataset must be new
                     </span>
                 </div>
             </div>
@@ -135,126 +136,131 @@
     </div>
 
     {% for backupHost in backupHosts %}
-        <div class="mt-3" style="border: 1px solid black; border-radius: 5px; padding: 1%">
-            <div class="d-flex align-items-center">
-                <div class="d-inline-block">
-                    <span style="font-weight: bold; font-size: larger">{{backupHost.type}} at {{backupHost.location}}</span>
-                    <br>
-                    {% if backupHost.lastAccess < 10.0 %}
-                        <span style="font-style: italic">No Previous Backups</span>
+    <div class="mt-3 listing-container">
+        <div class="d-flex align-items-center">
+            <div class="d-inline-block">
+                <h3 class="text-heading">{{backupHost.type}} at {{backupHost.location}}</h3>
+                {% if backupHost.lastAccess < 10.0 %} <span style="font-style: italic">No Previous Backups</span>
                     {% else %}
-                        <span style="font-style: italic">Last backed up: {{toTimeString(backupHost.lastAccess)}}</span>
+                    <span style="font-style: italic">Last backed up: {{toTimeString(backupHost.lastAccess)}}</span>
                     {% endif %}
-                </div>
-                <div class="d-inline-block ms-auto">
-                    <button class="btn btn-outline-danger" type="button"
-                            hx-post="/RemoveHost?poolId={{curPool.guid}}" hx-target="#poolBackups"
-                            hx-swap="outerHTML" hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
-                </div>
             </div>
-            <hr>
-            
-            {% if backupHost.available %}
-            <div class="d-flex">
-                <div>
-                    {% if backupHost.type == "ZFS" %}
-                        <span>Dataset: {{backupHost.destPool}}</span><br>
-                        <span>User: {{backupHost.destUser}}</span>
-                    {% else %}
-                        <span>File format: {{backupHost.fileFormat}}</span>
-                    {% endif %}
-                </div>
-            
-                <div class="ms-auto">
-                    {% if backupHost.inProgressUuid|length > 0 %}
-                        <div id="backupMonitorContainer-{{backupHost.uuid}}">
-                            <div id="backupProgressIndicator-{{backupHost.uuid}}"></div>
-                            <script>
-                                htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}', {target:'#backupProgressIndicator-{{backupHost.uuid}}', swap:'innerHTML'})
-                            </script>
-                            <div class="d-flex"><button class="btn btn-danger ms-auto mt-2" type="button" hx-get="/BackupCancelConfirmationModal?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}" hx-target="#modalContainer" hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Cancel</button></div>
-                        </div>
-                    {% else %}
-                        <div>
-                            {% if backupHost.lastestSnapId == None or backupHost.latestSnapId|length == 0 %}
-                                <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" disabled>
-                                <label class="form-check-label" for="incrementalCheck">No Prior Snapshot</label>
-                            {% else %}
-                                <input class="form-check-input" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}" checked>
-                                <label class="form-check-label" for="incrementalCheck">Increment: {{backupHost.latestSnapName}}</label>
-                            {% endif %}
-                        </div>
-                        {% if backupHost.newerSnaps|length == 0 %}
-                            <div class="d-flex justify-content-end">
-                                <div>
-                                    <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select" disabled>
-                                            <option value="None">No newer snapshots</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <button class="btn btn-secondary" type="button" disabled>Send</button>
-                                </div>
-                            </div>
-                        {% else %}
-                            <div class="d-flex justify-content-end">
-                                <div>
-                                    {% if backupHost.lastestSnapId == None or backupHost.latestSnapId|length == 0 %}
-                                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select">
-                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
-                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                            {% endfor %}
-                                        </select>
-                                    {% else %}
-                                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select" style="display: none">
-                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
-                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                            {% endfor %}
-                                        </select>
-                                        <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
-                                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.incremSnapSizes) %}
-                                                <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
-                                            {% endfor %}
-                                        </select>
-
-                                        <script>
-                                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").addEventListener('change', function() {
-                                                document.getElementById("newerSnaps-{{backupHost.uuid}}").value = this.value
-                                            })
-                                            document.getElementById("newerSnaps-{{backupHost.uuid}}").addEventListener('change', function() {
-                                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").value = this.value
-                                            })
-                                    
-                                            document.getElementById("incrementalCheck-{{backupHost.uuid}}").addEventListener('change', function(){
-                                                if (this.checked) {
-                                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'block'
-                                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'none'
-                                                } else {
-                                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
-                                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
-                                                }
-                                            })
-                                        </script>
-                                    {% endif %}
-                                </div>
-                                <div>
-                                    <button class="btn btn-secondary" type="button"
-                                        hx-target="#modalContainer" hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
-                                        hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
-                                        hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
-                                        snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">
-                                        Send
-                                    </button>
-                                </div>
-                            </div>
-                        {% endif %}
-                    {% endif %}
-                </div>
+            <div class="d-inline-block ms-auto">
+                <button class="btn btn-outline-danger" type="button" hx-post="/RemoveHost?poolId={{curPool.guid}}"
+                    hx-target="#poolBackups" hx-swap="outerHTML"
+                    hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
             </div>
-            {% else %}
-            <div class="d-flex">
-                <span style="font-weight:bold">Host is currently unreachable. {{backupHost.statusMsg}}</span>
-            </div>
-            {% endif %}
         </div>
+        <hr>
+
+        {% if backupHost.available %}
+        <div class="d-flex">
+            <div>
+                {% if backupHost.type == "ZFS" %}
+                <span>Dataset: {{backupHost.destPool}}</span><br>
+                <span>User: {{backupHost.destUser}}</span>
+                {% else %}
+                <span>File format: {{backupHost.fileFormat}}</span>
+                {% endif %}
+            </div>
+
+            <div class="ms-auto">
+                {% if backupHost.inProgressUuid|length > 0 %}
+                <div id="backupMonitorContainer-{{backupHost.uuid}}">
+                    <div id="backupProgressIndicator-{{backupHost.uuid}}"></div>
+                    <script>
+                        htmx.ajax('GET', '/PollBackupJob?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}', { target: '#backupProgressIndicator-{{backupHost.uuid}}', swap: 'innerHTML' })
+                    </script>
+                    <div class="d-flex"><button class="btn btn-danger ms-auto mt-2" type="button"
+                            hx-get="/BackupCancelConfirmationModal?uuid={{backupHost.uuid}}&poolId={{curPool.guid}}"
+                            hx-target="#modalContainer" hx-swap="innerHTML" data-bs-toggle="modal"
+                            data-bs-target="#modalContainer">Cancel</button></div>
+                </div>
+                {% else %}
+                <div>
+                    {% if backupHost.lastestSnapId == None or backupHost.latestSnapId|length == 0 %}
+                    <input class="form-check-input mb-1" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}"
+                        disabled>
+                    <label class="form-check-label mt-1" for="incrementalCheck">No Prior Snapshot</label>
+                    {% else %}
+                    <input class="form-check-input mb-1" type="checkbox" value="" id="incrementalCheck-{{backupHost.uuid}}"
+                        checked>
+                    <label class="form-check-label mt-1" for="incrementalCheck">Increment:
+                        {{backupHost.latestSnapName}}</label>
+                    {% endif %}
+                </div>
+                {% if backupHost.newerSnaps|length == 0 %}
+                <div class="d-flex justify-content-end">
+                    <div>
+                        <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select" disabled>
+                            <option value="None">No newer snapshots</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button class="btn btn-secondary" type="button" disabled>Send</button>
+                    </div>
+                </div>
+                {% else %}
+                <div class="d-flex justify-content-end">
+                    <div>
+                        {% if backupHost.lastestSnapId == None or backupHost.latestSnapId|length == 0 %}
+                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select">
+                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
+                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <select name="newerSnaps" id="newerSnaps-full-{{backupHost.uuid}}" class="form-select"
+                            style="display: none">
+                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.bareSnapSizes) %}
+                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                            {% endfor %}
+                        </select>
+                        <select name="newerSnaps" id="newerSnaps-{{backupHost.uuid}}" class="form-select">
+                            {% for snap, size in zip(backupHost.newerSnaps, backupHost.incremSnapSizes) %}
+                            <option value="{{snap.name}}">{{snap.name}} ({{size}})</option>
+                            {% endfor %}
+                        </select>
+
+                        <script>
+                            document.getElementById("newerSnaps-full-{{backupHost.uuid}}").addEventListener('change', function () {
+                                document.getElementById("newerSnaps-{{backupHost.uuid}}").value = this.value
+                            })
+                            document.getElementById("newerSnaps-{{backupHost.uuid}}").addEventListener('change', function () {
+                                document.getElementById("newerSnaps-full-{{backupHost.uuid}}").value = this.value
+                            })
+
+                            document.getElementById("incrementalCheck-{{backupHost.uuid}}").addEventListener('change', function () {
+                                if (this.checked) {
+                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'block'
+                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'none'
+                                } else {
+                                    document.getElementById("newerSnaps-{{backupHost.uuid}}").style.display = 'none'
+                                    document.getElementById("newerSnaps-full-{{backupHost.uuid}}").style.display = 'block'
+                                }
+                            })
+                        </script>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <button class="btn btn-secondary" type="button" hx-target="#modalContainer"
+                            hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
+                            hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
+                            hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
+                                        snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">
+                            Send
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="d-flex">
+            <span style="font-weight:bold">Host is currently unreachable. {{backupHost.statusMsg}}</span>
+        </div>
+        {% endif %}
+    </div>
     {% endfor %}
 </div>
