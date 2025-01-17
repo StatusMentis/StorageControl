@@ -6,6 +6,7 @@ from configManager import ConfigManager
 from dbManager.DBManager import DBManager
 from flask import Flask, Response, jsonify, render_template, request, redirect, send_from_directory
 
+from exceptions import NoPoolsFoundError
 from journalists.BackupWriter import BackupWriter
 from journalists.Util import toTimeString, toSizeString
 from reporters.backupReporter import BackupReporter
@@ -51,6 +52,8 @@ def usage():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    if poolId == None:
+        raise NoPoolsFoundError()
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, theme=theme)
 
@@ -79,6 +82,8 @@ def status():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    if poolId == None:
+        raise NoPoolsFoundError()
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId, theme=theme)
 
@@ -146,11 +151,14 @@ def statusSudoModal():
 
 
 
+
 @app.route("/Snapshots")
 def snapshots():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    if poolId == None:
+        raise NoPoolsFoundError()
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, theme=theme)
 
@@ -354,6 +362,8 @@ def backups():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    if poolId == None:
+        raise NoPoolsFoundError()
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId, theme=theme)
 
@@ -527,6 +537,8 @@ def chronoBrowser():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    if poolId == None:
+        raise NoPoolsFoundError()
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId, theme=theme)
 
@@ -649,6 +661,15 @@ def saveSettings():
     ConfigManager.writeGlobalConfig(config)
     ConfigManager.invalidateCache()
     return jsonify({'message': 'Global config updated successfully'}), 200
+
+
+
+
+
+@app.errorhandler(NoPoolsFoundError)
+def handleNoPools(e: NoPoolsFoundError):
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template('templates/NoPools.html', theme=theme), 500
 
 
 

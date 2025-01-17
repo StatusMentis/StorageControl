@@ -24,6 +24,7 @@ def main():
     config_ok = SysInterface.loadSystemBinds()
     config_ok = config_ok and ConfigManager.loadLocalConfig()
     if not config_ok:
+        logging.error("Could not locate required system dependencies or load configuration. Check that dependencies are installed and /etc/conf/storagecontrol contains a valid workspace with read and write permissions")
         exit(1)
 
     run(options.du, options.silent)
