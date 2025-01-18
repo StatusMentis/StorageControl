@@ -67,7 +67,7 @@ def poolUsage():
     directories.sort(key=lambda dir : dir.size, reverse=True)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
-                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme)
+                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme, toast=None, toastCause=None)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
@@ -88,7 +88,7 @@ def status():
     return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId, theme=theme)
 
 @app.route("/PoolStatus")
-def poolStatus(toast=None):
+def poolStatus(toast=None, toastCause=None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
@@ -102,7 +102,8 @@ def poolStatus(toast=None):
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=pool, allPools=structReporter.getPools(),
                            historyJsons=historyJsons, faultTotals=faultTotals,
-                           poolStatuses=poolStatuses, statusAge=statusAge, toast=toast, theme=theme)
+                           poolStatuses=poolStatuses, statusAge=statusAge, toast=toast,
+                           toastCause=toastCause, theme=theme)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
@@ -118,10 +119,11 @@ def clearStatus():
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
-        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
+        return poolStatus("Failed to Clear Errors", "Invalid or stale encrypted password")
     errStr = ZfsUtil.runClearStatus(pool.name, password)
+    toast = None if errStr == None else "Failed to Clear Errors"
     updateAndRefresh(False)
-    return poolStatus(errStr)
+    return poolStatus(toast, errStr)
 
 @app.route("/StatusSudoModal", methods=['POST'])
 def statusSudoModal():
@@ -163,7 +165,7 @@ def snapshots():
     return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, theme=theme)
 
 @app.route("/PoolSnapshots")
-def poolSnapshots():
+def poolSnapshots(toast: str = None, toastCause: str = None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = request.form.get("poolId", "")
@@ -178,24 +180,7 @@ def poolSnapshots():
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
-                           toast=None, theme=theme)
-
-def poolSnapshotsWithToast(toastCause: str, toastMsg: str):
-    poolId = request.args.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = request.form.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
-    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
-    deletableClones = structReporter.getClonesDeletable(poolId)
-    theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=pool, allPools=structReporter.getPools(),
-                           snapshots=structReporter.getSnapshots(poolId),
-                           clones=structReporter.getClones(poolId),
-                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
-                           toastCause=toastCause, toast=toastMsg, theme=theme)
+                           toastCause=toastCause, toast=toast, theme=theme)
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
@@ -206,21 +191,21 @@ def updatedSnapshots():
 def createSnapshot():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        return poolSnapshotsWithToast("Snapshot Creation Failed", "Pool ID was not found or did not match pool on record")
+        return poolSnapshots("Snapshot Creation Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
-        return poolSnapshotsWithToast("Failed Snapshot Creation", "Invalid or stale encrypted password")
+        return poolSnapshots("Failed Snapshot Creation", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidSnapshotName(name):
-        return poolSnapshotsWithToast("Failed Snapshot Creation", "Snapshot name " + name + " is invalid")  
+        return poolSnapshots("Failed Snapshot Creation", "Snapshot name " + name + " is invalid")  
     if structReporter.snapshotNameExists(name, poolId):
-        return poolSnapshotsWithToast("Failed Snapshot Creation", "Snapshot with name " + name + " already exists")
+        return poolSnapshots("Failed Snapshot Creation", "Snapshot with name " + name + " already exists")
     
     # TODO: Run all ZfsUtils commands on host associated with pool
     errMsg = ZfsUtil.runCreateSnapshot(name, password)
     if errMsg != None:
-        return poolSnapshotsWithToast("Failed Snapshot Creation", errMsg)
+        return poolSnapshots("Failed Snapshot Creation", errMsg)
     updateAndRefresh(False)
     return poolSnapshots()
 
@@ -228,21 +213,21 @@ def createSnapshot():
 def cloneSnapshot():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        return poolSnapshotsWithToast("Snapshot Cloning Failed", "Pool ID was not found or did not match pool on record")
+        return poolSnapshots("Snapshot Cloning Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
-        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Invalid or stale encrypted password")
+        return poolSnapshots("Failed Snapshot Cloning", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidSnapshotName(name):
-        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Snapshot name " + name + " is invalid")  
+        return poolSnapshots("Failed Snapshot Cloning", "Snapshot name " + name + " is invalid")  
     if not structReporter.snapshotNameExists(name, poolId):
-        return poolSnapshotsWithToast("Failed Snapshot Cloning", "Snapshot with name " + name + " does not exist")
+        return poolSnapshots("Failed Snapshot Cloning", "Snapshot with name " + name + " does not exist")
     
     cloneName = structReporter.generateCloneNameForSnap(name, poolId)
     errMsg = ZfsUtil.runCloneSnapshot(name, cloneName, password)
     if errMsg != None:
-        return poolSnapshotsWithToast("Failed Snapshot Cloning", errMsg)
+        return poolSnapshots("Failed Snapshot Cloning", errMsg)
     updateAndRefresh(False)
     return poolSnapshots()
 
@@ -250,20 +235,20 @@ def cloneSnapshot():
 def deleteSnapshot():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        return poolSnapshotsWithToast("Snapshot Deletion Failed", "Pool ID was not found or did not match pool on record")
+        return poolSnapshots("Snapshot Deletion Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
-        return poolSnapshotsWithToast("Failed Snapshot Deletion", "Invalid or stale encrypted password")
+        return poolSnapshots("Failed Snapshot Deletion", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidSnapshotName(name):
-        return poolSnapshotsWithToast("Failed Snapshot Deletion", "Snapshot name " + name + " is invalid")  
+        return poolSnapshots("Failed Snapshot Deletion", "Snapshot name " + name + " is invalid")  
     if not structReporter.snapshotNameExists(name, poolId):
-        return poolSnapshotsWithToast("Failed Snapshot Deletion", "Snapshot with name " + name + " does not exist")
+        return poolSnapshots("Failed Snapshot Deletion", "Snapshot with name " + name + " does not exist")
     
     errMsg = ZfsUtil.runDestroySnap(name, password)
     if errMsg != None:
-        return poolSnapshotsWithToast("Failed Snapshot Deletion", errMsg)
+        return poolSnapshots("Failed Snapshot Deletion", errMsg)
     updateAndRefresh(False)
     return poolSnapshots()
 
@@ -271,20 +256,20 @@ def deleteSnapshot():
 def deleteClone():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        return poolSnapshotsWithToast("Clone Deletion Failed", "Pool ID was not found or did not match pool on record")
+        return poolSnapshots("Clone Deletion Failed", "Pool ID was not found or did not match pool on record")
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
     
     if password == None:
-        return poolSnapshotsWithToast("Failed Clone Deletion", "Invalid or stale encrypted password")
+        return poolSnapshots("Failed Clone Deletion", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidCloneName(name):
-        return poolSnapshotsWithToast("Failed Clone Deletion", "Clone name " + name + " is invalid")  
+        return poolSnapshots("Failed Clone Deletion", "Clone name " + name + " is invalid")  
     if not structReporter.cloneNameExists(name, poolId):
-        return poolSnapshotsWithToast("Failed Clone Deletion", "Clone with name " + name + " does not exist")
+        return poolSnapshots("Failed Clone Deletion", "Clone with name " + name + " does not exist")
     
     errMsg = ZfsUtil.runDestroyClone(name, password)
     if errMsg != None:
-        return poolSnapshotsWithToast("Failed Clone Deletion", errMsg)
+        return poolSnapshots("Failed Clone Deletion", errMsg)
     updateAndRefresh(False)
     return poolSnapshots()
 
@@ -368,25 +353,20 @@ def backups():
     return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId, theme=theme)
 
 @app.route("/PoolBackups")
-def poolBackups():
+def poolBackups(toast: str = None, toastCause: str = None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
-                            allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
-                            toast=None, theme=theme)
 
-def poolBackupsWithToast(toastCause: str, toastMsg: str):
-    poolId = request.args.get("poolId", "")
-    if len(poolId) == 0:
-        poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
+    if toast == None:
+        toast = request.args.get("reflectToast", None)
+        toastCause = request.args.get("reflectToastCause", None)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolBackups.html", curPool=pool,
+    return render_template("templates/backupComponents/poolBackups.html", curPool=pool,
                            allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
-                           toastCause=toastCause, toast=toastMsg, theme=theme)
+                           toast=toast, toastCause=toastCause, theme=theme)
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
@@ -412,12 +392,12 @@ def addBackupHost():
     localDetailsIncomplete = hostType == "Directory" and len(hostFileFormat) == 0
 
     if hostType == basicDetailsIncomplete or remoteDetailsIncomplete or localDetailsIncomplete:
-        return poolBackupsWithToast("Failed Adding Host", "Backup host form incomplete. All input fields are required")
+        return poolBackups("Failed Adding Host", "Backup host form incomplete. All input fields are required")
     if hostType == "ZFS" and '/' not in hostDestPool:
-        return poolBackupsWithToast("Failed Adding Host",
+        return poolBackups("Failed Adding Host",
             "Target dataset is invalid. Must target a new dataset within an existing pool. E.g. ExistingPool/NewDataset")
     if backupHandler.similarHostExists(poolId, hostType, hostLoc, hostDestPool):
-        return poolBackupsWithToast("Failed Adding Host",
+        return poolBackups("Failed Adding Host",
             "Host with similar type, location, and (for remote ZFS hosts) destination pool already exists")
     
     backupHandler.addBackupHost(poolId, hostType, hostLoc, hostDestUser, hostDestPool, hostFileFormat)
@@ -444,13 +424,13 @@ def sendHostSnapshot():
     password = passwordHandler.decrypt(cryptPass)
     
     if password == None:
-        return poolBackupsWithToast("Failed Sending Snapshot", "Invalid or stale encrypted password")
+        return poolBackups("Failed Sending Snapshot", "Invalid or stale encrypted password")
     if len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
-        return poolBackupsWithToast("Failed Sending Snapshot", "Failed to read host, snapshot, or incremental checkbox")
+        return poolBackups("Failed Sending Snapshot", "Failed to read host, snapshot, or incremental checkbox")
     
     errMsg = backupHandler.sendSnapToHost(poolId, hostUuid, snapshot, incremental, password)
     if errMsg != None:
-        return poolBackupsWithToast("Failed Sending Snapshot", errMsg)
+        return poolBackups("Failed Sending Snapshot", errMsg)
     updateAndRefresh(False)
     return poolBackups()
 
@@ -460,15 +440,27 @@ def pollBackupJob():
     hostUuid = request.args.get("uuid", "")
 
     inProgressSnap = backupHandler.getInProgressSnap(hostUuid)
-    status, completionPercent = backupHandler.pollBackupJob(hostUuid)
+    status, completionPercent, msg = backupHandler.pollBackupJob(hostUuid)
+    print("Status: " + str(status) + ", percent: " + str(completionPercent) + ", msg: " + msg)
     pool = structReporter.getPool(poolId)
     if completionPercent == "Done":
         updateAndRefresh(False)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    # TODO: Send toast on failure status
-    return render_template("/templates/statusComponents/jobProgressBar.html",
+    
+    refToast, refToastCause = None, None
+    if status == "LOST":
+        refToast = "Backup Job Failed"
+        refToastCause = "Backup daemon lost or unresponsive"
+    elif status == "CANCEL":
+        refToast = "Backup Job Canceled"
+        refToastCause = "Backup process terminated due to receiving shutdown signal"
+    elif status == "FAIL":
+        refToast = "Backup Job Failed"
+        refToastCause = "Error encountered in backup process: " + msg
+    return render_template("/templates/backupComponents/jobProgressBar.html",
                            percentComplete=completionPercent, inProgressSnap=inProgressSnap,
-                           hostUuid=hostUuid, curPool=pool, theme=theme)
+                           hostUuid=hostUuid, curPool=pool, theme=theme, reflectToast=refToast,
+                           reflectToastCause=refToastCause)
 
 @app.route("/CancelBackupJob")
 def cancelBackupJob():
@@ -620,13 +612,13 @@ def chronoCopy():
 
     if Path(destinationDir).is_file():
         success = False
-        toast = "Failed to copy to " + destinationDir + ". Target already exists"
+        toastCause = "Failed to copy to " + destinationDir + ". Target already exists"
     else:
         success = SysInterface.copyTo(snapFileLoc, destinationDir)
-        toast = "Successfully copied" + targetFile + " to " + destinationDir if success else "Failed to copy " + targetFile + " to " + destinationDir
+        toastCause = "Successfully copied" + targetFile + " to " + destinationDir if success else "Failed to copy " + targetFile + " to " + destinationDir
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("/templates/statusComponents/toast.html", toastCause="Cherry Pick Succeeded" if success else "Cherry Pick Failed",
-                           toast=toast, theme=theme)
+    return render_template("/templates/statusComponents/toast.html", toast="Cherry Pick Succeeded" if success else "Cherry Pick Failed",
+                           toastCause=toastCause, theme=theme)
 
 @app.route('/ChronoDownload', methods=['GET'])
 def chronoDownload():

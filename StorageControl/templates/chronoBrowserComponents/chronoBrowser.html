@@ -46,15 +46,9 @@
         </div>
     </div>
     
-    <div id="toastContainer"></div>
+    <div id="toastContainer">
     {% if toast != None %}
-        <div class="toast show position-fixed bottom-0 end-0 p-3" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="toast-header bg-warning">
-                <strong class="me-auto">{{toastCause}}</strong>
-                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-            <div class="toast-body">{{toast}}</div>
-        </div>
+        {% include 'templates/statusComponents/toast.html' %}
     {% endif %}
     </div>
 

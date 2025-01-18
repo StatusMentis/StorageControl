@@ -10,6 +10,7 @@ from sysInterface import SysInterface
 
 
 class BackupWriter:
+    lockStatusWriting: bool = False
 
     def __init__(self, dbManager: DBManager):
         self.dbm = dbManager
@@ -68,6 +69,10 @@ class BackupWriter:
         return True
 
     def writeProcessStatus(self, processId: str, completionPerc: float, updateTime: float, status: int, statusMsg: str):
+        if self.lockStatusWriting:
+            return
+        if status != 0:
+            self.lockStatusWriting = True
         self.dbm.updateProcessStatus(processId, completionPerc, updateTime, status, statusMsg)
 
     def deleteBackupProcess(self, processId: str):
