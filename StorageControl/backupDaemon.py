@@ -53,7 +53,7 @@ class BackupDaemon:
         
         ret_code = None
         while ret_code is None:
-            sleep(1)
+            sleep(0.5)
             progress = BackupDaemon.getCompletionPercent(self.expectedSize, sendProcess)
             self.statusWriter.writeProcessStatus(self.uuid, progress, datetime.datetime.now().timestamp(), 0, "")
             ret_code = BackupDaemon.pollReturnCode(sendProcess, recvProcess)
@@ -76,7 +76,7 @@ class BackupDaemon:
         
         ret_code = None
         while ret_code is None:
-            sleep(1)
+            sleep(0.5)
             progress = BackupDaemon.getCompletionPercent(self.expectedSize, sendProcess)
             self.statusWriter.writeProcessStatus(self.uuid, progress, datetime.datetime.now().timestamp(), 0, "")
             ret_code = BackupDaemon.pollReturnCode(sendProcess, recvProcess)
@@ -198,6 +198,7 @@ class BackupDaemon:
         self.canceled = True
         self.cleanup()
         notifyBackupEnd(self.pool, self.snapName, 1)
+        self.statusWriter.writeProcessStatus(self.uuid, 100, datetime.datetime.now().timestamp(), -1, "Backup job canceled")
 
     def cleanup(self):
         if self.sendProc is not None:

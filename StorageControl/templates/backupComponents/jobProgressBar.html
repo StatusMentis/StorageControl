@@ -3,7 +3,13 @@ Sending snapshot "{{inProgressSnap}}": {{percentComplete}}%<br>
 {% if percentComplete != "Done" %}
 <div hx-get="/PollBackupJob?uuid={{hostUuid}}&poolId={{curPool.guid}}" hx-target="#backupProgressIndicator-{{hostUuid}}" hx-swap="innerHTML" hx-trigger="every 1s"></div>
 {% else %}
+{% if reflectToast != None %}
+<script>
+    htmx.ajax('GET', '/PoolBackups?poolId={{curPool.guid}}&reflectToast={{reflectToast}}&reflectToastCause={{reflectToastCause}}', {target:'#poolBackups', swap:'outerHTML'});
+</script>
+{% else %}
 <script>
     htmx.ajax('GET', '/PoolBackups?poolId={{curPool.guid}}', {target:'#poolBackups', swap:'outerHTML'});
 </script>
+{% endif %}
 {% endif %}

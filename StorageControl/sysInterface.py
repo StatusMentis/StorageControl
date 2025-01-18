@@ -139,7 +139,7 @@ class SysInterface:
         return os.access(dir, os.R_OK)
     
     def createDir(parentDir: str, newDirName: str):
-        Path(os.path.join(parentDir, newDirName)).mkdir()
+        Path(os.path.join(parentDir, newDirName)).mkdir(mode=0o777)
 
     def getDirContents(path: str) -> Tuple[List[DirectoryInfo], List[FileInfo]]:
         contentDirs = []

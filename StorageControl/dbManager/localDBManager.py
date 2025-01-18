@@ -1,4 +1,5 @@
 from contextlib import closing
+import logging
 import sqlite3
 from typing import List, Tuple
 
@@ -49,11 +50,16 @@ class LocalDBManager(DBManager):
 
     def readPoolInfo(self) -> List[schema.ZFSPool]:
         pools: List[schema.ZFSPool] = []
-        with closing(sqlite3.connect(self.dbPath)) as connection:
-            with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT * FROM " + self.POOL_TABLE)
-                for row in res.fetchall():
-                    pools.append(schema.ZFSPool(*row))
+        try:
+            with closing(sqlite3.connect(self.dbPath)) as connection:
+                with closing(connection.cursor()) as cursor:
+                    res = cursor.execute("SELECT * FROM " + self.POOL_TABLE)
+                    for row in res.fetchall():
+                        pools.append(schema.ZFSPool(*row))
+        except Exception as e:
+            logging.error("Failed to read pool info")
+            logging.error(e)
+            return []
         return pools
     
 

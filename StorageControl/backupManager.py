@@ -55,7 +55,6 @@ class BackupManager:
         backupWorkspace = SysInterface.getBackupDaemonWorkspace(ConfigManager.getWorkspace())
         pidPath = Path(os.path.join(backupWorkspace, procUuid + ".pid"))
         pidPath.unlink(True)
-        self.backupWriter.deleteBackupProcess(procUuid)
 
     def cancelBackupJob(self, hostUuid: str):
         job = self.backupReporter.getBackupProcByHostId(hostUuid)
@@ -71,20 +70,28 @@ class BackupManager:
             return None
         return self.structReporter.getSnapshotById(job.toSnapId).name
 
-    def pollBackupJob(self, hostUuid: str) -> Tuple[str, str]:
+    def pollBackupJob(self, hostUuid: str) -> Tuple[str, str, str]:
         job = self.backupReporter.getBackupProcByHostId(hostUuid)
         if job == None:
             logging.error("Backup job not found for host ID " + hostUuid + ". Polling failed")
-            return "LOST", "Done"
+            return "LOST", "Done", ""
         jobIsAlive = datetime.now().timestamp() - job.lastUpdated < 120
-        if job.status != 0 or not jobIsAlive:
-            status = "FAIL" if job.status > 1 or (not jobIsAlive and job.status == 0) else "FIN"
+        if job.status == -1:
+            self.backupWriter.deleteBackupProcess(job.processUuid)
+            return "CANCEL", "Done", ""
+        elif job.status == 1:
+            self.cleanupDaemonComplete(job.processUuid)
+            self.backupWriter.deleteBackupProcess(job.processUuid)
+            self.backupWriter.updateHostLastAccess(hostUuid, datetime.now().timestamp())
+            return "FIN", "Done", ""
+        elif job.status > 1 or not jobIsAlive:
             if job.status > 1:
                 logging.error("Backup job failed with message: " + job.statusMsg)
             self.cleanupDaemonComplete(job.processUuid)
-            self.backupWriter.updateHostLastAccess(hostUuid, datetime.now().timestamp())
-            return status, "Done"
-        return "RUNNING", str(job.percentComplete)
+            self.backupWriter.deleteBackupProcess(job.processUuid)
+            msg = job.statusMsg if jobIsAlive else "Process is unresponsive"
+            return "FAIL", "Done", msg
+        return "RUNNING", str(job.percentComplete), ""
 
     def sendSnapToHost(self, poolGuid: str, hostUuid: str, snapName: str, incremental: bool, password: str) -> str:
         targetHost: schema.BackupHost = self.backupReporter.getHostById(poolGuid, hostUuid)

@@ -1,0 +1,34 @@
+{% extends "templates/PageTemplate.html" %}
+{% block page %}
+<div class="row gap-2">
+     <div class="col-lg-1"></div>
+     <div class="col-md-12 col-lg-10">
+          <div class="text-container">
+            <div class="p-2">
+                <h2 class="text-header">Storage Configuration Not Found</h2>
+
+                <h4 class="text-subheader">Using a single StorageControl server</h4>
+
+                <ol>
+                    <li>Ensure that ZFS pools exist. The 'zpool list' command should show active pools</li>
+                    <ul>
+                        <li>If this is your first time configuring storage, review creation of storage pools <a href=https://ubuntu.com/tutorials/setup-zfs-storage-pool#1-overview>here</a> or <a href="https://docs.oracle.com/cd/E19253-01/819-5461/gaynr/index.html">here</a></li>
+                        <li>If you have previously created pools, ensure that they have been imported with 'zpool import &lt;poolname&gt;'</li>
+                    </ul>
+                    <li>Ensure that StorageControl's database is configured correctly</li>
+                    <ul>
+                        <li>In /etc/conf/storagecontrol, verify that "db_type=Local" is present and note the workspace directory setting, e.g. "workspace=/var/lib/storagecontrol"</li>
+                        <li>Verify that workspace directory exists and the user running StorageControl has read and write access. A .db file should be placed here when properly configured</li>
+                    </ul>
+                    <li>Verify that updates are able to run successfully. Inspect the output of 'StorageControlUpdate -d' and ensure the status update finishes</li>
+                </ol>
+
+                <h4 class="text-subheader">Using multiple StorageControl servers</h4>
+
+                TODO
+            </div>
+          </div>
+     </div>
+     <div class="col-lg-1"></div>
+</div>
+{% endblock page %}
