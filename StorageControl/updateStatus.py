@@ -5,6 +5,7 @@ from typing import List
 from configManager import ConfigManager
 from journalists.BackupWriter import BackupWriter
 from notifier import notifyStatus
+from reporters.statusReporter import StatusReporter
 from sysInterface import SysInterface
 
 from journalists.ZDBDeviceParser import ZDBDeviceParser
@@ -18,7 +19,6 @@ import dbManager.messageSchema as messageSchema
 def main():
     arg_parser = ArgumentParser()
     arg_parser.add_argument("-d", "--du", action="store_true", help="Enable directory tree crawling to create disk usage breakdown")
-    arg_parser.add_argument("-s", "--silent", action="store_true", help="Overrides notification settings to run silently unless failure is present")
     options = arg_parser.parse_args()
 
     config_ok = SysInterface.loadSystemBinds()
@@ -27,16 +27,20 @@ def main():
         logging.error("Could not locate required system dependencies or load configuration. Check that dependencies are installed and /etc/conf/storagecontrol contains a valid workspace with read and write permissions")
         exit(1)
 
-    run(options.du, options.silent)
+    run(options.du)
 
-def run(runDU: bool, silent: bool):
+def run(runDU: bool):
     logging.info("Acquiring database manager...")
     dbm: DBManager = ConfigManager.getDBManager()
 
     logging.info("Journaling status update...")
     devParser = ZDBDeviceParser()
     poolIdMap, devIdMap, hostid = devParser.journal("zdb", dbm)
-    statParser = ZPoolStatusParser(poolIdMap, devIdMap)
+
+    statReporter = StatusReporter(dbm, 0)
+    latestStatusTrees = [tree for tree in (statReporter.getRecentStatusTree(poolId) for poolId in poolIdMap.values()) if tree is not None]
+
+    statParser = ZPoolStatusParser(poolIdMap, devIdMap, latestStatusTrees)
     statParser.journal("zpool", dbm)
     snapshotParser = SnapshotParser(poolIdMap)
     snapNameIdMap = snapshotParser.journal("zfs", dbm)

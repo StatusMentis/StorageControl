@@ -11,6 +11,11 @@ class ZpoolStatusEvent:
     timestamp: float
 
 @dataclass
+class DeviceLifetimeErrors:
+    deviceGuid: str
+    lifetimeErrors: int
+
+@dataclass
 class ZFSPool:
     guid: str
     name: str

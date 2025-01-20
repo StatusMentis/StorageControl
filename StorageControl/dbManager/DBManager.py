@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import dbManager.schema as schema
 
@@ -95,6 +95,18 @@ class DBManager(ABC):
 
     @abstractmethod
     def cleanStaleStatusHistory(self, minTimestamp: float):
+        pass
+
+    @abstractmethod
+    def initializeLifetimeErrorTable(self):
+        pass
+
+    @abstractmethod
+    def incrementLifetimeErrors(self, devIncrements: Dict[str, int]):
+        pass
+
+    @abstractmethod
+    def readLifetimeErrors(self, deviceId: str) -> schema.DeviceLifetimeErrors:
         pass
 
     @abstractmethod

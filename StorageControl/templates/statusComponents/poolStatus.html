@@ -72,14 +72,14 @@
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clear</button>
                         </div>
                     </th>
-                    <th scope="col">Last {{statusAge}} Days</th>
+                    <th scope="col">Lifetime Total</th>
                 </tr>
             </thead>
             <tbody>
                 {% if poolStatuses.readErrors > 0 or poolStatuses.writeErrors > 0 or poolStatuses.checksumErrors > 0 %}
                     <tr class="table-danger">
                         <th scope="row">{{curPool.name}}</th>
-                        <td>{{poolStatuses.state}}</td>external sas enclosure
+                        <td>{{poolStatuses.state}}</td>
                         <td style="text-align:right">{{poolStatuses.readErrors}}/{{poolStatuses.writeErrors}}/{{poolStatuses.checksumErrors}}</td>
                         <td style="text-align:right">{{faultTotals[curPool.guid]}}</td>
                     </tr>

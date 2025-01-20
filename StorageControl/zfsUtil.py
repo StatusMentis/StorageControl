@@ -9,7 +9,7 @@ import updateStatus
 class ZfsUtil:
 
     def updateLocalStorageStatus(runDU: bool):
-        updateStatus.run(runDU, True)
+        updateStatus.run(runDU)
 
     def runClearStatus(pool: str, password: str) -> str:
         sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zpool'), 'clear', pool],

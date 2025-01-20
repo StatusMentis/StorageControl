@@ -95,14 +95,14 @@ def poolStatus(toast=None, toastCause=None):
     pool = structReporter.getPool(poolId)
 
     poolStatuses = statReporter.getRecentStatusTree(poolId)
-    historyJsons, faultTotals = statReporter.getHistoryJson(poolId)
-    statusAge = ConfigManager.getMaxStatusAge()
+    historyJsons = statReporter.getHistoryJson(poolId)
+    lifetimeErrors = statReporter.getLifetimeErrorMap(poolId)
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=pool, allPools=structReporter.getPools(),
-                           historyJsons=historyJsons, faultTotals=faultTotals,
-                           poolStatuses=poolStatuses, statusAge=statusAge, toast=toast,
+                           historyJsons=historyJsons, faultTotals=lifetimeErrors,
+                           poolStatuses=poolStatuses, toast=toast,
                            toastCause=toastCause, theme=theme)
 
 @app.route("/UpdatedPoolStatus")
@@ -441,7 +441,6 @@ def pollBackupJob():
 
     inProgressSnap = backupHandler.getInProgressSnap(hostUuid)
     status, completionPercent, msg = backupHandler.pollBackupJob(hostUuid)
-    print("Status: " + str(status) + ", percent: " + str(completionPercent) + ", msg: " + msg)
     pool = structReporter.getPool(poolId)
     if completionPercent == "Done":
         updateAndRefresh(False)
