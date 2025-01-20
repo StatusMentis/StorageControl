@@ -108,10 +108,11 @@ class ZPoolStatusParser:
             if matchingTree == None:
                 devIncrements[event.device] = event.readErrors + event.writeErrors + event.checksumErrors
             else:
-                devIncrements[event.device] = \
-                    max(0, event.readErrors - matchingTree.readErrors) + \
-                    max(0, event.writeErrors - matchingTree.writeErrors) + \
-                    max(0, event.checksumErrors - matchingTree.checksumErrors)
+                hasBeenCleared = event.readErrors < matchingTree.readErrors or event.writeErrors < matchingTree.writeErrors or event.checksumErrors < matchingTree.checksumErrors
+                newReadErrors = event.readErrors if hasBeenCleared else event.readErrors - matchingTree.readErrors
+                newWriteErrors = event.writeErrors if hasBeenCleared else event.writeErrors - matchingTree.writeErrors
+                newChecksumErrors = event.checksumErrors if hasBeenCleared else event.checksumErrors - matchingTree.checksumErrors
+                devIncrements[event.device] = newReadErrors + newWriteErrors + newChecksumErrors
         return devIncrements
 
 
