@@ -1,7 +1,7 @@
 from contextlib import closing
 import logging
 import sqlite3
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
@@ -16,6 +16,7 @@ class LocalDBManager(DBManager):
     BACKUP_HOST_TABLE: str = "BackupHosts"
     BACKUP_PROC_TABLE: str = "BackupProcesses"
     GLOBAL_CONFIG_TABLE: str = "GlobalConfig"
+    LIFETIME_ERROR_TABLE: str = "LifetimeErrors"
 
     dbPath: str
 
@@ -28,6 +29,7 @@ class LocalDBManager(DBManager):
         self.initializeCloneTable()
         self.initializeBackupHostTable()
         self.initializeBackupProcessTable()
+        self.initializeLifetimeErrorTable()
 
 
     
@@ -249,6 +251,33 @@ class LocalDBManager(DBManager):
             connection.commit()
 
 
+
+    # Lifetime Error Table
+
+    def initializeLifetimeErrorTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.LIFETIME_ERROR_TABLE + "(deviceGuid TEXT primary key, lifetimeErrors INTEGER)")
+            connection.commit()
+
+    def incrementLifetimeErrors(self, devIncrements: Dict[str, int]):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                for deviceId in devIncrements.keys():
+                    cursor.execute("INSERT INTO " + self.LIFETIME_ERROR_TABLE + "(deviceGuid, lifetimeErrors) VALUES (?, ?) ON CONFLICT(deviceGuid) DO UPDATE SET lifetimeErrors = lifetimeErrors + ?", (deviceId, devIncrements[deviceId], devIncrements[deviceId]))
+            connection.commit()
+
+    def readLifetimeErrors(self, deviceId: str) -> schema.DeviceLifetimeErrors:
+        errors = schema.DeviceLifetimeErrors(deviceId, 0)
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                row = cursor.execute("SELECT * FROM " + self.LIFETIME_ERROR_TABLE + " WHERE deviceGuid = ?", (deviceId,)).fetchone()
+                if row:
+                    errors = schema.DeviceLifetimeErrors(*row)
+        return errors
+
+
+
     # Backup Host Table
 
     def initializeBackupHostTable(self):
@@ -260,7 +289,6 @@ class LocalDBManager(DBManager):
     def createBackupHost(self, host: schema.BackupHost):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                # TODO: Doesn't work. Overwrites updates to last access
                 cursor.execute("DELETE FROM " + self.BACKUP_HOST_TABLE + " WHERE hostUuid = ?", (host.uuid,))
                 cursor.execute("INSERT INTO " + self.BACKUP_HOST_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (host.uuid, host.poolGuid, host.type, host.location, host.lastAccess, host.latestSnapId, host.destUser, host.destPool, host.fileFormat, host.available, host.statusMsg))
             connection.commit()
@@ -333,6 +361,11 @@ class LocalDBManager(DBManager):
                 for row in res:
                     processes.append(schema.BackupProcess(*row))
         return processes
+    
+
+
+    # Global Config
+
 
     def writeGlobalConfig(self, config: schema.GlobalConfig):
         with closing(sqlite3.connect(self.dbPath)) as connection:

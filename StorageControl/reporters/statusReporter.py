@@ -5,6 +5,7 @@ from typing import Dict, List, Self, Tuple
 from dbManager import schema
 from dbManager.DBManager import DBManager
 from reporters.cacher import AgeCacher
+from reporters.structureReporter import StructureReporter
 
 class StatusTree:
     guid: str
@@ -23,6 +24,7 @@ class StatusReporter:
 
     statusCache: Dict[str, AgeCacher] = {}
     deviceCache: Dict[str, AgeCacher] = {}
+    lifetimeErrorCache: Dict[str, AgeCacher] = {}
 
     def __init__(self, dbManager: DBManager, maxCacheAge: float):
         self.dbm = dbManager
@@ -32,27 +34,36 @@ class StatusReporter:
         statusHist: List[schema.ZpoolUsageEvent] = self.statusCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readStatusEvents(poolGuid))).get()
         return statusHist
     
+    def getLifetimeErrors(self, deviceId: str) -> schema.DeviceLifetimeErrors:
+        lifetimeErrors = self.lifetimeErrorCache.setdefault(deviceId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readLifetimeErrors(deviceId))).get()
+        return lifetimeErrors
+    
     def getPoolDevices(self, poolGuid) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
         virtualDevs, physicalDevs = self.deviceCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDeviceTables(poolGuid))).get()
         return virtualDevs, physicalDevs
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
         statusHist = self.getStatusHistory(poolGuid)
+
+        if len(statusHist) == 0:
+            return None
+
         vdevs, devs = self.getPoolDevices(poolGuid)
         devIds = {vdev.guid: vdev.name for vdev in vdevs} 
         for dev in devs:
             devIds[dev.guid] = dev.name
-        # Should be pool name. Or rather, we'd like to do dynamic device name lookup anyway
-        devIds[poolGuid] = poolGuid
+
+        devIds[poolGuid] = StructureReporter(self.dbm, 0).getPool(poolGuid).name
         devIdToLatest: Dict[str, schema.ZpoolStatusEvent] = {}
         for event in statusHist:
             if event.device not in devIds:
                 continue
             if event.device not in devIdToLatest.keys() or event.timestamp > devIdToLatest[event.device].timestamp:
                 devIdToLatest[event.device] = event
+
         statTree = StatusTree()
         statTree.guid = poolGuid
-        statTree.name = poolGuid
+        statTree.name = devIds[poolGuid]
         statTree.state = devIdToLatest[poolGuid].state
         statTree.readErrors = devIdToLatest[poolGuid].readErrors
         statTree.writeErrors = devIdToLatest[poolGuid].readErrors
@@ -80,8 +91,18 @@ class StatusReporter:
                 vdevTree.devs.append(devTree)
             statTree.vdevs.append(vdevTree)
         return statTree
+    
+    def getLifetimeErrorMap(self, poolGuid: str) -> Dict[str, int]:
+        lifetimeErrors = {}
+        vdevs, devs = self.getPoolDevices(poolGuid)
+        lifetimeErrors[poolGuid] = self.getLifetimeErrors(poolGuid).lifetimeErrors
+        for vdev in vdevs:
+            lifetimeErrors[vdev.guid] = self.getLifetimeErrors(vdev.guid).lifetimeErrors
+        for dev in devs:
+            lifetimeErrors[dev.guid] = self.getLifetimeErrors(dev.guid).lifetimeErrors
+        return lifetimeErrors
 
-    def getHistoryJson(self, poolGuid: str) -> Tuple[Dict[str, str], Dict[str, Dict[str, int]]]:
+    def getHistoryJson(self, poolGuid: str) -> Dict[str, str]:
         statusHist = self.getStatusHistory(poolGuid)
 
         vdevs, devs = self.getPoolDevices(poolGuid)
@@ -92,7 +113,6 @@ class StatusReporter:
         devIds[poolGuid] = poolGuid
 
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
-        faultTotal: Dict[str, Dict[str, int]] = {}
         oldestAge = datetime.timedelta()
         curTime = datetime.datetime.now()
 
@@ -100,16 +120,13 @@ class StatusReporter:
             eventTime = datetime.datetime.fromtimestamp(event.timestamp)
             if event.poolGuid not in history.keys():
                 history[event.poolGuid] = {event.device: [(event.readErrors, event.writeErrors, event.checksumErrors, eventTime)]}
-                faultTotal[event.poolGuid] = {event.device: event.readErrors + event.writeErrors + event.checksumErrors }
             elif event.device not in history[event.poolGuid]:
                 history[event.poolGuid][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, eventTime)]
-                faultTotal[event.poolGuid][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
             else:
                 read = max(0, event.readErrors - history[event.poolGuid][event.device][-1][0])
                 write = max(0, event.writeErrors - history[event.poolGuid][event.device][-1][0])
                 check = max(0, event.checksumErrors - history[event.poolGuid][event.device][-1][0])
                 history[event.poolGuid][event.device].append((read, write, check, eventTime))
-                faultTotal[event.poolGuid][event.device] = event.readErrors + event.writeErrors + event.checksumErrors
             if curTime - eventTime > oldestAge:
                 oldestAge = curTime - eventTime
 
@@ -145,7 +162,7 @@ class StatusReporter:
                     binned_dev_hist[-ageHours] = [r, w, c, t]
                 dev_hist = binned_dev_hist
             historyJsons[devIds[dev]] = json.dumps(dev_hist, default=datetimeSerializer)
-        return historyJsons, faultTotal.get(poolGuid, {})
+        return historyJsons
     
     def invalidateCache(self):
         for cache in self.statusCache.values():

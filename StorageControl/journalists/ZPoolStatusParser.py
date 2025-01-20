@@ -6,6 +6,7 @@ from typing import Dict, List
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
 import dbManager.messageSchema as messageSchema
+from reporters.statusReporter import StatusTree
 
 class ZPoolStatusParser:
     EXPECTED_COLUMNS = {
@@ -18,9 +19,10 @@ class ZPoolStatusParser:
 
     statuses: List[schema.ZpoolStatusEvent] = []
 
-    def __init__(self, poolIds: Dict[str, str], poolDevIds: Dict[str, Dict[str, str]]):
+    def __init__(self, poolIds: Dict[str, str], poolDevIds: Dict[str, Dict[str, str]], latestStatuses: List[StatusTree]):
         self.poolIds = poolIds
         self.poolDevIds = poolDevIds
+        self.priorStatus = latestStatuses
 
     def verifyStatusFormat(self, lines: List[str]) -> bool:
         if len(lines) < 3:
@@ -61,7 +63,7 @@ class ZPoolStatusParser:
             self.statuses.append(status)
     
     def parseStatus(self, zpoolStdOut: List[str], timestamp: float):
-        self.statuses = []
+        self.statuses: List[schema.ZpoolStatusEvent] = []
         poolName = ""
         innerTable = []
         inTable = False
@@ -85,12 +87,42 @@ class ZPoolStatusParser:
             if inTable:
                 innerTable.append(zpoolStdOut[i])
 
+    def getLifetimeIncrements(self):
+        devIncrements: Dict[str, int] = {}
+        def matchStatusTree(event: schema.ZpoolStatusEvent) -> StatusTree:
+            for pool in self.priorStatus:
+                if pool.guid != event.poolGuid:
+                    continue
+                if pool.guid == event.device:
+                    return pool
+                for vdev in pool.vdevs:
+                    if vdev.guid == event.device:
+                        return vdev
+                    for dev in vdev.devs:
+                        if dev.guid == event.device:
+                            return dev
+            return None
+        
+        for event in self.statuses:
+            matchingTree = matchStatusTree(event)
+            if matchingTree == None:
+                devIncrements[event.device] = event.readErrors + event.writeErrors + event.checksumErrors
+            else:
+                hasBeenCleared = event.readErrors < matchingTree.readErrors or event.writeErrors < matchingTree.writeErrors or event.checksumErrors < matchingTree.checksumErrors
+                newReadErrors = event.readErrors if hasBeenCleared else event.readErrors - matchingTree.readErrors
+                newWriteErrors = event.writeErrors if hasBeenCleared else event.writeErrors - matchingTree.writeErrors
+                newChecksumErrors = event.checksumErrors if hasBeenCleared else event.checksumErrors - matchingTree.checksumErrors
+                devIncrements[event.device] = newReadErrors + newWriteErrors + newChecksumErrors
+        return devIncrements
+
+
     def journal(self, zpoolPath: str, dbManager: DBManager):
         zpoolProc = subprocess.Popen([zpoolPath, 'status'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         timestamp = datetime.datetime.now().timestamp()
         self.parseStatus(outputLines, timestamp)
         dbManager.writeStatusEvents(self.statuses)
+        dbManager.incrementLifetimeErrors(self.getLifetimeIncrements())
 
     def healthCheck(self) -> List[messageSchema.StorageStatusMessage]:
         messages: List[messageSchema.StorageStatusMessage] = []
