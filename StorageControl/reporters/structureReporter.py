@@ -45,7 +45,10 @@ class StructureReporter:
         return snaps
     
     def getClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
-        clones = self.poolCloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolClones(poolGuid))).get()
+        clones: List[schema.ZpoolClone] = self.poolCloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolClones(poolGuid))).get()
+        for clone in clones:
+            originSnap = self.getSnapshotById(clone.origin)
+            clone.originName = originSnap.name if originSnap is not None else clone.origin
         return clones
     
     def getSnapshotsDeletable(self, poolGuid: str) -> Dict[str, bool]:

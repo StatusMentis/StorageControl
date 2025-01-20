@@ -95,7 +95,7 @@ class ZPoolStatusParser:
                     continue
                 if pool.guid == event.device:
                     return pool
-                for vdev in pool.devs:
+                for vdev in pool.vdevs:
                     if vdev.guid == event.device:
                         return vdev
                     for dev in vdev.devs:

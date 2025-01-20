@@ -5,6 +5,7 @@ from typing import Dict, List, Self, Tuple
 from dbManager import schema
 from dbManager.DBManager import DBManager
 from reporters.cacher import AgeCacher
+from reporters.structureReporter import StructureReporter
 
 class StatusTree:
     guid: str
@@ -43,25 +44,26 @@ class StatusReporter:
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
         statusHist = self.getStatusHistory(poolGuid)
+
+        if len(statusHist) == 0:
+            return None
+
         vdevs, devs = self.getPoolDevices(poolGuid)
         devIds = {vdev.guid: vdev.name for vdev in vdevs} 
         for dev in devs:
             devIds[dev.guid] = dev.name
-        # Should be pool name. Or rather, we'd like to do dynamic device name lookup anyway
-        devIds[poolGuid] = poolGuid
+
+        devIds[poolGuid] = StructureReporter(self.dbm, 0).getPool(poolGuid).name
         devIdToLatest: Dict[str, schema.ZpoolStatusEvent] = {}
         for event in statusHist:
             if event.device not in devIds:
                 continue
             if event.device not in devIdToLatest.keys() or event.timestamp > devIdToLatest[event.device].timestamp:
                 devIdToLatest[event.device] = event
-        
-        if poolGuid not in devIdToLatest.keys():
-            return None
 
         statTree = StatusTree()
         statTree.guid = poolGuid
-        statTree.name = poolGuid
+        statTree.name = devIds[poolGuid]
         statTree.state = devIdToLatest[poolGuid].state
         statTree.readErrors = devIdToLatest[poolGuid].readErrors
         statTree.writeErrors = devIdToLatest[poolGuid].readErrors
