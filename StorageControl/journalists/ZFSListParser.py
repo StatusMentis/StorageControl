@@ -8,6 +8,7 @@ from journalists.Util import DATA_UNITS
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
 import dbManager.messageSchema as messageSchema
+from sysInterface import SysInterface
 
 class ZFSListParser:
     EXPECTED_COLUMNS = {
@@ -99,8 +100,8 @@ class ZFSListParser:
                 clones.append(name)
         return pools, clones
 
-    def journal(self, zfsPath: str, dbManager: DBManager) -> Dict[str, str]:
-        zpoolProc = subprocess.Popen([zfsPath, 'list', '-o', 'name,used,avail,refer,origin,mountpoint,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def journal(self, dbManager: DBManager) -> Dict[str, str]:
+        zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("zfs"), 'list', '-o', 'name,used,avail,refer,origin,mountpoint,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         self.parse(outputLines, datetime.now().timestamp())
         dbManager.writePoolInfo(self.pools, self.hostid)

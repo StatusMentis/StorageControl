@@ -1,9 +1,10 @@
 import logging
 import subprocess
-from typing import Dict, List, Tuple
+from typing import Dict, List
 
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
+from sysInterface import SysInterface
 
 
 class ZDBDeviceParser:
@@ -13,6 +14,7 @@ class ZDBDeviceParser:
 
     poolNameIdMap: Dict[str, str] = {}
     poolDeviceNameIdMap: Dict[str, Dict[str, str]] = {}
+    poolDevPathMap: Dict[str, Dict[str, str]] = {}
 
     def __init__(self):
         pass
@@ -24,16 +26,21 @@ class ZDBDeviceParser:
             if entry.startswith("guid:"):
                 guid = entry.split()[1].strip()
             elif entry.startswith("path:"):
-                name = entry.split(maxsplit=1)[1].strip("\'\"").split('/')[-1]
+                path = entry.split(maxsplit=1)[1].strip("\'\"")
+                name = path.split('/')[-1]
             elif entry.startswith("devid:"):
-                dev = entry.split(maxsplit=1)[1]
+                dev = entry.split(maxsplit=1)[1].strip("\'\"")
         if len(guid) == 0 or len(name) == 0 or len(dev) == 0:
             logging.warning("Failed to extract GUID, Name, or Device ID for ZDB disk entry")
             return
-        self.poolToPhysicalDevices[poolId] = self.poolToPhysicalDevices.get(poolId, []) + [schema.ZFSPhysicalDevice(guid, name, dev, vdevId, poolId)]
+        self.poolToPhysicalDevices[poolId] = self.poolToPhysicalDevices.get(poolId, []) + [schema.ZFSPhysicalDevice(guid, name, path, dev, vdevId, poolId)]
         devNameIdMap = self.poolDeviceNameIdMap.get(poolId, {})
         devNameIdMap[name] = guid
         self.poolDeviceNameIdMap[poolId] = devNameIdMap
+
+        poolDevPaths = self.poolDevPathMap.get(poolId, {})
+        poolDevPaths[guid] = path
+        self.poolDevPathMap[poolId] = poolDevPaths
 
     def parseVirtualDevice(self, vdevEntries: List[str], poolId: str):
         guid, commonId, vdevType, nparity, ashift, isLog = "", "", "", -1, -1, -1
@@ -129,11 +136,10 @@ class ZDBDeviceParser:
             self.parsePool(currentPool)
             currentPool = []
 
-    def journal(self, zdbPath: str, dbManager: DBManager) -> Tuple[Dict[str, str], Dict[str, str], str]:
-        zdbProc = subprocess.Popen([zdbPath], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def journal(self, dbManager: DBManager):
+        zdbProc = subprocess.Popen(SysInterface.getCommandLoc("zdb"), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zdbProc.communicate()[0].decode().split('\n')
         self.parse(outputLines)
         for poolId in self.poolToVirtualDevices.keys():
-            dbManager.writeDeviceTables(self.poolToVirtualDevices[poolId], self.poolToPhysicalDevices[poolId], poolId)
-        return self.poolNameIdMap, self.poolDeviceNameIdMap, self.hostid
+            dbManager.writeDeviceTables(self.poolToVirtualDevices[poolId], self.poolToPhysicalDevices[poolId])
         

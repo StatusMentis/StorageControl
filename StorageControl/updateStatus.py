@@ -3,6 +3,7 @@ import logging
 from argparse import ArgumentParser
 from typing import List
 from configManager import ConfigManager
+from journalists.SmartParser import SmartParser
 from journalists.BackupWriter import BackupWriter
 from notifier import notifyStatus
 from reporters.statusReporter import StatusReporter
@@ -35,31 +36,35 @@ def run(runDU: bool):
 
     logging.info("Journaling status update...")
     devParser = ZDBDeviceParser()
-    poolIdMap, devIdMap, hostid = devParser.journal("zdb", dbm)
+    devParser.journal(dbm)
+
+    smartParser = SmartParser()
+    smartParser.journal(devParser.poolDevPathMap, dbm)
 
     statReporter = StatusReporter(dbm, 0)
-    latestStatusTrees = [tree for tree in (statReporter.getRecentStatusTree(poolId) for poolId in poolIdMap.values()) if tree is not None]
+    latestStatusTrees = [tree for tree in (statReporter.getRecentStatusTree(poolId) for poolId in devParser.poolNameIdMap.values()) if tree is not None]
 
-    statParser = ZPoolStatusParser(poolIdMap, devIdMap, latestStatusTrees)
-    statParser.journal("zpool", dbm)
-    snapshotParser = SnapshotParser(poolIdMap)
-    snapNameIdMap = snapshotParser.journal("zfs", dbm)
-    listParser = ZFSListParser(snapNameIdMap, poolIdMap, hostid)
-    poolMounts = listParser.journal("zfs", dbm)
+    statParser = ZPoolStatusParser(devParser.poolNameIdMap, devParser.poolDeviceNameIdMap, latestStatusTrees)
+    statParser.journal(dbm)
+    snapshotParser = SnapshotParser(devParser.poolNameIdMap)
+    snapNameIdMap = snapshotParser.journal(dbm)
+    listParser = ZFSListParser(snapNameIdMap, devParser.poolNameIdMap, devParser.hostid)
+    poolMounts = listParser.journal(dbm)
     if runDU:
-        for poolName in poolIdMap.keys():
-            id = poolIdMap[poolName]
+        for poolName in devParser.poolNameIdMap.keys():
+            id = devParser.poolNameIdMap[poolName]
             mount = poolMounts[id]
             duParser = PoolDuParser(mount, 3, id)
-            duParser.journal("du", dbm)
+            duParser.journal(dbm)
     backupChecker = BackupWriter(dbm)
-    backupChecker.updateHostAvailability(poolIdMap.values())
+    backupChecker.updateHostAvailability(devParser.poolNameIdMap.values())
 
     dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=ConfigManager.getMaxStatusAge())).timestamp())
     dbm.cleanUsageTable((datetime.now() - timedelta(days=ConfigManager.getMaxUsageAge())).timestamp())
+    dbm.cleanStaleTempHistory((datetime.now() - timedelta(hours=ConfigManager.getMaxTempAge())).timestamp())
 
     logging.info("Post-processing status update...")
-    statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(ConfigManager.getCriticalDiskUsage(), poolIdMap)
+    statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(ConfigManager.getCriticalDiskUsage(), devParser.poolNameIdMap)
     statusMessages += statParser.healthCheck()
 
     allOk = False

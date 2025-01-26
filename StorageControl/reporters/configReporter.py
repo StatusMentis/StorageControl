@@ -21,7 +21,7 @@ class ConfigReporter:
         return config
     
     def getDefaultGlobalConfig(self) -> schema.GlobalConfig:
-        return schema.GlobalConfig(3, 30, 90, 80, 1, "", "", "", "light")
+        return schema.GlobalConfig(3, 30, 90, 48, 80, 1, "", "", "", "light")
     
     def invalidate(self):
         self.configCache.invalidate()

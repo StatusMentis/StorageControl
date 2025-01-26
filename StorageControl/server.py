@@ -640,6 +640,38 @@ def chronoDownload():
 
 
 
+@app.route('/Drives', methods=['GET'])
+def drives():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    if poolId == None:
+        raise NoPoolsFoundError()
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/DrivesTemplate.html", page="Drives", poolId=poolId, theme=theme)
+
+@app.route('/PoolDrives', methods=['GET'])
+def poolDrives(toast: str = None, toastCause: str = None):
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    drives = statReporter.getFullDevInfo(poolId)
+
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/poolDrives.html", curPool=pool,
+                           allPools=structReporter.getPools(), drives=drives,
+                           toast=toast, toastCause=toastCause, theme=theme)
+
+@app.route('/UpdatedPoolDrives', methods=['GET'])
+def updatedPoolDrives():
+    updateAndRefresh(False)
+    return poolDrives()
+
+
+
+
+
 @app.route('/Settings', methods=['GET'])
 def settingsMenu():
     globalConfig = ConfigManager.getGlobalConfigState()

@@ -6,6 +6,7 @@ from journalists.Util import DATA_UNITS
 
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
+from sysInterface import SysInterface
 
 class SnapshotParser:
     EXPECTED_COLUMNS = {
@@ -75,8 +76,8 @@ class SnapshotParser:
             snaps.append((snapshotName, filesystemName))
         return snaps
     
-    def journal(self, zfsPath: str, dbManager: DBManager) -> Dict[str, str]:
-        zpoolProc = subprocess.Popen([zfsPath, 'list', '-t', 'snapshot', '-o', 'name,used,refer,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def journal(self, dbManager: DBManager) -> Dict[str, str]:
+        zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("zfs"), 'list', '-t', 'snapshot', '-o', 'name,used,refer,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         self.parse(outputLines)
         for poolId in self.poolSnapshots.keys():

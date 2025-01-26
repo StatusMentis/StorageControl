@@ -63,6 +63,11 @@
                             <input type="number" id="status-hist-age" class="form-control text-input settings-input"
                                 placeholder="Enter maximum history age (days)" autocomplete="off"
                                 value="{{configState.statusMaxAgeDays}}">
+
+                            <label class="text-label" for="temp-hist-age">Temperature History Length</label>
+                            <input type="number" id="temp-hist-age" class="form-control text-input settings-input"
+                                placeholder="Enter maximum history age (hours)" autocomplete="off"
+                                value="{{configState.tempMaxAgeHours}}">
                         </div>
                     </div>
 
@@ -111,6 +116,7 @@
                     document.getElementById('usage-tree-depth').addEventListener("input", validateInputAboveZero);
                     document.getElementById('usage-hist-age').addEventListener("input", validateInputAboveZero);
                     document.getElementById('status-hist-age').addEventListener("input", validateInputAboveZero);
+                    document.getElementById('temp-hist-age').addEventListener("input", validateInputAboveZero);
 
                     // Theme Settings
                     document.getElementById('theme-select').addEventListener("input", reloadStateChange);
@@ -127,6 +133,7 @@
                         stateValid &= document.getElementById('usage-tree-depth').validity.valid;
                         stateValid &= document.getElementById('usage-hist-age').validity.valid;
                         stateValid &= document.getElementById('status-hist-age').validity.valid;
+                        stateValid &= document.getElementById('temp-hist-age').validity.valid;
 
                         // Theme Settings
                         stateValid &= document.getElementById('theme-select').validity.valid;
@@ -170,6 +177,7 @@
                             usageTreeDepth: document.getElementById('usage-tree-depth').value,
                             usageMaxAgeDays: document.getElementById('usage-hist-age').value,
                             statusMaxAgeDays: document.getElementById('status-hist-age').value,
+                            tempMaxAgeHours: document.getElementById('temp-hist-age').value,
 
                             // Theme Settings
                             themeName: document.getElementById('theme-select').value,

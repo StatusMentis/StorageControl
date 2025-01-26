@@ -7,6 +7,7 @@ from journalists.Util import DATA_UNITS
 
 from dbManager.DBManager import DBManager
 import dbManager.schema as schema
+from sysInterface import SysInterface
 
 class PoolDuParser:
     EXPECTED_COLUMNS = {
@@ -48,8 +49,8 @@ class PoolDuParser:
 
             self.directoryEntries.append(schema.DirectoryTreeNode(self.poolId, name, timeMod, depth, size, children, path.is_file()))
 
-    def journal(self, duPath: str, dbManager: DBManager):
-        zpoolProc = subprocess.Popen([duPath, "-ahx", "--max-depth=" + str(self.maxDepth), "--time", self.dir], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def journal(self, dbManager: DBManager):
+        zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("du"), "-ahx", "--max-depth=" + str(self.maxDepth), "--time", self.dir], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         self.parse(outputLines)
         dbManager.writeDirTable(self.directoryEntries, self.poolId)

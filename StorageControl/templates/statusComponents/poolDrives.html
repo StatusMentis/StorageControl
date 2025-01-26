@@ -1,0 +1,101 @@
+
+<div id="poolDrives" class="mt-2 mb-2">
+    <div class="d-flex align-items-center">
+        <span class="fs-2 fw-bold">Pool Drives</span>
+        <div class="d-inline-block ms-auto">
+            <button id="updateButton"
+                class="btn btn-secondary"
+                hx-get="/UpdatedPoolDrives?poolId={{curPool.guid}}"
+                hx-target="#poolDrives"
+                hx-swap="outerHTML">
+                Update
+            </button>
+            <script>
+                var button = document.getElementById("updateButton")
+                button.addEventListener("click", indicateLoadingPage)
+            
+                function indicateLoadingPage() {
+                    document.getElementById("poolDrives").style.display = "none"
+                }
+            </script>
+
+            <div class="dropdown d-inline-block">
+                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
+                Pool
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
+                    {% for pool in allPools %}
+                        {% if curPool.guid == pool.guid %}
+                            <li><a class="dropdown-item active" href="/Drives?poolId={{pool.guid}}">{{pool.name}}</a></li>
+                        {% else %}
+                            <li><a class="dropdown-item" href="/Drives?poolId={{pool.guid}}">{{pool.name}}</a></li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <hr>
+
+    <div id="modalContainer"
+            class="modal modal-blur"
+            style="display: none"
+            aria-hidden="false"
+            tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+            <div class="modal-content"></div>
+        </div>
+    </div>
+    
+    <div id="toastContainer">
+    {% if toast != None %}
+        {% include 'templates/statusComponents/toast.html' %}
+    {% endif %}
+    </div>
+    
+    <h4 class="text-header" style="text-align:center">Drives in {{curPool.name}}</h4>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+        {% for drive in drives %}
+            <div class="col">
+                <a href="/Drives/{{drive.devGuid}}?pool={{curPool.guid}}" class="card h-100 shadow text-decoration-none">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-1">
+                        {% if drive.type == 'HDD' %}
+                        {% if theme.chartTextColor == '#FFF' %}
+                        <img src="/static/logoDarkTheme.png" width="35" height="35" class="d-inline-block">
+                        {% else %}
+                        <img src="/static/logoLightTheme.png" width="35" height="35" class="d-inline-block">
+                        {% endif %}
+                        {% endif %}
+
+                        {% if drive.type == 'SSD' %}
+                        {% if theme.chartTextColor == '#FFF' %}
+                        <img src="/static/ssdDarkTheme.png" width="35" height="35" class="d-inline-block">
+                        {% else %}
+                        <img src="/static/ssdLightTheme.png" width="35" height="35" class="d-inline-block">
+                        {% endif %}
+                        {% endif %}
+
+                        {% if drive.type == 'NVME' %}
+                        {% if theme.chartTextColor == '#FFF' %}
+                        <!--TODO: Make NVME Icon-->
+                        <img src="/static/ssdDarkTheme.png" width="35" height="35" class="d-inline-block">
+                        {% else %}
+                        <img src="/static/ssdLightTheme.png" width="35" height="35" class="d-inline-block">
+                        {% endif %}
+                        {% endif %}
+
+                        <div>
+                            <h5 class="card-title ms-2 text-header">{{drive.model}}</h5>
+                            <h6 class="card-subtitle ms-2 text-subheader">{{drive.devPath}}</h6>
+                        </div>
+                    </div>
+                    <span class="card-text">Vdev: {{drive.vdevName}}</span><br>
+                    <span class="card-text">Serial: {{drive.serial}}</span><br>
+                    <span class="card-text">WWN/EUI: {% if drive.wwn|length > 0 %}{{drive.wwn}}{% else %}{{drive.eui}}{% endif %}</span>
+                </div>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+</div>

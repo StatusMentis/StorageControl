@@ -36,6 +36,7 @@ class ZFSVirtualDevice:
 class ZFSPhysicalDevice:
     guid: str
     name: str
+    path: str
     devName: str
     vdevGuid: str
     poolGuid: str
@@ -114,9 +115,55 @@ class GlobalConfig:
     usageTreeDepth: int
     statusMaxAgeDays: int
     usageMaxAgeDays: int
+    tempMaxAgeHours: int
     criticalUsagePercent: int
     enableNotify: int
     ntfyWebhook: str
     discordWebhook: str
     slackWebhook: str
     themeName: str
+
+@dataclass
+class SmartInfo:
+    devGuid: str
+    model: str
+    serial: str
+    capacity: float
+    type: str
+    wwn: str
+    eui: str
+    inSmartDb: int
+    smartSupport: int
+    smartOK: int
+    powerOnHours: int
+    powerCycles: int
+    dataRead: float
+    dataWritten: float
+
+
+@dataclass
+class DriveTempEvent:
+    devGuid: str
+    temp: float
+    timestamp: float
+
+
+@dataclass
+class FullDevInfo:
+    devGuid: str
+    devPath: str
+    vdevGuid: str
+    vdevName: str
+    model: str
+    serial: str
+    capacity: float
+    type: str
+    wwn: str
+    eui: str
+    inSmartDb: int
+    smartSupport: int
+    smartOK: int
+    powerOnHours: int
+    powerCycles: int
+    dataRead: float
+    dataWritten: float

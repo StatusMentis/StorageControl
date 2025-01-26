@@ -107,6 +107,11 @@ class ConfigManager:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().usageMaxAgeDays
     
+    def getMaxTempAge() -> int:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig().tempMaxAgeHours
+    
     def getEnableNotify() -> bool:
         if globalConfig == None:
             ConfigManager.loadGlobalConfig()

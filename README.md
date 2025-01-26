@@ -52,13 +52,14 @@ This installation will also automatically create a crontab for running status up
 
 #### General Install
 
-First, you'll need the non-python system dependencies listed below, all of which you're likely to have already.
+First, you'll need the non-python system dependencies listed below, most of which you're likely to have already.
 
 - zfsutils-linux (>=2.1.0)
 - gzip
 - openssh-client
 - sudo
 - diffutils
+- smartmontools
 
 The easiest way for most systems to install StorageControl is by grabbing the source and using pip to install from the setup.py. We'll do this in a new python virtual environment below. Note that the workspace will need to be setup manually. Creation of the default /var/lib/storagecontrol directory is shown, but see [configuration](#shared-conf-file) for configuring an alternate workspace via /etc/storagecontrol/conf. 
 
