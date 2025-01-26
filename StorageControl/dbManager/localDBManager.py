@@ -424,11 +424,11 @@ class LocalDBManager(DBManager):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 res = cursor.execute("SELECT * FROM " + self.SMART_TABLE)
-                for row in res:
+                for row in res.fetchall():
                     info.append(schema.SmartInfo(*row))
         return info
     
-    def readPoolFullDevInfo(self, poolId) -> List[schema.FullDevInfo]:
+    def readPoolFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
         info = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
@@ -437,8 +437,21 @@ class LocalDBManager(DBManager):
                                      "JOIN " + self.VIRTUAL_DEV_TABLE + " zVDev ON zDev.vdevGuid = zVDev.guid " + \
                                      "JOIN " + self.SMART_TABLE + " sDev ON zDev.guid = sDev.devGuid " + \
                                      "WHERE zDev.poolGuid = ?", (poolId,))
-                for row in res:
+                for row in res.fetchall():
                     info.append(schema.FullDevInfo(*row))
+        return info
+    
+    def readFullDevInfo(self, deviceId: str) -> schema.FullDevInfo:
+        info = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                row = cursor.execute("SELECT zDev.guid, zDev.path, zVDev.guid, zVDev.name, sDev.modelName, sDev.serialNumber, sDev.capacity, sDev.type, sDev.wwn, sDev.eui, sDev.inSmartDb, sDev.smartSupport, sDev.smartOK, sDev.powerOnHours, sDev.powerCycles, sDev.dataRead, sDev.dataWritten " + \
+                                     "FROM " + self.PHYSICAL_DEV_TABLE + " zDev " + \
+                                     "JOIN " + self.VIRTUAL_DEV_TABLE + " zVDev ON zDev.vdevGuid = zVDev.guid " + \
+                                     "JOIN " + self.SMART_TABLE + " sDev ON zDev.guid = sDev.devGuid " + \
+                                     "WHERE zDev.guid = ?", (deviceId,)).fetchone()
+                if row:
+                    info = schema.FullDevInfo(*row)
         return info
 
 

@@ -656,7 +656,7 @@ def poolDrives(toast: str = None, toastCause: str = None):
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
-    drives = statReporter.getFullDevInfo(poolId)
+    drives = statReporter.getPoolFullDevInfo(poolId)
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolDrives.html", curPool=pool,
@@ -667,6 +667,39 @@ def poolDrives(toast: str = None, toastCause: str = None):
 def updatedPoolDrives():
     updateAndRefresh(False)
     return poolDrives()
+
+@app.route('/DriveInfo', methods=['GET'])
+def driveInfo():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    deviceId = request.args.get("deviceId", "")
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/DriveInfoTemplate.html", poolId=poolId, page="Drives", theme=theme,
+                           deviceId=deviceId)
+
+
+
+@app.route('/DeviceInfo', methods=['GET'])
+def deviceInfo():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    deviceId = request.args.get("deviceId", "")
+    drive = statReporter.getFullDevInfo(deviceId)
+
+    tempJson = statReporter.getDeviceTempHistJson(deviceId)
+
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/driveInfo.html", curPool=pool,
+                           drive=drive, tempJson=tempJson, theme=theme, toast=None)
+
+@app.route('/UpdatedDeviceInfo', methods=['GET'])
+def updatedDriveInfo():
+    updateAndRefresh(False)
+    return deviceInfo()
 
 
 

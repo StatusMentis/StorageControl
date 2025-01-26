@@ -182,7 +182,11 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def readPoolFullDevInfo(self, poolId) -> List[schema.FullDevInfo]:
+    def readPoolFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        pass
+
+    @abstractmethod
+    def readFullDevInfo(self, deviceId: str) -> schema.FullDevInfo:
         pass
 
     @abstractmethod

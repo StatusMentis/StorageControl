@@ -112,6 +112,8 @@ class SmartParser:
             return self.extractNvmeInfo(info, devGuid)
         
     def journal(self, poolDevPaths: Dict[str, Dict[str, str]], dbManager: DBManager):
+        self.info = []
+        self.temps = []
         for devPathMap in poolDevPaths.values():
             for devGuid in devPathMap.keys():
                 smrtCtl = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('smartctl'), '-x', '--json', devPathMap[devGuid]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)

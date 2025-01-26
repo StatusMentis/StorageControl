@@ -57,7 +57,7 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
         {% for drive in drives %}
             <div class="col">
-                <a href="/Drives/{{drive.devGuid}}?pool={{curPool.guid}}" class="card h-100 shadow text-decoration-none">
+                <a href="/DriveInfo?deviceId={{drive.devGuid}}&poolId={{curPool.guid}}" class="card card-clickable h-100 shadow text-decoration-none">
                 <div class="card-body">
                     <div class="d-flex align-items-center mb-1">
                         {% if drive.type == 'HDD' %}

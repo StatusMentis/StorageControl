@@ -43,13 +43,30 @@ class StatusReporter:
         virtualDevs, physicalDevs = self.deviceCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDeviceTables(poolGuid))).get()
         return virtualDevs, physicalDevs
     
-    def getFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
-        statusHist: List[schema.FullDevInfo] = self.poolFullDevInfoCache.setdefault(poolId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolFullDevInfo(poolId))).get()
-        return statusHist
+    def getPoolFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        poolDevInfo: List[schema.FullDevInfo] = self.poolFullDevInfoCache.setdefault(poolId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolFullDevInfo(poolId))).get()
+        return poolDevInfo
     
-    def getDeviceTemp(self, deviceId: str) -> List[schema.DriveTempEvent]:
-        tempHist: List[schema.DriveTempEvent] = self.deviceTempCache.setdefault(deviceId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readTempHistory(deviceId)))
+    def getFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        devInfo: schema.FullDevInfo = self.dbm.readFullDevInfo(poolId)
+        return devInfo
+    
+    def getDeviceTempHist(self, deviceId: str) -> List[schema.DriveTempEvent]:
+        tempHist: List[schema.DriveTempEvent] = self.deviceTempCache.setdefault(deviceId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readTempHistory(deviceId))).get()
         return tempHist
+    
+    def getDeviceLatestTemp(self, deviceId: str) -> float:
+        latestEvent = None
+        for event in self.getDeviceTempHist(deviceId):
+            if latestEvent == None or event.timestamp > latestEvent.timestamp:
+                latestEvent = event
+        return None if latestEvent == None else latestEvent.temp
+    
+    def getDeviceTempHistJson(self, deviceId: str) -> str:
+        tempHist = []
+        for event in self.getDeviceTempHist(deviceId):
+            tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+        return json.dumps(tempHist, default=datetimeSerializer)
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
         statusHist = self.getStatusHistory(poolGuid)
@@ -111,7 +128,7 @@ class StatusReporter:
             lifetimeErrors[dev.guid] = self.getLifetimeErrors(dev.guid).lifetimeErrors
         return lifetimeErrors
 
-    def getHistoryJson(self, poolGuid: str) -> Dict[str, str]:
+    def getHistoryJson(self, poolGuid: str) -> str:
         statusHist = self.getStatusHistory(poolGuid)
 
         vdevs, devs = self.getPoolDevices(poolGuid)
