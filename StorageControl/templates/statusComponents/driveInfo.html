@@ -37,7 +37,7 @@
 
     <div class="row mb-2">
         <div class="col-md-6">
-            <div class="card">
+            <div class="card shadow">
                 <div class="card-header text-white card-secondary-bg"><strong>General Information</strong></div>
                 <div class="card-body">
                     <p class="card-text"><strong>Path:</strong> {{drive.devPath}}</p>
@@ -51,7 +51,7 @@
         </div>
 
         <div class="col-md-6">
-            <div class="card">
+            <div class="card shadow">
                 <div class="card-header text-white card-secondary-bg"><strong>SMART Statistics</strong></div>
                 <div class="card-body">
                     <p class="card-text"><strong>SMART Check Passed:</strong> {% if drive.smartOK == 1 %}Yes{% else %}No{% endif %}</p>
@@ -67,7 +67,7 @@
 
     <div class="row">
         <div class="col-12">
-            <div class="card">
+            <div class="card shadow">
                 <div class="card-header text-white card-main-bg"><strong>Drive Temperature</strong></div>
                 <div class="card-body" style="aspect-ratio: 2 / 1;">
                     <canvas id="temperatureGraph" width="100%"></canvas>

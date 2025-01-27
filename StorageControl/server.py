@@ -673,7 +673,6 @@ def driveInfo():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
-    pool = structReporter.getPool(poolId)
     deviceId = request.args.get("deviceId", "")
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/DriveInfoTemplate.html", poolId=poolId, page="Drives", theme=theme,

@@ -21,10 +21,15 @@
                         </div>
 
                         <div class="setting-subgroup">
-                            <label class="text-label" for="critical-usage">Notify Above Disk Usage Threshold</label>
+                            <label class="text-label" for="critical-usage">Notify Above Disk Usage (%)</label>
                             <input type="number" id="critical-usage" class="form-control notification-details text-input settings-input"
-                                placeholder="Enter critical usage (%)" autocomplete="off"
+                                placeholder="Enter critical usage threshold" autocomplete="off"
                                 value="{{configState.criticalUsagePercent}}">
+
+                            <label class="text-label" for="critical-temp">Notify Above Disk Temperature (°C)</label>
+                            <input type="number" id="critical-temp" class="form-control notification-details text-input settings-input"
+                                placeholder="Enter critical temperature threshold" autocomplete="off"
+                                value="{{configState.criticalTemp}}">
                         </div>
 
                         <div class="setting-subgroup">
@@ -108,6 +113,7 @@
                         }
                         notReloadStateChange();
                     });
+                    document.getElementById('critical-temp').addEventListener("input", validateInputAboveZero);
                     document.getElementById('ntfy-webhook').addEventListener("input", notReloadStateChange);
                     document.getElementById('discord-webhook').addEventListener("input", notReloadStateChange);
                     document.getElementById('slack-webhook').addEventListener("input", notReloadStateChange);
@@ -125,6 +131,7 @@
                         // Notification Settings
                         stateValid = document.getElementById('notifications-toggle').validity.valid;
                         stateValid &= document.getElementById('critical-usage').validity.valid;
+                        stateValid &= document.getElementById('critical-temp').validity.valid;
                         stateValid &= document.getElementById('ntfy-webhook').validity.valid;
                         stateValid &= document.getElementById('discord-webhook').validity.valid;
                         stateValid &= document.getElementById('slack-webhook').validity.valid;
@@ -169,6 +176,7 @@
                             // Notification Settings
                             enableNotify: document.getElementById('notifications-toggle').checked ? 1 : 0,
                             criticalUsagePercent: document.getElementById('critical-usage').value,
+                            criticalTemp: document.getElementById('critical-temp').value,
                             ntfyWebhook: document.getElementById('ntfy-webhook').value,
                             discordWebhook: document.getElementById('discord-webhook').value,
                             slackWebhook: document.getElementById('slack-webhook').value,

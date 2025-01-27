@@ -5,12 +5,13 @@ import json
 import subprocess
 from typing import Dict, List
 
-from dbManager import schema
+from dbManager import messageSchema, schema
 from dbManager.DBManager import DBManager
 from sysInterface import SysInterface
 
 
 class SmartParser:
+    indexToPool = {}
     info: List[schema.SmartInfo] = []
     temps: List[schema.DriveTempEvent] = []
 
@@ -114,11 +115,36 @@ class SmartParser:
     def journal(self, poolDevPaths: Dict[str, Dict[str, str]], dbManager: DBManager):
         self.info = []
         self.temps = []
-        for devPathMap in poolDevPaths.values():
+        self.indexToPool = {}
+        for pool, devPathMap in poolDevPaths.items():
             for devGuid in devPathMap.keys():
                 smrtCtl = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('smartctl'), '-x', '--json', devPathMap[devGuid]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 procComm = smrtCtl.communicate()
                 outputLines = procComm[0].decode().split('\n')
                 self.extractInfo(json.loads('\n'.join(outputLines)), devGuid)
+                self.indexToPool[len(self.info) - 1] = pool
         dbManager.writeSmartStatus(self.info)
         dbManager.writeTempEvents(self.temps)
+
+    def smartCheck(self, poolNameToId: Dict[str, str]) -> List[messageSchema.StorageStatusMessage]:
+        statusMessages = []
+        poolIdToName = {v: k for k, v in poolNameToId.items()}
+        for i in range(len(self.info)):
+            drive = self.info[i]
+            poolName = poolIdToName[self.indexToPool[i]]
+            if drive.smartOK == 0:
+                statusMessages.append(messageSchema.StorageStatusMessage(poolName, messageSchema.StorageStatusCodes["SMART_FAILURE"],
+                                                                         "SMART check failed for drive " + drive.model + " in " + poolName))
+        return statusMessages
+    
+    def tempCheck(self, criticalTemp: float, poolNameToId: Dict[str, str]) -> List[messageSchema.StorageStatusMessage]:
+        statusMessages = []
+        poolIdToName = {v: k for k, v in poolNameToId.items()}
+        for i in range(len(self.temps)):
+            tempEvent = self.temps[i]
+            drive = self.info[i]
+            poolName = poolIdToName[self.indexToPool[i]]
+            if (tempEvent.temp > criticalTemp):
+                statusMessages.append(messageSchema.StorageStatusMessage(poolName, messageSchema.StorageStatusCodes["CRITICAL_TEMP"],
+                                                        "Critical disk temperature for drive " + drive.model + " in " + poolName + " [{:.1f}°C]".format(tempEvent.temp)))
+        return statusMessages

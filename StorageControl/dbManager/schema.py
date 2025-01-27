@@ -117,6 +117,7 @@ class GlobalConfig:
     usageMaxAgeDays: int
     tempMaxAgeHours: int
     criticalUsagePercent: int
+    criticalTemp: int
     enableNotify: int
     ntfyWebhook: str
     discordWebhook: str

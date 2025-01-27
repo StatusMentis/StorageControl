@@ -66,6 +66,8 @@ def run(runDU: bool):
     logging.info("Post-processing status update...")
     statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(ConfigManager.getCriticalDiskUsage(), devParser.poolNameIdMap)
     statusMessages += statParser.healthCheck()
+    statusMessages += smartParser.smartCheck(devParser.poolNameIdMap)
+    statusMessages += smartParser.tempCheck(ConfigManager.getCriticalDiskTemp(), devParser.poolNameIdMap)
 
     allOk = False
     if len(statusMessages) == 0:

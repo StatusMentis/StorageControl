@@ -62,26 +62,26 @@
                     <div class="d-flex align-items-center mb-1">
                         {% if drive.type == 'HDD' %}
                         {% if theme.chartTextColor == '#FFF' %}
-                        <img src="/static/logoDarkTheme.png" width="35" height="35" class="d-inline-block">
+                        <img src="/static/logoDarkTheme.png" width="40" height="40" class="d-inline-block">
                         {% else %}
-                        <img src="/static/logoLightTheme.png" width="35" height="35" class="d-inline-block">
+                        <img src="/static/logoLightTheme.png" width="40" height="40" class="d-inline-block">
                         {% endif %}
                         {% endif %}
 
                         {% if drive.type == 'SSD' %}
                         {% if theme.chartTextColor == '#FFF' %}
-                        <img src="/static/ssdDarkTheme.png" width="35" height="35" class="d-inline-block">
+                        <img src="/static/ssdDarkTheme.png" width="40" height="40" class="d-inline-block">
                         {% else %}
-                        <img src="/static/ssdLightTheme.png" width="35" height="35" class="d-inline-block">
+                        <img src="/static/ssdLightTheme.png" width="40" height="40" class="d-inline-block">
                         {% endif %}
                         {% endif %}
 
                         {% if drive.type == 'NVME' %}
                         {% if theme.chartTextColor == '#FFF' %}
                         <!--TODO: Make NVME Icon-->
-                        <img src="/static/ssdDarkTheme.png" width="35" height="35" class="d-inline-block">
+                        <img src="/static/ssdDarkTheme.png" width="40" height="40" class="d-inline-block">
                         {% else %}
-                        <img src="/static/ssdLightTheme.png" width="35" height="35" class="d-inline-block">
+                        <img src="/static/ssdLightTheme.png" width="40" height="40" class="d-inline-block">
                         {% endif %}
                         {% endif %}
 
@@ -90,9 +90,9 @@
                             <h6 class="card-subtitle ms-2 text-subheader">{{drive.devPath}}</h6>
                         </div>
                     </div>
-                    <span class="card-text">Vdev: {{drive.vdevName}}</span><br>
-                    <span class="card-text">Serial: {{drive.serial}}</span><br>
-                    <span class="card-text">WWN/EUI: {% if drive.wwn|length > 0 %}{{drive.wwn}}{% else %}{{drive.eui}}{% endif %}</span>
+                    <span class="card-text"><strong>Vdev:</strong> {{drive.vdevName}}</span><br>
+                    <span class="card-text"><strong>Serial:</strong> {{drive.serial}}</span><br>
+                    <span class="card-text"><strong>WWN/EUI:</strong> {% if drive.wwn|length > 0 %}{{drive.wwn}}{% else %}{{drive.eui}}{% endif %}</span>
                 </div>
                 </a>
             </div>

@@ -7,6 +7,8 @@ StorageStatusCodes: Dict[str, int] = {
     "CRITICAL_DISK_USAGE": 1002,
     "DEVICE_FAILURE": 2001,
     "POOL_FAILURE": 2002,
+    "SMART_FAILURE": 2003,
+    "CRITICAL_TEMP": 2004,
 }
     
 
