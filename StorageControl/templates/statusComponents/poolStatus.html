@@ -117,7 +117,7 @@
                             </tr>
                         {% else %}
                             <tr>
-                                <th scope="row">{{dev.name}}</th>
+                                <th scope="row"><a class="text-decoration-none" href="/DriveInfo?deviceId={{dev.guid}}&poolId={{curPool.guid}}">{{dev.name}}</a></th>
                                 <td>{{dev.state}}</td>
                                 <td style="text-align:right">{{dev.readErrors}}/{{dev.writeErrors}}/{{dev.checksumErrors}}</td>
                                 <td style="text-align:right">{{faultTotals[dev.guid]}}</td>
