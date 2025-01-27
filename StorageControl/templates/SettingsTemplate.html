@@ -21,10 +21,15 @@
                         </div>
 
                         <div class="setting-subgroup">
-                            <label class="text-label" for="critical-usage">Notify Above Disk Usage Threshold</label>
+                            <label class="text-label" for="critical-usage">Notify Above Disk Usage (%)</label>
                             <input type="number" id="critical-usage" class="form-control notification-details text-input settings-input"
-                                placeholder="Enter critical usage (%)" autocomplete="off"
+                                placeholder="Enter critical usage threshold" autocomplete="off"
                                 value="{{configState.criticalUsagePercent}}">
+
+                            <label class="text-label" for="critical-temp">Notify Above Disk Temperature (°C)</label>
+                            <input type="number" id="critical-temp" class="form-control notification-details text-input settings-input"
+                                placeholder="Enter critical temperature threshold" autocomplete="off"
+                                value="{{configState.criticalTemp}}">
                         </div>
 
                         <div class="setting-subgroup">
@@ -63,6 +68,11 @@
                             <input type="number" id="status-hist-age" class="form-control text-input settings-input"
                                 placeholder="Enter maximum history age (days)" autocomplete="off"
                                 value="{{configState.statusMaxAgeDays}}">
+
+                            <label class="text-label" for="temp-hist-age">Temperature History Length</label>
+                            <input type="number" id="temp-hist-age" class="form-control text-input settings-input"
+                                placeholder="Enter maximum history age (hours)" autocomplete="off"
+                                value="{{configState.tempMaxAgeHours}}">
                         </div>
                     </div>
 
@@ -103,6 +113,7 @@
                         }
                         notReloadStateChange();
                     });
+                    document.getElementById('critical-temp').addEventListener("input", validateInputAboveZero);
                     document.getElementById('ntfy-webhook').addEventListener("input", notReloadStateChange);
                     document.getElementById('discord-webhook').addEventListener("input", notReloadStateChange);
                     document.getElementById('slack-webhook').addEventListener("input", notReloadStateChange);
@@ -111,6 +122,7 @@
                     document.getElementById('usage-tree-depth').addEventListener("input", validateInputAboveZero);
                     document.getElementById('usage-hist-age').addEventListener("input", validateInputAboveZero);
                     document.getElementById('status-hist-age').addEventListener("input", validateInputAboveZero);
+                    document.getElementById('temp-hist-age').addEventListener("input", validateInputAboveZero);
 
                     // Theme Settings
                     document.getElementById('theme-select').addEventListener("input", reloadStateChange);
@@ -119,6 +131,7 @@
                         // Notification Settings
                         stateValid = document.getElementById('notifications-toggle').validity.valid;
                         stateValid &= document.getElementById('critical-usage').validity.valid;
+                        stateValid &= document.getElementById('critical-temp').validity.valid;
                         stateValid &= document.getElementById('ntfy-webhook').validity.valid;
                         stateValid &= document.getElementById('discord-webhook').validity.valid;
                         stateValid &= document.getElementById('slack-webhook').validity.valid;
@@ -127,6 +140,7 @@
                         stateValid &= document.getElementById('usage-tree-depth').validity.valid;
                         stateValid &= document.getElementById('usage-hist-age').validity.valid;
                         stateValid &= document.getElementById('status-hist-age').validity.valid;
+                        stateValid &= document.getElementById('temp-hist-age').validity.valid;
 
                         // Theme Settings
                         stateValid &= document.getElementById('theme-select').validity.valid;
@@ -162,6 +176,7 @@
                             // Notification Settings
                             enableNotify: document.getElementById('notifications-toggle').checked ? 1 : 0,
                             criticalUsagePercent: document.getElementById('critical-usage').value,
+                            criticalTemp: document.getElementById('critical-temp').value,
                             ntfyWebhook: document.getElementById('ntfy-webhook').value,
                             discordWebhook: document.getElementById('discord-webhook').value,
                             slackWebhook: document.getElementById('slack-webhook').value,
@@ -170,6 +185,7 @@
                             usageTreeDepth: document.getElementById('usage-tree-depth').value,
                             usageMaxAgeDays: document.getElementById('usage-hist-age').value,
                             statusMaxAgeDays: document.getElementById('status-hist-age').value,
+                            tempMaxAgeHours: document.getElementById('temp-hist-age').value,
 
                             // Theme Settings
                             themeName: document.getElementById('theme-select').value,

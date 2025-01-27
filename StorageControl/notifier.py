@@ -44,7 +44,7 @@ def ntfyNotifyStatus(messages: List[StorageStatusMessage]):
             priority = "urgent"
     
     response = requests.post(hookUrl, data=batchMsg.encode('utf-8'), headers={"Priority": priority})
-    if response.status_code != 204:
+    if response.status_code != 200:
         logging.error("Failed to send Ntfy notification via webhook. Please check URL validity. Response content: "
                       + response.content.decode())
 
@@ -108,7 +108,7 @@ def ntfyNotifyBackupStart(pool: str, snap: str, method: str, location: str, size
         " of pool " + pool + ". Sending approximately " + size + " to " + method + " at " + location
     
     response = requests.post(hookUrl, data=msg.encode('utf-8'), headers={"Priority": "low"})
-    if response.status_code != 204:
+    if response.status_code != 200:
         logging.error("Failed to send Ntfy notification via webhook. Please check URL validity. Response content: "
                       + response.content.decode())
 
@@ -171,7 +171,7 @@ def ntfyNotifyBackupEnd(pool: str, snap: str, status: int):
         priority = "high"
 
     response = requests.post(hookUrl, data=msg.encode('utf-8'), headers={"Priority": priority})
-    if response.status_code != 204:
+    if response.status_code != 200:
         logging.error("Failed to send Ntfy notification via webhook. Please check URL validity. Response content: "
                       + response.content.decode())
 

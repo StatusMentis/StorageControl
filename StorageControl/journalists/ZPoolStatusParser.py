@@ -7,6 +7,7 @@ from dbManager.DBManager import DBManager
 import dbManager.schema as schema
 import dbManager.messageSchema as messageSchema
 from reporters.statusReporter import StatusTree
+from sysInterface import SysInterface
 
 class ZPoolStatusParser:
     EXPECTED_COLUMNS = {
@@ -116,8 +117,8 @@ class ZPoolStatusParser:
         return devIncrements
 
 
-    def journal(self, zpoolPath: str, dbManager: DBManager):
-        zpoolProc = subprocess.Popen([zpoolPath, 'status'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def journal(self, dbManager: DBManager):
+        zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("zpool"), 'status'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         timestamp = datetime.datetime.now().timestamp()
         self.parseStatus(outputLines, timestamp)

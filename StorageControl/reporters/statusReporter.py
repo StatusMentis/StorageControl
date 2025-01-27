@@ -20,11 +20,12 @@ class StatusTree:
 class StatusReporter:
     dbm: DBManager
     maxCacheAge: float
-    maxUsageAge: float
 
     statusCache: Dict[str, AgeCacher] = {}
     deviceCache: Dict[str, AgeCacher] = {}
     lifetimeErrorCache: Dict[str, AgeCacher] = {}
+    poolFullDevInfoCache: Dict[str, AgeCacher] = {}
+    deviceTempCache: Dict[str, AgeCacher] = {}
 
     def __init__(self, dbManager: DBManager, maxCacheAge: float):
         self.dbm = dbManager
@@ -41,6 +42,31 @@ class StatusReporter:
     def getPoolDevices(self, poolGuid) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
         virtualDevs, physicalDevs = self.deviceCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDeviceTables(poolGuid))).get()
         return virtualDevs, physicalDevs
+    
+    def getPoolFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        poolDevInfo: List[schema.FullDevInfo] = self.poolFullDevInfoCache.setdefault(poolId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolFullDevInfo(poolId))).get()
+        return poolDevInfo
+    
+    def getFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        devInfo: schema.FullDevInfo = self.dbm.readFullDevInfo(poolId)
+        return devInfo
+    
+    def getDeviceTempHist(self, deviceId: str) -> List[schema.DriveTempEvent]:
+        tempHist: List[schema.DriveTempEvent] = self.deviceTempCache.setdefault(deviceId, AgeCacher(self.maxCacheAge, lambda : self.dbm.readTempHistory(deviceId))).get()
+        return tempHist
+    
+    def getDeviceLatestTemp(self, deviceId: str) -> float:
+        latestEvent = None
+        for event in self.getDeviceTempHist(deviceId):
+            if latestEvent == None or event.timestamp > latestEvent.timestamp:
+                latestEvent = event
+        return None if latestEvent == None else latestEvent.temp
+    
+    def getDeviceTempHistJson(self, deviceId: str) -> str:
+        tempHist = []
+        for event in self.getDeviceTempHist(deviceId):
+            tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+        return json.dumps(tempHist, default=datetimeSerializer)
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
         statusHist = self.getStatusHistory(poolGuid)
@@ -102,15 +128,15 @@ class StatusReporter:
             lifetimeErrors[dev.guid] = self.getLifetimeErrors(dev.guid).lifetimeErrors
         return lifetimeErrors
 
-    def getHistoryJson(self, poolGuid: str) -> Dict[str, str]:
+    def getHistoryJson(self, poolGuid: str) -> str:
         statusHist = self.getStatusHistory(poolGuid)
 
         vdevs, devs = self.getPoolDevices(poolGuid)
         devIds = {vdev.guid: vdev.name for vdev in vdevs} 
         for dev in devs:
             devIds[dev.guid] = dev.name
-        # Should be pool name. Or rather, we'd like to do dynamic device name lookup anyway
-        devIds[poolGuid] = poolGuid
+        
+        devIds[poolGuid] = StructureReporter(self.dbm, 0).getPool(poolGuid).name
 
         history: Dict[str, Dict[str, List[Tuple[int, int, int, datetime.datetime]]]] = {}
         oldestAge = datetime.timedelta()
@@ -168,6 +194,12 @@ class StatusReporter:
         for cache in self.statusCache.values():
             cache.invalidate()
         for cache in self.deviceCache.values():
+            cache.invalidate()
+        for cache in self.lifetimeErrorCache.values():
+            cache.invalidate()
+        for cache in self.poolFullDevInfoCache.values():
+            cache.invalidate()
+        for cache in self.deviceTempCache.values():
             cache.invalidate()
 
 def datetimeSerializer(obj) -> str:

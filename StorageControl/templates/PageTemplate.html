@@ -29,43 +29,50 @@
             </button>
 
             <a class="navbar-brand my-auto" href="/Usage">
-                <img src="/static/logoDarkTheme.png" alt="Logo" width="40" height="40" class="d-inline-block">
+                <img src="/static/logoDarkTheme.png" width="40" height="40" class="d-inline-block">
                 &nbsp;StorageControl
             </a>
-            <p class="nav-separator d-none d-sm-block">|&nbsp;</p>
+            <p class="nav-separator d-none d-md-block">|&nbsp;</p>
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
                 <ul class="navbar-nav">
                     <li class="nav-item">
                         {% if page == "Usage" %}
-                        <a class="nav-link active" aria-current="page" href="/Usage">Usage</a>
+                        <a class="nav-link active" aria-current="page" href="/Usage?poolId={{poolId}}">Usage</a>
                         {% else %}
                         <a class="nav-link" href="/Usage?poolId={{poolId}}">Usage</a>
                         {% endif %}
                     </li>
                     <li class="nav-item">
+                        {% if page == "Drives" %}
+                        <a class="nav-link active" aria-current="page" href="/Drives?poolId={{poolId}}">Drives</a>
+                        {% else %}
+                        <a class="nav-link" href="/Drives?poolId={{poolId}}">Drives</a>
+                        {% endif %}
+                    </li>
+                    <li class="nav-item">
                         {% if page == "Status" %}
-                        <a class="nav-link active" aria-current="page" href="/Status">Status</a>
+                        <a class="nav-link active" aria-current="page" href="/Status?poolId={{poolId}}">Status</a>
                         {% else %}
                         <a class="nav-link" href="/Status?poolId={{poolId}}">Status</a>
                         {% endif %}
                     </li>
                     <li class="nav-item">
                         {% if page == "Snapshots" %}
-                        <a class="nav-link active" aria-current="page" href="/Snapshots">Snapshots</a>
+                        <a class="nav-link active" aria-current="page" href="/Snapshots?poolId={{poolId}}">Snapshots</a>
                         {% else %}
                         <a class="nav-link" href="/Snapshots?poolId={{poolId}}">Snapshots</a>
                         {% endif %}
                     </li>
                     <li class="nav-item">
                         {% if page == "Backups" %}
-                        <a class="nav-link active" aria-current="page" href="/Backups">Backups</a>
+                        <a class="nav-link active" aria-current="page" href="/Backups?poolId={{poolId}}">Backups</a>
                         {% else %}
                         <a class="nav-link" href="/Backups?poolId={{poolId}}">Backups</a>
                         {% endif %}
                     </li>
                     <li class="nav-item">
                         {% if page == "ChronoBrowser" %}
-                        <a class="nav-link active" aria-current="page" href="/ChronoBrowser">ChronoBrowser</a>
+                        <a class="nav-link active" aria-current="page" href="/ChronoBrowser?poolId={{poolId}}">ChronoBrowser</a>
                         {% else %}
                         <a class="nav-link" href="/ChronoBrowser?poolId={{poolId}}">ChronoBrowser</a>
                         {% endif %}

@@ -92,6 +92,11 @@ class ConfigManager:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().criticalUsagePercent
     
+    def getCriticalDiskTemp() -> int:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig().criticalTemp
+    
     def getUsageTreeDepth() -> int:
         if globalConfig == None:
             ConfigManager.loadGlobalConfig()
@@ -106,6 +111,11 @@ class ConfigManager:
         if globalConfig == None:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().usageMaxAgeDays
+    
+    def getMaxTempAge() -> int:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig().tempMaxAgeHours
     
     def getEnableNotify() -> bool:
         if globalConfig == None:

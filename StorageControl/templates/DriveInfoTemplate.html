@@ -1,0 +1,13 @@
+{% extends "templates/PageTemplate.html" %}
+{% block page %}
+<div class="row gap-2">
+     <div class="col-md-1 col-lg-2 col-xl-3"></div>
+     <div class="col-xs-12 col-md-10 col-lg-8 col-xl-6">
+          <div class="text-container pb-2">
+               <div hx-swap="innerHTML" hx-trigger="load" hx-get="/DeviceInfo?deviceId={{deviceId}}&poolId={{poolId}}"
+                    class="container-fluid mt-2 mb-2"></div>
+          </div>
+     </div>
+     <div class="col-md-1 col-lg-2 col-xl-3"></div>
+</div>
+{% endblock page %}

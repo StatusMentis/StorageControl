@@ -17,6 +17,10 @@ class LocalDBManager(DBManager):
     BACKUP_PROC_TABLE: str = "BackupProcesses"
     GLOBAL_CONFIG_TABLE: str = "GlobalConfig"
     LIFETIME_ERROR_TABLE: str = "LifetimeErrors"
+    SMART_TABLE: str = "SmartInfo"
+    DRIVE_TEMP_TABLE: str = "DriveTemps"
+    PHYSICAL_DEV_TABLE: str = "ZfsPhysicalDevs"
+    VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
 
     dbPath: str
 
@@ -30,6 +34,9 @@ class LocalDBManager(DBManager):
         self.initializeBackupHostTable()
         self.initializeBackupProcessTable()
         self.initializeLifetimeErrorTable()
+        self.initializeSmartTable()
+        self.initializeTempsTable()
+        self.initializeZfsDevTables()
 
 
     
@@ -67,18 +74,23 @@ class LocalDBManager(DBManager):
 
 
     # Virtual and Physical Device Tables Per-Pool
-    
-    def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice], poolGuid: str):
+
+    def initializeZfsDevTables(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("DROP TABLE if EXISTS VirtualDevices" + poolGuid)
-                cursor.execute("DROP TABLE if EXISTS PhysicalDevices" + poolGuid)
-                cursor.execute("CREATE TABLE VirtualDevices" + poolGuid + "(guid TEXT, name TEXT, type TEXT, ashift INTEGER, isLog INTERGER, poolGuid TEXT)")
-                cursor.execute("CREATE TABLE PhysicalDevices" + poolGuid + "(guid TEXT, name TEXT, devName TEXT, vdevGuid TEXT, poolGuid TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT, name TEXT, type TEXT, ashift INTEGER, isLog INTERGER, poolGuid TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.PHYSICAL_DEV_TABLE + "(guid TEXT, name TEXT, path TEXT, devName TEXT, vdevGuid TEXT, poolGuid TEXT)")
+            connection.commit()
+    
+    def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice]):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
                 for vdev in vdevs:
-                    cursor.execute("INSERT INTO VirtualDevices" + poolGuid + " VALUES (?, ?, ?, ?, ?, ?)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid))
+                    cursor.execute("DELETE FROM " + self.VIRTUAL_DEV_TABLE + " WHERE guid = ?", (vdev.guid,))
+                    cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid))
                 for dev in devs:
-                    cursor.execute("INSERT INTO PhysicalDevices" + poolGuid + " VALUES (?, ?, ?, ?, ?)", (dev.guid, dev.name, dev.devName, dev.vdevGuid, dev.poolGuid))
+                    cursor.execute("DELETE FROM " + self.PHYSICAL_DEV_TABLE + " WHERE guid = ?", (dev.guid,))
+                    cursor.execute("INSERT INTO " + self.PHYSICAL_DEV_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (dev.guid, dev.name, dev.path, dev.devName, dev.vdevGuid, dev.poolGuid))
             connection.commit()
 
     def readDeviceTables(self, poolGuid: str) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
@@ -86,10 +98,10 @@ class LocalDBManager(DBManager):
         devs: List[schema.ZFSPhysicalDevice] = []
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                res = cursor.execute("SELECT * FROM VirtualDevices" + poolGuid)
+                res = cursor.execute("SELECT * FROM " + self.VIRTUAL_DEV_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for row in res:
                     vdevs.append(schema.ZFSVirtualDevice(*row))
-                res = cursor.execute("SELECT * FROM PhysicalDevices" + poolGuid)
+                res = cursor.execute("SELECT * FROM " + self.PHYSICAL_DEV_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for row in res:
                     devs.append(schema.ZFSPhysicalDevice(*row))
         return vdevs, devs
@@ -371,16 +383,107 @@ class LocalDBManager(DBManager):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DROP TABLE if EXISTS " + self.GLOBAL_CONFIG_TABLE)
-                cursor.execute("CREATE TABLE " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INTEGER, statusMaxAgeDays INTEGER, usageMaxAgeDays INTEGER, criticalUsagePercent INTEGER, enableNotify INTEGER, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT)")
-                cursor.execute("INSERT INTO " + self.GLOBAL_CONFIG_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (config.usageTreeDepth, config.statusMaxAgeDays, config.usageMaxAgeDays, config.criticalUsagePercent, config.enableNotify, config.ntfyWebhook, config.discordWebhook, config.slackWebhook, config.themeName))
+                cursor.execute("CREATE TABLE " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INTEGER, statusMaxAgeDays INTEGER, usageMaxAgeDays INTEGER, tempMaxAgeHours INTEGER, criticalUsagePercent INTEGER, criticalTemp INTEGER, enableNotify INTEGER, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT)")
+                cursor.execute("INSERT INTO " + self.GLOBAL_CONFIG_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (config.usageTreeDepth, config.statusMaxAgeDays, config.usageMaxAgeDays, config.tempMaxAgeHours, config.criticalUsagePercent, config.criticalTemp, config.enableNotify, config.ntfyWebhook, config.discordWebhook, config.slackWebhook, config.themeName))
             connection.commit()
 
     def readGlobalConfig(self) -> schema.GlobalConfig:
         config = None
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INTEGER, statusMaxAgeDays INTEGER, usageMaxAgeDays INTEGER, criticalUsagePercent INTEGER, enableNotify INTEGER, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INTEGER, statusMaxAgeDays INTEGER, usageMaxAgeDays INTEGER, tempMaxAgeHours INTEGER, criticalUsagePercent INTEGER, criticalTemp INTEGER, enableNotify INTEGER, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT)")
                 res = cursor.execute("SELECT * FROM " + self.GLOBAL_CONFIG_TABLE)
                 for row in res:
                     config = schema.GlobalConfig(*row)
         return config
+    
+
+
+
+    # SMART Info
+
+
+
+    def initializeSmartTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SMART_TABLE + "(devGuid TEXT, modelName TEXT, serialNumber TEXT, type TEXT, capacity REAL, wwn TEXT, eui TEXT, inSmartDb INTEGER, smartSupport INTEGER, smartOK INTEGER, powerOnHours INTEGER, powerCycles INTEGER, dataRead REAL, dataWritten REAL)")
+            connection.commit()
+
+    def writeSmartStatus(self, smartEntries: List[schema.SmartInfo]):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                for dev in smartEntries:
+                    cursor.execute("DELETE FROM " + self.SMART_TABLE + " WHERE devGuid = ?", (dev.devGuid,))
+                    cursor.execute("INSERT INTO " + self.SMART_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (dev.devGuid, dev.model, dev.serial, dev.type, dev.capacity, dev.wwn, dev.eui, dev.inSmartDb, dev.smartSupport, dev.smartOK, dev.powerOnHours, dev.powerCycles, dev.dataRead, dev.dataWritten))
+            connection.commit()
+
+    def readSmartStatus(self) -> List[schema.SmartInfo]:
+        info = []
+        # It might make sense to join to a poolId/devId mapping, then select for pool
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.SMART_TABLE)
+                for row in res.fetchall():
+                    info.append(schema.SmartInfo(*row))
+        return info
+    
+    def readPoolFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        info = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT zDev.guid, zDev.path, zVDev.guid, zVDev.name, sDev.modelName, sDev.serialNumber, sDev.capacity, sDev.type, sDev.wwn, sDev.eui, sDev.inSmartDb, sDev.smartSupport, sDev.smartOK, sDev.powerOnHours, sDev.powerCycles, sDev.dataRead, sDev.dataWritten " + \
+                                     "FROM " + self.PHYSICAL_DEV_TABLE + " zDev " + \
+                                     "JOIN " + self.VIRTUAL_DEV_TABLE + " zVDev ON zDev.vdevGuid = zVDev.guid " + \
+                                     "JOIN " + self.SMART_TABLE + " sDev ON zDev.guid = sDev.devGuid " + \
+                                     "WHERE zDev.poolGuid = ?", (poolId,))
+                for row in res.fetchall():
+                    info.append(schema.FullDevInfo(*row))
+        return info
+    
+    def readFullDevInfo(self, deviceId: str) -> schema.FullDevInfo:
+        info = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                row = cursor.execute("SELECT zDev.guid, zDev.path, zVDev.guid, zVDev.name, sDev.modelName, sDev.serialNumber, sDev.capacity, sDev.type, sDev.wwn, sDev.eui, sDev.inSmartDb, sDev.smartSupport, sDev.smartOK, sDev.powerOnHours, sDev.powerCycles, sDev.dataRead, sDev.dataWritten " + \
+                                     "FROM " + self.PHYSICAL_DEV_TABLE + " zDev " + \
+                                     "JOIN " + self.VIRTUAL_DEV_TABLE + " zVDev ON zDev.vdevGuid = zVDev.guid " + \
+                                     "JOIN " + self.SMART_TABLE + " sDev ON zDev.guid = sDev.devGuid " + \
+                                     "WHERE zDev.guid = ?", (deviceId,)).fetchone()
+                if row:
+                    info = schema.FullDevInfo(*row)
+        return info
+
+
+
+    # Drive Temps
+
+
+
+    def initializeTempsTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.DRIVE_TEMP_TABLE + "(devGuid TEXT, temp REAL, timestamp REAL)")
+            connection.commit()
+
+    def writeTempEvents(self, driveTemps: List[schema.DriveTempEvent]):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                for temp in driveTemps:
+                    cursor.execute("INSERT INTO " + self.DRIVE_TEMP_TABLE + " VALUES (?, ?, ?)", (temp.devGuid, temp.temp, temp.timestamp))
+            connection.commit()
+
+    def readTempHistory(self, deviceId: str):
+        temps = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.DRIVE_TEMP_TABLE + " WHERE devGuid = ?", (deviceId,))
+                for row in res:
+                    temps.append(schema.DriveTempEvent(*row))
+        return temps
+
+    def cleanStaleTempHistory(self, minTimestamp: float):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("DELETE FROM " + self.DRIVE_TEMP_TABLE + " WHERE timestamp < ?", (minTimestamp,))
+            connection.commit()

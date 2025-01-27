@@ -18,7 +18,11 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
-    def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice], poolGuid: str):
+    def initializeZfsDevTables(self):
+        pass
+
+    @abstractmethod
+    def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice]):
         pass
 
     @abstractmethod
@@ -163,4 +167,40 @@ class DBManager(ABC):
 
     @abstractmethod
     def readGlobalConfig(self) -> schema.GlobalConfig:
+        pass
+
+    @abstractmethod
+    def initializeSmartTable(self):
+        pass
+
+    @abstractmethod
+    def writeSmartStatus(self, smartEntries: List[schema.SmartInfo]):
+        pass
+
+    @abstractmethod
+    def readSmartStatus(self) -> List[schema.SmartInfo]:
+        pass
+
+    @abstractmethod
+    def readPoolFullDevInfo(self, poolId: str) -> List[schema.FullDevInfo]:
+        pass
+
+    @abstractmethod
+    def readFullDevInfo(self, deviceId: str) -> schema.FullDevInfo:
+        pass
+
+    @abstractmethod
+    def initializeTempsTable(self):
+        pass
+
+    @abstractmethod
+    def writeTempEvents(self, driveTemps: List[schema.DriveTempEvent]):
+        pass
+
+    @abstractmethod
+    def readTempHistory(self, deviceId: str):
+        pass
+
+    @abstractmethod
+    def cleanStaleTempHistory(self, minTimestamp: float):
         pass
