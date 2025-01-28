@@ -49,7 +49,6 @@ class LocalDBManager(DBManager):
             connection.commit()
 
     def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
-        # Probably migrate other pool-separated tables into similar DELETE FROM / INSERT INTO method keyed on pool guid instead of hostid
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostid = ?", (hostid,))
@@ -142,6 +141,9 @@ class LocalDBManager(DBManager):
                     snap = schema.ZpoolSnapshot(*row)
         return snap
 
+
+
+
     # Clone Table
 
     def initializeCloneTable(self):
@@ -175,6 +177,8 @@ class LocalDBManager(DBManager):
                 if row:
                     clone = schema.ZpoolClone(*row)
         return clone
+
+
 
 
     # Directory Table Per-Pool
@@ -237,7 +241,7 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("CREATE TABLE if NOT EXISTS " + self.STATUS_TABLE + "(poolGuid TEXT, device TEXT, " + 
                                "state TEXT, readErrors INTEGER, writeErrors INTEGER, checkErrors INTEGER, time REAL)")
-                connection.commit()
+            connection.commit()
 
     def writeStatusEvents(self, history: List[schema.ZpoolStatusEvent]):
         with closing(sqlite3.connect(self.dbPath)) as connection:
@@ -245,7 +249,7 @@ class LocalDBManager(DBManager):
                 for event in history:
                     cursor.execute("INSERT INTO " + self.STATUS_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (
                         event.poolGuid, event.device, event.state, event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp))
-                connection.commit()
+            connection.commit()
 
     def readStatusEvents(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
         history: List[schema.ZpoolStatusEvent] = []
@@ -420,7 +424,6 @@ class LocalDBManager(DBManager):
 
     def readSmartStatus(self) -> List[schema.SmartInfo]:
         info = []
-        # It might make sense to join to a poolId/devId mapping, then select for pool
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 res = cursor.execute("SELECT * FROM " + self.SMART_TABLE)
@@ -456,9 +459,9 @@ class LocalDBManager(DBManager):
 
 
 
+
+
     # Drive Temps
-
-
 
     def initializeTempsTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
