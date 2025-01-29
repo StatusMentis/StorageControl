@@ -21,6 +21,7 @@ class LocalDBManager(DBManager):
     DRIVE_TEMP_TABLE: str = "DriveTemps"
     PHYSICAL_DEV_TABLE: str = "ZfsPhysicalDevs"
     VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
+    HOST_ENDPOINT_TABLE: str = "HostEndpoints"
 
     dbPath: str
 
@@ -37,6 +38,7 @@ class LocalDBManager(DBManager):
         self.initializeSmartTable()
         self.initializeTempsTable()
         self.initializeZfsDevTables()
+        self.initializeHostEndpointTable()
 
 
     
@@ -49,7 +51,6 @@ class LocalDBManager(DBManager):
             connection.commit()
 
     def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
-        # Probably migrate other pool-separated tables into similar DELETE FROM / INSERT INTO method keyed on pool guid instead of hostid
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostid = ?", (hostid,))
@@ -78,7 +79,7 @@ class LocalDBManager(DBManager):
     def initializeZfsDevTables(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT, name TEXT, type TEXT, ashift INTEGER, isLog INTERGER, poolGuid TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT, name TEXT, type TEXT, ashift INTEGER, isLog INTEGER, poolGuid TEXT, isDummy INTEGER)")
                 cursor.execute("CREATE TABLE if NOT EXISTS " + self.PHYSICAL_DEV_TABLE + "(guid TEXT, name TEXT, path TEXT, devName TEXT, vdevGuid TEXT, poolGuid TEXT)")
             connection.commit()
     
@@ -87,7 +88,7 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 for vdev in vdevs:
                     cursor.execute("DELETE FROM " + self.VIRTUAL_DEV_TABLE + " WHERE guid = ?", (vdev.guid,))
-                    cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid))
+                    cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid, vdev.isDummy))
                 for dev in devs:
                     cursor.execute("DELETE FROM " + self.PHYSICAL_DEV_TABLE + " WHERE guid = ?", (dev.guid,))
                     cursor.execute("INSERT INTO " + self.PHYSICAL_DEV_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (dev.guid, dev.name, dev.path, dev.devName, dev.vdevGuid, dev.poolGuid))
@@ -142,6 +143,9 @@ class LocalDBManager(DBManager):
                     snap = schema.ZpoolSnapshot(*row)
         return snap
 
+
+
+
     # Clone Table
 
     def initializeCloneTable(self):
@@ -175,6 +179,8 @@ class LocalDBManager(DBManager):
                 if row:
                     clone = schema.ZpoolClone(*row)
         return clone
+
+
 
 
     # Directory Table Per-Pool
@@ -237,7 +243,7 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("CREATE TABLE if NOT EXISTS " + self.STATUS_TABLE + "(poolGuid TEXT, device TEXT, " + 
                                "state TEXT, readErrors INTEGER, writeErrors INTEGER, checkErrors INTEGER, time REAL)")
-                connection.commit()
+            connection.commit()
 
     def writeStatusEvents(self, history: List[schema.ZpoolStatusEvent]):
         with closing(sqlite3.connect(self.dbPath)) as connection:
@@ -245,7 +251,7 @@ class LocalDBManager(DBManager):
                 for event in history:
                     cursor.execute("INSERT INTO " + self.STATUS_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (
                         event.poolGuid, event.device, event.state, event.readErrors, event.writeErrors, event.checksumErrors, event.timestamp))
-                connection.commit()
+            connection.commit()
 
     def readStatusEvents(self, poolGuid: str) -> List[schema.ZpoolStatusEvent]:
         history: List[schema.ZpoolStatusEvent] = []
@@ -420,7 +426,6 @@ class LocalDBManager(DBManager):
 
     def readSmartStatus(self) -> List[schema.SmartInfo]:
         info = []
-        # It might make sense to join to a poolId/devId mapping, then select for pool
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
                 res = cursor.execute("SELECT * FROM " + self.SMART_TABLE)
@@ -456,9 +461,9 @@ class LocalDBManager(DBManager):
 
 
 
+
+
     # Drive Temps
-
-
 
     def initializeTempsTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
@@ -487,3 +492,48 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.DRIVE_TEMP_TABLE + " WHERE timestamp < ?", (minTimestamp,))
             connection.commit()
+
+    
+
+
+    # Host Endpoints
+
+    def initializeHostEndpointTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.HOST_ENDPOINT_TABLE + "(hostId TEXT, endpoint TEXT, port TEXT)")
+            connection.commit()
+
+    def writeHostEndpoint(self, host: schema.Host):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("DELETE FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = ?", (host.hostId,))
+                cursor.execute("INSERT INTO " + self.HOST_ENDPOINT_TABLE + " VALUES (?, ?, ?)", (host.hostId, host.endpoint, host.port))
+            connection.commit()
+
+    def readEndpointHost(self, endpoint: str) -> schema.Host:
+        host = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.HOST_ENDPOINT_TABLE + " WHERE endpoint = ?", (endpoint,)).fetchone()
+                if res:
+                    host = schema.Host(*res)
+        return host
+    
+    def readHost(self, hostId: str) -> str:
+        host = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = ?", (hostId,)).fetchone()
+                if res:
+                    host = schema.Host(*res)
+        return host
+    
+    def readOtherHosts(self, hostId: str) -> List[schema.Host]:
+        hosts = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId != ?", (hostId,)).fetchall()
+                for row in res:
+                    hosts.append(schema.Host(*row))
+        return hosts

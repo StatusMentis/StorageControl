@@ -5,17 +5,28 @@ if [ ! -d /var/lib/storagecontrol ]; then
     mkdir /var/lib/storagecontrol
     chmod -R 777 /var/lib/storagecontrol
 fi
-if [ ! -d /etc/storagecontrol ]; then
+if [ ! -f /etc/storagecontrol/conf ]; then
     echo "Setting up /etc/storagecontrol configuration directory..."
     mkdir /etc/storagecontrol
     chmod -R 777 /etc/storagecontrol
     echo "# Persistent storage location for storage status and application state" > /etc/storagecontrol/conf
     echo "workspace=/var/lib/storagecontrol" >> /etc/storagecontrol/conf
-    echo "# Command line arguments override these default host and port settings" >> /etc/storagecontrol/conf
     echo "default_port=5001" >> /etc/storagecontrol/conf
     echo "default_host=0.0.0.0" >> /etc/storagecontrol/conf
-    echo "# Database configuration for monitoring and reporting"
-    echo "db_type=Local" >> /etc/storagecontrol/conf
+    echo "" >> /etc/storagecontrol/conf
+    echo "# Database configuration for monitoring and reporting" >> /etc/storagecontrol/conf
+    echo "db_type=local" >> /etc/storagecontrol/conf
+    echo "# Following is required when using db_type=postgres above" >> /etc/storagecontrol/conf
+    echo "# These correspond to the sample docker-compose.yaml running locally. Please change them accordingly" >> /etc/storagecontrol/conf
+    echo "# pg_host=127.0.0.1" >> /etc/storagecontrol/conf
+    echo "# pg_port=5432" >> /etc/storagecontrol/conf
+    echo "# pg_name=storagecontrol_state" >> /etc/storagecontrol/conf
+    echo "# pg_user=storagecontrol" >> /etc/storagecontrol/conf
+    echo "# pg_pass=abcd" >> /etc/storagecontrol/conf
+    echo "" >> /etc/storagecontrol/conf
+    echo "# Following is the IP address other nodes can use to reach this host, if using multiple servers" >> /etc/storagecontrol/conf
+    echo "# Using local-auto or global-auto will attempt to detect LAN and external IPs respectively. Best to set manually though" >> /etc/storagecontrol/conf
+    echo "# external_ip=local-auto" >> /etc/storagecontrol/conf
 fi
 if [ ! -f /etc/cron.d/storagecontrol ]; then
     echo "Setting up /etc/cron.d/storagecontrol hourly crontab..."

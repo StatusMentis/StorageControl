@@ -47,7 +47,7 @@ class PoolDuParser:
             if path.is_dir():
                 children = len(os.listdir(absolutePath))
 
-            self.directoryEntries.append(schema.DirectoryTreeNode(self.poolId, name, timeMod, depth, size, children, path.is_file()))
+            self.directoryEntries.append(schema.DirectoryTreeNode(self.poolId, name, timeMod, depth, size, children, 1 if path.is_file() else 0))
 
     def journal(self, dbManager: DBManager):
         zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("du"), "-ahx", "--max-depth=" + str(self.maxDepth), "--time", self.dir], stdout=subprocess.PIPE, stderr=subprocess.PIPE)

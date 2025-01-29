@@ -5,6 +5,7 @@ from pathlib import Path
 from dbManager import schema
 from dbManager.DBManager import DBManager
 from dbManager.localDBManager import LocalDBManager
+from dbManager.postgresDBManager import PostgresDBManager
 from journalists.ConfigWriter import ConfigWriter
 from reporters.configReporter import ConfigReporter
 from sysInterface import SysInterface
@@ -15,7 +16,13 @@ class LocalConfig:
     default_host = "0.0.0.0"
     default_port = 5001
     workspace = "/var/lib/storagecontrol"
-    db_type = "Local"
+    dbType = "local"
+    pgUser = None
+    pgPass = None
+    pgHost = None
+    pgPort = None
+    pgName = None
+    externalIP = None
 
 localConfig = LocalConfig()
 globalConfig: ConfigReporter = None
@@ -23,10 +30,15 @@ globalConfig: ConfigReporter = None
 class ConfigManager:
     def loadLocalConfig():
         conf_path = SysInterface.getConfPath()
+        if conf_path == None:
+            logging.warning("No configuration file found in /etc/storagecontrol/conf. Loading default config")
+            configOK = SysInterface.checkServerVarPathAndPermissions(localConfig.workspace)
+            localConfig.config_loaded = True
+            return configOK
         with open(conf_path, 'r') as f:
             lines = f.readlines()
             for line in lines:
-                if len(line) == 0 or line[0] == '#':
+                if len(line.strip()) == 0 or line[0] == '#':
                     continue
                 splitLine = line.strip().split('=')
                 if len(splitLine) != 2:
@@ -46,14 +58,53 @@ class ConfigManager:
                 elif optName.lower() == "default_host":
                     localConfig.default_host = splitLine[1].strip()
                 elif optName.lower() == "db_type":
-                    db_type = splitLine[1].strip()
-                    if not db_type == "Local":
-                        logging.error("Non-\'Local\' database types are not currently supported")
+                    db_type = splitLine[1].strip().lower()
+                    if db_type not in ["local", "postgres"]:
+                        logging.error("Setting db_type value " + db_type + " not recognized. Please choose either 'local' or 'postgres'")
                         continue
-                    localConfig.db_type = db_type
-        config_ok = SysInterface.checkServerVarPathAndPermissions(localConfig.workspace)
-        localConfig.config_loaded = True
-        return config_ok
+                    logging.info("Setting dbType")
+                    localConfig.dbType = db_type
+                elif optName.lower() == "pg_user":
+                    localConfig.pgUser = splitLine[1].strip()
+                elif optName.lower() == "pg_pass":
+                    localConfig.pgPass = splitLine[1].strip()
+                elif optName.lower() == "pg_host":
+                    localConfig.pgHost = splitLine[1].strip()
+                elif optName.lower() == "pg_port":
+                    port = splitLine[1].strip()
+                    if not port.isnumeric():
+                        logging.error("Setting pg_port value " + port + " not valid. Port must be numeric")
+                        continue
+                    localConfig.pgPort = int(port)
+                elif optName.lower() == "pg_name":
+                    localConfig.pgName = splitLine[1].strip()
+                elif optName.lower() == "external_ip":
+                    ipSetting = splitLine[1].strip()
+                    if ipSetting == "local-auto":
+                        localConfig.externalIP = SysInterface.getDefaultLocalIP()
+                    elif ipSetting == "global-auto":
+                        localConfig.externalIP = SysInterface.getDefaultGlobalIP()
+                    else:
+                        localConfig.externalIP = ipSetting
+        if localConfig.dbType == None:
+            logging.error("No value for 'db_type' found in configuration")
+            return False
+        if localConfig.dbType == "local":
+            configOK = SysInterface.checkServerVarPathAndPermissions(localConfig.workspace)
+            localConfig.config_loaded = True
+            return configOK
+        if localConfig.dbType == "postgres":
+            configOK = ConfigManager.checkPostgresConfig(localConfig)
+            localConfig.config_loaded = True
+            return configOK
+        
+    def checkPostgresConfig(config: LocalConfig):
+        if config.pgHost == None or config.pgName == None or config.pgPort == None or config.pgUser == None or config.pgUser == None:
+            logging.error("Host, port, name, user, and password must be supplied when db_type=postgres is used.")
+            return False
+        if config.externalIP == None:
+            logging.warning("No external IP supplied, or failed to resolve automatically. This host will be unreachable to other StorageControl nodes")
+        return True
     
     def getWorkspace() -> str:
         if not localConfig.config_loaded:
@@ -63,9 +114,13 @@ class ConfigManager:
     def getDBManager() -> DBManager:
         if not localConfig.config_loaded:
             ConfigManager.loadLocalConfig()
-        if localConfig.db_type == "Local":
+        if localConfig.dbType == "local":
             dbFile = Path(ConfigManager.getWorkspace()) / "status.db"
             return LocalDBManager(str(dbFile))
+        elif localConfig.dbType == "postgres":
+            connStr = "host=" + localConfig.pgHost + " port=" + str(localConfig.pgPort) + " dbname=" + localConfig.pgName + \
+                " user=" + localConfig.pgUser + " password=" + localConfig.pgPass
+            return PostgresDBManager(connStr)
         return None
     
     def loadGlobalConfig():
@@ -81,6 +136,11 @@ class ConfigManager:
         if not localConfig.config_loaded:
             ConfigManager.loadLocalConfig()
         return localConfig.default_port
+    
+    def getExternalIP() -> str:
+        if not localConfig.config_loaded:
+            ConfigManager.loadLocalConfig()
+        return localConfig.externalIP
     
     def getGlobalConfigState() -> schema.GlobalConfig:
         if globalConfig == None:

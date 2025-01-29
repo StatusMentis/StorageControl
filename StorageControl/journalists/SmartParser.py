@@ -103,9 +103,10 @@ class SmartParser:
         self.info.append(driveInfo)
 
     def extractInfo(self, info, devGuid: str):
-        temperature = info["temperature"]["current"]
-        tempInfo = schema.DriveTempEvent(devGuid, temperature, datetime.now().timestamp())
-        self.temps.append(tempInfo)
+        if "temperature" in info.keys():
+            temperature = info["temperature"]["current"]
+            tempInfo = schema.DriveTempEvent(devGuid, temperature, datetime.now().timestamp())
+            self.temps.append(tempInfo)
 
         if info["device"]["protocol"].upper() == "ATA":
             return self.extractAtaInfo(info, devGuid)

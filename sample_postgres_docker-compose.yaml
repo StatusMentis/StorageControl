@@ -1,0 +1,13 @@
+services:
+  storagecontrol_postgres:
+    image: postgres:17.2
+    restart: always
+    environment:
+      POSTGRES_DB: storagecontrol_state
+      POSTGRES_USER: storagecontrol
+      POSTGRES_PASSWORD: abcd
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+    - /var/lib/storagecontrol/pg_data:/var/lib/postgresql/data
+    ports:
+    - "5432:5432"
