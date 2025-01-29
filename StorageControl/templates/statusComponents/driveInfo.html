@@ -70,7 +70,11 @@
             <div class="card shadow">
                 <div class="card-header text-white card-main-bg"><strong>Drive Temperature</strong></div>
                 <div class="card-body" style="aspect-ratio: 2 / 1;">
+                    {% if tempJson|length == 0 %}
+                    <h5>No Temperature Data Reported</h5>
+                    {% else %}
                     <canvas id="temperatureGraph" width="100%"></canvas>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -79,6 +83,9 @@
     <script>
         (function () {
             var tempJson = "{{tempJson}}";
+            if (tempJson.length == 0) {
+                return;
+            }
             tempJson = tempJson.replaceAll("&#34;", "\"");
             let tempData = Array.from(JSON.parse(tempJson));
             let ctx = document.getElementById("temperatureGraph");

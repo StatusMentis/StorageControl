@@ -80,6 +80,6 @@ class SnapshotParser:
         zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("zfs"), 'list', '-t', 'snapshot', '-o', 'name,used,refer,guid,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         self.parse(outputLines)
-        for poolId in self.poolSnapshots.keys():
-            dbManager.writeSnapshotTable(self.poolSnapshots[poolId], poolId)
+        for poolId in self.poolNameIdMap.values():
+            dbManager.writeSnapshotTable(self.poolSnapshots.get(poolId, []), poolId)
         return self.snapNameIdMap

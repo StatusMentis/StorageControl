@@ -20,7 +20,7 @@ class ZDBDeviceParser:
         pass
 
     def parsePhysicalDevice(self, devEntries: List[str], poolId: str, vdevId: str):
-        guid, name, dev = "", "", ""
+        guid, name, dev, path = "", "", "", ""
         for line in devEntries:
             entry = line.strip()
             if entry.startswith("guid:"):
@@ -44,6 +44,7 @@ class ZDBDeviceParser:
 
     def parseVirtualDevice(self, vdevEntries: List[str], poolId: str):
         guid, commonId, vdevType, nparity, ashift, isLog = "", "", "", -1, -1, -1
+        directDevName, directDevPath, directDevId = "", "", "" # Only used when the vdev is actually a physical device
         currentChild: List[str] = []
         i = 0
         while i < len(vdevEntries):
@@ -60,6 +61,11 @@ class ZDBDeviceParser:
                 ashift = int(entry.split()[1].strip())
             elif entry.startswith("is_log"):
                 isLog = int(entry.split()[1].strip())
+            elif entry.startswith("path:"):
+                directDevPath = entry.split(maxsplit=1)[1].strip("\'\"")
+                directDevName = directDevPath.split('/')[-1]
+            elif entry.startswith("devid:"):
+                directDevId = entry.split(maxsplit=1)[1].strip("\'\"")
             elif entry.startswith("children["):
                 vdevIndent = len(vdevEntries[i]) - len(vdevEntries[i].lstrip())
                 i += 1
@@ -79,9 +85,23 @@ class ZDBDeviceParser:
             return
         elif vdevType == 'raidz':
             name = vdevType + str(nparity) + "-" + commonId
+        elif vdevType == 'disk':
+            dummyVdevId = 'stripe' + guid
+            dummyVdevName = 'stripe' + commonId
+            self.poolToVirtualDevices[poolId] = self.poolToVirtualDevices.get(poolId, []) + [schema.ZFSVirtualDevice(dummyVdevId, dummyVdevName, 'stripe', ashift, isLog, poolId, 1)]
+            self.poolToPhysicalDevices[poolId] = self.poolToPhysicalDevices.get(poolId, []) + [schema.ZFSPhysicalDevice(guid, directDevName, directDevPath, directDevId, dummyVdevId, poolId)]
+            devNameIdMap = self.poolDeviceNameIdMap.get(poolId, {})
+            devNameIdMap[directDevName] = guid
+            devNameIdMap[dummyVdevName] = dummyVdevId
+            self.poolDeviceNameIdMap[poolId] = devNameIdMap
+
+            poolDevPaths = self.poolDevPathMap.get(poolId, {})
+            poolDevPaths[guid] = directDevPath
+            self.poolDevPathMap[poolId] = poolDevPaths
+            return
         else:
             name = vdevType + "-" + commonId
-        self.poolToVirtualDevices[poolId] = self.poolToVirtualDevices.get(poolId, []) + [schema.ZFSVirtualDevice(guid, name, vdevType, ashift, isLog, poolId)]
+        self.poolToVirtualDevices[poolId] = self.poolToVirtualDevices.get(poolId, []) + [schema.ZFSVirtualDevice(guid, name, vdevType, ashift, isLog, poolId, 0)]
         devNameIdMap = self.poolDeviceNameIdMap.get(poolId, {})
         devNameIdMap[name] = guid
         self.poolDeviceNameIdMap[poolId] = devNameIdMap

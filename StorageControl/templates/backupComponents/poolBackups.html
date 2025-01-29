@@ -63,7 +63,7 @@
                 placeholder="e.g. 192.168.1.1" style="min-width:25%; max-width:35%">
             <button class="btn btn-outline-secondary" id="dirSelectBtn" hx-post="/ServerFileSelector"
                 hx-target="#modalContainer" hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
-                hx-vals="js:{browseTargetId:'dirSelectBtn'}"
+                hx-vals="js:{browseTargetId:'dirSelectBtn', poolId:'{{curPool.guid}}'}"
                 style="max-width:35%; white-space: nowrap; overflow:hidden; text-overflow:ellipsis">Browse</button>
             <div class="d-inline-block ms-auto">
                 <button class="btn btn-outline-success" type="button" hx-post="/AddBackupHost?poolId={{curPool.guid}}"

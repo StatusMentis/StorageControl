@@ -3,6 +3,7 @@ import logging
 from argparse import ArgumentParser
 from typing import List
 from configManager import ConfigManager
+from dbManager import schema
 from journalists.SmartParser import SmartParser
 from journalists.BackupWriter import BackupWriter
 from notifier import notifyStatus
@@ -58,6 +59,8 @@ def run(runDU: bool):
             duParser.journal(dbm)
     backupChecker = BackupWriter(dbm)
     backupChecker.updateHostAvailability(devParser.poolNameIdMap.values())
+
+    dbm.writeHostEndpoint(schema.Host(devParser.hostid, ConfigManager.getExternalIP(), ConfigManager.getPort()))
 
     dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=ConfigManager.getMaxStatusAge())).timestamp())
     dbm.cleanUsageTable((datetime.now() - timedelta(days=ConfigManager.getMaxUsageAge())).timestamp())

@@ -89,7 +89,7 @@ Run the server as below. Since there can be inconsistencies in gunicorn installa
 ```
 StorageControlServe                                 # When installed via debian package
 ~/.virtualenvs/StorageControl/StorageControlServe   # If following above venv naming
-StorageControlServe --host 0.0.0.0 --port 5001      # These values are default without a conf file
+StorageControlServe
 ```
 
 When connecting to the server, hopefully you have either a static IP configured or a hostname routable from within your LAN (as you should already if you have a network drive, Jellyfin, or anything of that nature). If not, the IP address of your server will be subject to change. In either case, you can connect in the browser with e.g. http://192.168.1.1:5001 or http://nas.local:5001

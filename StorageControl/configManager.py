@@ -22,6 +22,7 @@ class LocalConfig:
     pgHost = None
     pgPort = None
     pgName = None
+    externalIP = None
 
 localConfig = LocalConfig()
 globalConfig: ConfigReporter = None
@@ -37,7 +38,7 @@ class ConfigManager:
         with open(conf_path, 'r') as f:
             lines = f.readlines()
             for line in lines:
-                if len(line) == 0 or line[0] == '#':
+                if len(line.strip()) == 0 or line[0] == '#':
                     continue
                 splitLine = line.strip().split('=')
                 if len(splitLine) != 2:
@@ -77,6 +78,14 @@ class ConfigManager:
                     localConfig.pgPort = int(port)
                 elif optName.lower() == "pg_name":
                     localConfig.pgName = splitLine[1].strip()
+                elif optName.lower() == "external_ip":
+                    ipSetting = splitLine[1].strip()
+                    if ipSetting == "local-auto":
+                        localConfig.externalIP = SysInterface.getDefaultLocalIP()
+                    elif ipSetting == "global-auto":
+                        localConfig.externalIP = SysInterface.getDefaultGlobalIP()
+                    else:
+                        localConfig.externalIP = ipSetting
         if localConfig.dbType == None:
             logging.error("No value for 'db_type' found in configuration")
             return False
@@ -91,9 +100,11 @@ class ConfigManager:
         
     def checkPostgresConfig(config: LocalConfig):
         if config.pgHost == None or config.pgName == None or config.pgPort == None or config.pgUser == None or config.pgUser == None:
-            logging("Host, port, name, user, and password must be supplied when db_type=postgres is used.")
+            logging.error("Host, port, name, user, and password must be supplied when db_type=postgres is used.")
             return False
-        return True        
+        if config.externalIP == None:
+            logging.warning("No external IP supplied, or failed to resolve automatically. This host will be unreachable to other StorageControl nodes")
+        return True
     
     def getWorkspace() -> str:
         if not localConfig.config_loaded:
@@ -125,6 +136,11 @@ class ConfigManager:
         if not localConfig.config_loaded:
             ConfigManager.loadLocalConfig()
         return localConfig.default_port
+    
+    def getExternalIP() -> str:
+        if not localConfig.config_loaded:
+            ConfigManager.loadLocalConfig()
+        return localConfig.externalIP
     
     def getGlobalConfigState() -> schema.GlobalConfig:
         if globalConfig == None:

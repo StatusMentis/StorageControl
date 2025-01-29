@@ -7,10 +7,12 @@ from dbManager.DBManager import DBManager
 from flask import Flask, Response, jsonify, render_template, request, redirect, send_from_directory
 
 from exceptions import NoPoolsFoundError
+from hostManager import HostManager
 from journalists.BackupWriter import BackupWriter
 from journalists.Util import toTimeString, toSizeString
 from reporters.backupReporter import BackupReporter
 from reporters.contentsReporter import ContentsReporter
+from reporters.endpointReporter import EndpointReporter
 from reporters.structureReporter import StructureReporter
 from reporters.statusReporter import StatusReporter
 from rsaUtil import RSAUtil
@@ -28,6 +30,7 @@ structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10)
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
 backupHandler: BackupManager = BackupManager(BackupReporter(dbm, timedelta(seconds=10).total_seconds()), structReporter, BackupWriter(dbm))
+hostManager: HostManager = HostManager(EndpointReporter(dbm, timedelta(seconds=10).total_seconds()))
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
@@ -35,17 +38,26 @@ def update_status_first():
     app.before_request_funcs[None].remove(update_status_first)
     updateAndRefresh(True)
 
-def updateAndRefresh(updateDU: bool):
+def updateAndRefresh(updateDU: bool, triggerAll=False):
     ZfsUtil.updateLocalStorageStatus(updateDU)
     structReporter.invalidateCache()
     contReporter.invalidateCache()
     statReporter.invalidateCache()
     backupHandler.invalidateCache()
     ConfigManager.invalidateCache()
+    if triggerAll:
+        hostManager.updateOthers()
 
 @app.route("/")
 def home():
     return redirect("/Usage")
+
+@app.route("/Update", methods=['GET'])
+def update():
+    updateAndRefresh(True)
+
+
+
 
 @app.route("/Usage")
 def usage():
@@ -71,7 +83,7 @@ def poolUsage():
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
-    updateAndRefresh(True)
+    updateAndRefresh(True, True)
     return poolUsage()
 
 
@@ -107,15 +119,19 @@ def poolStatus(toast=None, toastCause=None):
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
-    updateAndRefresh(False)
+    updateAndRefresh(False, True)
     return poolStatus()
 
 @app.route("/ClearStatus", methods=['POST'])
 def clearStatus():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
     if password == None:
@@ -127,10 +143,14 @@ def clearStatus():
 
 @app.route("/StatusSudoModal", methods=['POST'])
 def statusSudoModal():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
 
     reqType = request.args.get("type", None)
     if reqType == None:
@@ -184,14 +204,22 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
 
 @app.route("/UpdatedPoolSnapshots")
 def updatedSnapshots():
-    updateAndRefresh(False)
+    updateAndRefresh(False, True)
     return poolSnapshots()
 
 @app.route("/CreateSnapshot", methods = ['POST'])
 def createSnapshot():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
-        return poolSnapshots("Snapshot Creation Failed", "Pool ID was not found or did not match pool on record")
+        return poolSnapshots("Snapshot Creation Failed", "Pool ID was not found")
+    pool = structReporter.getPool(poolId)
+    if pool == None:
+        return poolSnapshots("Snapshot Creation Failed", "Pool ID was not found")
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
@@ -211,9 +239,15 @@ def createSnapshot():
 
 @app.route("/CloneSnapshot", methods = ['POST'])
 def cloneSnapshot():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshots("Snapshot Cloning Failed", "Pool ID was not found or did not match pool on record")
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
@@ -233,9 +267,15 @@ def cloneSnapshot():
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
 def deleteSnapshot():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshots("Snapshot Deletion Failed", "Pool ID was not found or did not match pool on record")
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
@@ -254,9 +294,15 @@ def deleteSnapshot():
 
 @app.route("/DeleteClone", methods = ['POST'])
 def deleteClone():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         return poolSnapshots("Clone Deletion Failed", "Pool ID was not found or did not match pool on record")
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     name = request.args.get("name", None)
     password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
     
@@ -280,6 +326,10 @@ def snapshotsSudoModal():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     reqType = request.args.get("type", None)
     name = request.args.get("name", None)
     if reqType == None or name == None:
@@ -312,6 +362,14 @@ def snapshotsSudoModal():
 
 @app.route("/ServerFileSelector", methods = ['POST'])
 def fileSelector():
+    request.get_data()
+    poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     curDir = request.form.get("currentDir", "/")
     subDirs = SysInterface.getDirectoryInfoIn(curDir)
     files = SysInterface.getFileInfoIn(curDir)
@@ -321,6 +379,7 @@ def fileSelector():
     enableFilenameSelect = request.form.get("enableFilenameSelect", "false") == "true"
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/fileNavModal.html",
+                    curPool=pool,
                     currentDirectory=curDir,
                     dirList=subDirs,
                     fileList=files,
@@ -332,6 +391,14 @@ def fileSelector():
 
 @app.route("/ServerCreateDir", methods = ["POST"])
 def createServerDir():
+    request.get_data()
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     curDir = request.form.get("currentDir", "/")
     newDirName = request.form.get("addDirName", "")
     SysInterface.createDir(curDir, newDirName)
@@ -370,7 +437,7 @@ def poolBackups(toast: str = None, toastCause: str = None):
 
 @app.route("/UpdatedBackups")
 def updatedBackups():
-    updateAndRefresh(False)
+    updateAndRefresh(False, True)
     return poolBackups()
 
 @app.route("/AddBackupHost", methods = ['POST'])
@@ -414,9 +481,15 @@ def removeBackup():
 
 @app.route("/SendHostSnapshot", methods = ['POST'])
 def sendHostSnapshot():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     hostUuid = request.form.get("uuid", "")
     snapshot = request.form.get("snap", "")
     incremental = request.form.get("incremental", None) == 'true'
@@ -437,11 +510,17 @@ def sendHostSnapshot():
 @app.route("/PollBackupJob")
 def pollBackupJob():
     poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     hostUuid = request.args.get("uuid", "")
 
     inProgressSnap = backupHandler.getInProgressSnap(hostUuid)
     status, completionPercent, msg = backupHandler.pollBackupJob(hostUuid)
-    pool = structReporter.getPool(poolId)
     if completionPercent == "Done":
         updateAndRefresh(False)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
@@ -463,6 +542,13 @@ def pollBackupJob():
 
 @app.route("/CancelBackupJob")
 def cancelBackupJob():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     hostUuid = request.args.get("uuid", "")
     backupHandler.cancelBackupJob(hostUuid)
     return pollBackupJob()
@@ -479,9 +565,15 @@ def cancelModal():
 
 @app.route("/BackupsSudoModal", methods = ['POST'])
 def backupsSudoModal():
+    request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     reqType = request.args.get("type", "")
     hostUuid = request.args.get("uuid", "")
     fromSnap = request.form.get("fromSnap", "")
@@ -545,7 +637,7 @@ def poolChronoBrowser():
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
-    updateAndRefresh(True)
+    updateAndRefresh(True, True)
     return poolChronoBrowser()
 
 @app.route("/SnapshotBrowser", methods = ["POST"])
@@ -561,8 +653,13 @@ def snapshotBrowser():
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
 def chronoFileBrowser():
+    request.get_data()
     poolId = request.form.get("poolId", "")
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+    
     leftSnap = request.form.get("leftSnap", "")
     rightSnap = request.form.get("rightSnap", "")
     currentDir = request.form.get("currentDir")
@@ -585,6 +682,9 @@ def chronoFileBrowser():
 def chronoDiff():
     poolId = request.args.get("poolId", "")
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     leftSnap = request.args.get("leftSnap", "")
     rightSnap = request.args.get("rightSnap", "")
     targetFile = request.args.get("targetFile", "")
@@ -602,8 +702,12 @@ def chronoDiff():
 
 @app.route('/ChronoCherryPick', methods=['POST'])
 def chronoCopy():
+    request.get_data()
     poolId = request.form.get("poolId", "")
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     originSnap = request.form.get("snap", "")
     targetFile = request.form.get("targetFile", "")
     destinationDir = request.form.get("destDir", "")
@@ -623,6 +727,9 @@ def chronoCopy():
 def chronoDownload():
     poolId = request.args.get("poolId", "")
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
     selSnap = request.args.get("selSnap", "")
     targetFile = request.args.get("targetFile", "")
 
@@ -665,7 +772,7 @@ def poolDrives(toast: str = None, toastCause: str = None):
 
 @app.route('/UpdatedPoolDrives', methods=['GET'])
 def updatedPoolDrives():
-    updateAndRefresh(False)
+    updateAndRefresh(False, True)
     return poolDrives()
 
 @app.route('/DriveInfo', methods=['GET'])
@@ -697,7 +804,7 @@ def deviceInfo():
 
 @app.route('/UpdatedDeviceInfo', methods=['GET'])
 def updatedDriveInfo():
-    updateAndRefresh(False)
+    updateAndRefresh(False, True)
     return deviceInfo()
 
 

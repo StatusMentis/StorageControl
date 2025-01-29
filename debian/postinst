@@ -11,9 +11,9 @@ if [ ! -f /etc/storagecontrol/conf ]; then
     chmod -R 777 /etc/storagecontrol
     echo "# Persistent storage location for storage status and application state" > /etc/storagecontrol/conf
     echo "workspace=/var/lib/storagecontrol" >> /etc/storagecontrol/conf
-    echo "# Command line arguments override these default host and port settings" >> /etc/storagecontrol/conf
     echo "default_port=5001" >> /etc/storagecontrol/conf
     echo "default_host=0.0.0.0" >> /etc/storagecontrol/conf
+    echo "" >> /etc/storagecontrol/conf
     echo "# Database configuration for monitoring and reporting" >> /etc/storagecontrol/conf
     echo "db_type=local" >> /etc/storagecontrol/conf
     echo "# Following is required when using db_type=postgres above" >> /etc/storagecontrol/conf
@@ -23,6 +23,10 @@ if [ ! -f /etc/storagecontrol/conf ]; then
     echo "# pg_name=storagecontrol_state" >> /etc/storagecontrol/conf
     echo "# pg_user=storagecontrol" >> /etc/storagecontrol/conf
     echo "# pg_pass=abcd" >> /etc/storagecontrol/conf
+    echo "" >> /etc/storagecontrol/conf
+    echo "# Following is the IP address other nodes can use to reach this host, if using multiple servers" >> /etc/storagecontrol/conf
+    echo "# Using local-auto or global-auto will attempt to detect LAN and external IPs respectively. Best to set manually though" >> /etc/storagecontrol/conf
+    echo "# external_ip=local-auto" >> /etc/storagecontrol/conf
 fi
 if [ ! -f /etc/cron.d/storagecontrol ]; then
     echo "Setting up /etc/cron.d/storagecontrol hourly crontab..."

@@ -20,6 +20,7 @@ class PostgresDBManager(DBManager):
     DRIVE_TEMP_TABLE: str = "DriveTemps"
     PHYSICAL_DEV_TABLE: str = "ZfsPhysicalDevs"
     VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
+    HOST_ENDPOINT_TABLE: str = "HostEndpoints"
 
     connStr: str
 
@@ -36,6 +37,7 @@ class PostgresDBManager(DBManager):
         self.initializeSmartTable()
         self.initializeTempsTable()
         self.initializeZfsDevTables()
+        self.initializeHostEndpointTable()
 
 
 
@@ -78,7 +80,7 @@ class PostgresDBManager(DBManager):
     def initializeZfsDevTables(self):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT, name TEXT, type TEXT, ashift INT, isLog INT, poolGuid TEXT)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT, name TEXT, type TEXT, ashift INT, isLog INT, poolGuid TEXT, isDummy INT)")
             cursor.execute("CREATE TABLE if NOT EXISTS " + self.PHYSICAL_DEV_TABLE + "(guid TEXT, name TEXT, path TEXT, devName TEXT, vdevGuid TEXT, poolGuid TEXT)")
             connection.commit()
     
@@ -87,7 +89,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             for vdev in vdevs:
                 cursor.execute("DELETE FROM " + self.VIRTUAL_DEV_TABLE + " WHERE guid = %s", (vdev.guid,))
-                cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid))
+                cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid, vdev.isDummy))
             for dev in devs:
                 cursor.execute("DELETE FROM " + self.PHYSICAL_DEV_TABLE + " WHERE guid = %s", (dev.guid,))
                 cursor.execute("INSERT INTO " + self.PHYSICAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (dev.guid, dev.name, dev.path, dev.devName, dev.vdevGuid, dev.poolGuid))
@@ -499,3 +501,48 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.DRIVE_TEMP_TABLE + " WHERE timestamp < %s", (minTimestamp,))
             connection.commit()
+
+
+
+
+    # Host Endpoints
+
+    def initializeHostEndpointTable(self):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.HOST_ENDPOINT_TABLE + "(hostId TEXT, endpoint TEXT, port TEXT)")
+            connection.commit()
+
+    def writeHostEndpoint(self, host: schema.Host):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = %s", (host.hostId,))
+            cursor.execute("INSERT INTO " + self.HOST_ENDPOINT_TABLE + " VALUES (%s, %s, %s)", (host.hostId, host.endpoint, host.port))
+            connection.commit()
+
+    def readEndpointHost(self, endpoint: str) -> schema.Host:
+        host = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.HOST_ENDPOINT_TABLE + " WHERE endpoint = %s", (endpoint,)).fetchone()
+            if res:
+                host = schema.Host(*res)
+        return host
+    
+    def readHost(self, hostId: str) -> str:
+        host = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = %s", (hostId,)).fetchone()
+            if res:
+                host = schema.Host(*res)
+        return host
+    
+    def readOtherHosts(self, hostId: str) -> List[schema.Host]:
+        hosts = []
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId != %s", (hostId,)).fetchall()
+            for row in res:
+                hosts.append(schema.Host(*row))
+        return hosts

@@ -1,8 +1,11 @@
 from dataclasses import dataclass
 import os, logging, shutil
 from pathlib import Path
+import socket
 import subprocess
 from typing import Dict, List, Tuple
+
+import requests
 from dbManager.DBManager import DBManager
 from dbManager.localDBManager import LocalDBManager
 from journalists.Util import DATA_UNITS
@@ -87,6 +90,20 @@ class SysInterface:
         if not (dir.exists() and dir.is_dir()):
             dir.mkdir()
         return dir.as_posix()
+    
+
+    def getDefaultLocalIP() -> str:
+        # Kinda hacky, but seems to work well
+        # https://stackoverflow.com/questions/166506/finding-local-ip-addresses-using-pythons-stdlib
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('10.255.255.255', 1))
+        return s.getsockname()[0]
+    
+    def getDefaultGlobalIP() -> str:
+        res = requests.get('https://checkip.amazonaws.com')
+        if res.status_code != 200:
+            return None
+        return res.text.strip()
     
 
     def getDirectoriesIn(parentDir: str) -> List[str]:

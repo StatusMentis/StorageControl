@@ -16,6 +16,7 @@ class StatusTree:
     checksumErrors: int
     vdevs: List[Self]
     devs: List[Self]
+    isDummy: bool
 
 class StatusReporter:
     dbm: DBManager
@@ -99,11 +100,20 @@ class StatusReporter:
             vdevTree = StatusTree()
             vdevTree.guid = vdev.guid
             vdevTree.name = devIds[vdev.guid]
-            vdevTree.state = devIdToLatest[vdev.guid].state
-            vdevTree.readErrors = devIdToLatest[vdev.guid].readErrors
-            vdevTree.writeErrors = devIdToLatest[vdev.guid].writeErrors
-            vdevTree.checksumErrors = devIdToLatest[vdev.guid].checksumErrors
             vdevTree.devs = []
+            if 'stripe' in vdev.guid:
+                vdevTree.state = devIdToLatest[vdev.guid[6:]].state
+                vdevTree.readErrors = 0
+                vdevTree.writeErrors = 0
+                vdevTree.checksumErrors = 0
+                vdevTree.isDummy = True
+            else:
+                vdevTree.state = devIdToLatest[vdev.guid].state
+                vdevTree.readErrors = devIdToLatest[vdev.guid].readErrors
+                vdevTree.writeErrors = devIdToLatest[vdev.guid].writeErrors
+                vdevTree.checksumErrors = devIdToLatest[vdev.guid].checksumErrors
+                vdevTree.isDummy = False
+            
             for dev in devs:
                 if dev.vdevGuid != vdev.guid:
                     continue
@@ -123,7 +133,10 @@ class StatusReporter:
         vdevs, devs = self.getPoolDevices(poolGuid)
         lifetimeErrors[poolGuid] = self.getLifetimeErrors(poolGuid).lifetimeErrors
         for vdev in vdevs:
-            lifetimeErrors[vdev.guid] = self.getLifetimeErrors(vdev.guid).lifetimeErrors
+            if vdev.isDummy == 0:
+                lifetimeErrors[vdev.guid] = self.getLifetimeErrors(vdev.guid).lifetimeErrors
+            else:
+                lifetimeErrors[vdev.guid] = 0
         for dev in devs:
             lifetimeErrors[dev.guid] = self.getLifetimeErrors(dev.guid).lifetimeErrors
         return lifetimeErrors
@@ -132,7 +145,7 @@ class StatusReporter:
         statusHist = self.getStatusHistory(poolGuid)
 
         vdevs, devs = self.getPoolDevices(poolGuid)
-        devIds = {vdev.guid: vdev.name for vdev in vdevs} 
+        devIds = {vdev.guid: vdev.name for vdev in vdevs if vdev.isDummy == 0} 
         for dev in devs:
             devIds[dev.guid] = dev.name
         

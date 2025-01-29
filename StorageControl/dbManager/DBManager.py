@@ -204,3 +204,23 @@ class DBManager(ABC):
     @abstractmethod
     def cleanStaleTempHistory(self, minTimestamp: float):
         pass
+
+    @abstractmethod
+    def initializeHostEndpointTable(self):
+        pass
+
+    @abstractmethod
+    def writeHostEndpoint(self, host: schema.Host):
+        pass
+
+    @abstractmethod
+    def readEndpointHost(self, endpoint: str) -> schema.Host:
+        pass
+
+    @abstractmethod
+    def readHost(self, hostId: str) -> schema.Host:
+        pass
+
+    @abstractmethod
+    def readOtherHosts(self, hostId: str) -> List[schema.Host]:
+        pass

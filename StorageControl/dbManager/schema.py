@@ -31,6 +31,7 @@ class ZFSVirtualDevice:
     ashift: int
     isLog: int
     poolGuid: str
+    isDummy: int
 
 @dataclass
 class ZFSPhysicalDevice:
@@ -168,3 +169,9 @@ class FullDevInfo:
     powerCycles: int
     dataRead: float
     dataWritten: float
+
+@dataclass
+class Host:
+    hostId: str
+    endpoint: str
+    port: str
