@@ -27,8 +27,11 @@ class ContentsReporter:
             if usage.timestamp > latestTimestamp:
                 latestTimestamp = usage.timestamp
                 mostRecentUsage = usage
-        return str(mostRecentUsage.avail / 1000000000.0) + ", " + str(mostRecentUsage.refer / 1000000000.0) + ", " + \
-            str((mostRecentUsage.used - mostRecentUsage.refer) / 1000000000.0)
+        available = str(mostRecentUsage.avail / 1_000_000_000.0)
+        referenced = str(mostRecentUsage.refer / 1_000_000_000.0)
+        volumes = str(mostRecentUsage.vols / 1_000_000_000.0)
+        snapshots = str((mostRecentUsage.used - mostRecentUsage.refer - mostRecentUsage.vols) / 1_000_000_000.0)
+        return ', '.join([available, referenced, snapshots, volumes])
     
     def getPoolDirectories(self, poolGuid: str, depth: int) -> List[schema.DirectoryTreeNode]:
         dirs: List[schema.DirectoryTreeNode] = self.poolDirCaches.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readDirTable(poolGuid, depth))).get()

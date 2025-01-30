@@ -217,14 +217,14 @@ class PostgresDBManager(DBManager):
     def initializeUsageTable(self):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.USAGE_TABLE + "(poolGuid TEXT, size REAL, used REAL, avail REAL, refer REAL, timestamp DOUBLE PRECISION)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.USAGE_TABLE + "(poolGuid TEXT, size REAL, used REAL, avail REAL, refer REAL, vols REAL, timestamp DOUBLE PRECISION)")
             connection.commit()
 
     def writeUsageEvents(self, usages: List[schema.ZpoolUsageEvent]):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             for usage in usages:
-                cursor.execute("INSERT INTO " + self.USAGE_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (usage.poolGuid, usage.size, usage.used, usage.avail, usage.refer, usage.timestamp))
+                cursor.execute("INSERT INTO " + self.USAGE_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s)", (usage.poolGuid, usage.size, usage.used, usage.avail, usage.refer, usage.vols, usage.timestamp))
             connection.commit()
 
     def readUsageEvents(self, poolGuid: str) -> List[schema.ZpoolUsageEvent]:

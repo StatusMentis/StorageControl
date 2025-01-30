@@ -81,7 +81,7 @@ class ZFSListParser:
             poolGuid = self.poolNameIdMap[poolName]
             if (not isClone) and (not isDataset) and (not isVolume):
                 self.pools.append(schema.ZFSPool(poolGuid, poolName, mount, creationTime, self.hostid))
-                self.poolUsages.append(schema.ZpoolUsageEvent(poolGuid, float(size) + float(avail), float(size), float(avail), float(refer), currentTimestamp))
+                self.poolUsages.append(schema.ZpoolUsageEvent(poolGuid, float(size) + float(avail), float(size), float(avail), float(refer), 0, currentTimestamp))
                 self.poolMountMap[poolGuid] = mount
             elif isDataset:
                 # Must determine parent IDs after all datasets parsed, unless parent is pool
@@ -105,6 +105,9 @@ class ZFSListParser:
             if volume.parentId == None:
                 parentName = '/'.join(volume.name.split('/')[:-1])
                 volume.parentId = self.datasets[parentName].guid
+            for usage in self.poolUsages:
+                if usage.poolGuid == volume.poolId:
+                    usage.vols += volume.size
 
     def parseNamesOnly(lines: List[str]) -> Tuple[List[str], List[str]]:
         pools = []

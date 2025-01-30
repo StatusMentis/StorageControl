@@ -49,6 +49,7 @@ class ZpoolUsageEvent:
     used: float
     avail: float
     refer: float
+    vols: float
     timestamp: float
 
 @dataclass
