@@ -55,6 +55,7 @@ def home():
 @app.route("/Update", methods=['GET'])
 def update():
     updateAndRefresh(True)
+    return Response(status=204)
 
 
 
@@ -425,6 +426,9 @@ def poolBackups(toast: str = None, toastCause: str = None):
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
 
     if toast == None:
         toast = request.args.get("reflectToast", None)

@@ -224,3 +224,11 @@ class DBManager(ABC):
     @abstractmethod
     def readOtherHosts(self, hostId: str) -> List[schema.Host]:
         pass
+
+    @abstractmethod
+    def initializeDatasetTable(self):
+        pass
+
+    @abstractmethod
+    def writeDatasets(self, datasets: List[schema.Dataset]):
+        pass

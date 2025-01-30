@@ -175,3 +175,12 @@ class Host:
     hostId: str
     endpoint: str
     port: str
+
+@dataclass
+class Dataset:
+    guid: str
+    name: str
+    poolId: str
+    parentId: str
+    mount: str
+    creationTime: float

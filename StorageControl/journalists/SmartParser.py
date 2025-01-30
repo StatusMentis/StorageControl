@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import json
+import re
 import subprocess
 from typing import Dict, List
 
@@ -48,16 +49,22 @@ class SmartParser:
             for entry in ataInfo["ata_smart_attributes"].get("table", []):
                 if entry["name"] == "Total_LBAs_Written":
                     written = entry["raw"]["value"]
-                    # Some drives report in GB despite the LBA attribute name. Do our best to guess when drive isn't in smartctl DB
-                    # May be innacurate if <64GB has been written with 4k sector size or >16PB has been written and reported as GB
-                    dataWritten = written * 1_000_000_000.0 if written < 16_000_000 and inSmartDb == 0 else written * blockSize
+                    # Some drives report data units that don't correspond to block size when not in smart DB. We shouldn't guess
+                    if inSmartDb == 1:
+                        dataWritten = written * blockSize
                 if entry["name"] == "Total_LBAs_Read":
                     read = entry["raw"]["value"]
-                    dataRead = read * 1_000_000_000.0 if read < 16_000_000 and inSmartDb == 0 else read * blockSize
-                if entry["name"] == "Host_Writes_GiB":
-                    dataWritten = entry['raw']['value'] * 1024.0 * 1024.0 * 1024.0
-                if entry["name"] == "Host_Reads_GiB":
-                    dataRead = entry['raw']['value'] * 1024.0 * 1024.0 * 1024.0
+                    if inSmartDb == 1:
+                        dataWritten = read * blockSize
+                rwMatch = re.search('Host_(Reads||Writes)_([0-9]*)([KMGT])iB', entry["name"])
+                if rwMatch:
+                    value = entry["raw"]["value"]
+                    size = int(rwMatch.group(2)) if len(rwMatch.group(2)) > 0 else 1
+                    unit = 1024 if rwMatch.group(3) == 'K' else 1024*1024 if rwMatch.group(3) == 'M' else pow(1024, 3) if rwMatch.group(3) == 'G' else pow(1024, 4)
+                    if rwMatch.group(1) == 'Reads':
+                        dataRead = size * unit * value
+                    else:
+                        dataWritten = size * unit * value
                     
                         
 

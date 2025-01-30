@@ -22,6 +22,7 @@ class LocalDBManager(DBManager):
     PHYSICAL_DEV_TABLE: str = "ZfsPhysicalDevs"
     VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
     HOST_ENDPOINT_TABLE: str = "HostEndpoints"
+    DATASETS_TABLE: str = "Datasets"
 
     dbPath: str
 
@@ -39,6 +40,7 @@ class LocalDBManager(DBManager):
         self.initializeTempsTable()
         self.initializeZfsDevTables()
         self.initializeHostEndpointTable()
+        self.initializeDatasetTable()
 
 
     
@@ -537,3 +539,23 @@ class LocalDBManager(DBManager):
                 for row in res:
                     hosts.append(schema.Host(*row))
         return hosts
+    
+
+
+
+
+    # Datasets
+
+    def initializeDatasetTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.DATASETS_TABLE + "(guid TEXT, name TEXT, poolId TEXT, parentId TEXT, mount TEXT, creationTime REAL)")
+            connection.commit()
+
+    def writeDatasets(self, datasets: List[schema.Dataset]):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                for set in datasets:
+                    cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE guid = ?", (set.guid,))
+                    cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (set.guid, set.name, set.poolId, set.parentId, set.mount, set.creationTime))
+            connection.commit()

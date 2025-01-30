@@ -21,6 +21,7 @@ class PostgresDBManager(DBManager):
     PHYSICAL_DEV_TABLE: str = "ZfsPhysicalDevs"
     VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
     HOST_ENDPOINT_TABLE: str = "HostEndpoints"
+    DATASETS_TABLE: str = "Datasets"
 
     connStr: str
 
@@ -38,6 +39,7 @@ class PostgresDBManager(DBManager):
         self.initializeTempsTable()
         self.initializeZfsDevTables()
         self.initializeHostEndpointTable()
+        self.initializeDatasetTable()
 
 
 
@@ -546,3 +548,23 @@ class PostgresDBManager(DBManager):
             for row in res:
                 hosts.append(schema.Host(*row))
         return hosts
+    
+
+
+
+
+    # Datasets
+
+    def initializeDatasetTable(self):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.DATASETS_TABLE + "(guid TEXT, name TEXT, poolId TEXT, parentId TEXT, mount TEXT, creationTime DOUBLE PRECISION)")
+            connection.commit()
+
+    def writeDatasets(self, datasets: List[schema.Dataset]):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            for set in datasets:
+                cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE guid = %s", (set.guid,))
+                cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (set.guid, set.name, set.poolId, set.parentId, set.mount, set.creationTime))
+            connection.commit()

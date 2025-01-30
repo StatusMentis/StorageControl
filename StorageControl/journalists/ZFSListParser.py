@@ -26,6 +26,7 @@ class ZFSListParser:
     poolClones: Dict[str, List[schema.ZpoolClone]] = {}
     poolUsages: List[schema.ZpoolUsageEvent] = []
     poolMountMap: Dict[str, str] = {}
+    datasets: List[schema.Dataset] = []
 
     def __init__(self, snapNameIdMap: Dict[str, str], poolNameIdMap: Dict[str, str], hostid: str):
         self.snapNameIdMap = snapNameIdMap
@@ -47,6 +48,7 @@ class ZFSListParser:
         self.poolClones = {}
         self.poolUsages = []
         self.poolMountMap = {}
+        self.datasets: Dict[str, schema.Dataset] = {}
 
         for entry in lines[1:]:
             if len(entry) == 0:
@@ -58,7 +60,8 @@ class ZFSListParser:
             guid = values[self.EXPECTED_COLUMNS["GUID"]]
             mount = values[self.EXPECTED_COLUMNS["MOUNTPOINT"]]
             isClone = origin != '-'
-            poolName = name if not isClone else name.split('/')[0]
+            isDataset = (not isClone) and '/' in name
+            poolName = name if (not isClone) and (not isDataset) else name.split('/')[0]
 
             sizeStr = values[self.EXPECTED_COLUMNS["USED"]]
             size = int(sizeStr) if sizeStr[-1].isdigit() else int(float(sizeStr[:-1]) * DATA_UNITS[sizeStr[-1]])
@@ -70,18 +73,26 @@ class ZFSListParser:
             creationTimeStr = ' '.join(values[self.EXPECTED_COLUMNS["CREATION"]:])
             creationTime: float = datetime.strptime(creationTimeStr, '%a %b %d %H:%M %Y').timestamp()
             
-            if not isClone:
-                poolGuid = self.poolNameIdMap[poolName]
+            poolGuid = self.poolNameIdMap[poolName]
+            if not isClone and not isDataset:
                 self.pools.append(schema.ZFSPool(poolGuid, poolName, mount, creationTime, self.hostid))
                 self.poolUsages.append(schema.ZpoolUsageEvent(poolGuid, float(size) + float(avail), float(size), float(avail), float(refer), currentTimestamp))
                 self.poolMountMap[poolGuid] = mount
+            elif isDataset:
+                # Must determine parent IDs after all datasets parsed, unless parent is pool
+                parent = None if len(name.split('/')) > 2 else poolGuid
+                self.datasets[name] = schema.Dataset(guid, name, poolGuid, parent, mount, creationTime)
             else:
-                poolGuid = self.poolNameIdMap[poolName]
                 originGuid = self.snapNameIdMap.get(origin, "")
                 if len(originGuid) == 0:
                     logging.warning("Unable to locate snapshot ID associated with origin " + origin)
                     continue
                 self.poolClones[poolGuid] = self.poolClones.get(poolGuid, []) + [schema.ZpoolClone(guid, name, poolGuid, originGuid, mount, creationTime, float(refer), float(size))]
+        
+        for dataset in self.datasets.values():
+            if dataset.parentId == None:
+                parentName = '/'.join(dataset.name.split('/')[:-1])
+                dataset.parentId = self.datasets[parentName].guid
 
     def parseNamesOnly(lines: List[str]) -> Tuple[List[str], List[str]]:
         pools = []
@@ -109,6 +120,7 @@ class ZFSListParser:
         for pool in self.pools:
             poolId = pool.guid
             dbManager.writeCloneTable(self.poolClones.get(poolId, []), poolId)
+        dbManager.writeDatasets(self.datasets.values())
         return self.poolMountMap
     
     def diskSpaceCheck(self, criticalUsage: float, poolNameToId: Dict[str, str]) -> List[messageSchema.StorageStatusMessage]:
