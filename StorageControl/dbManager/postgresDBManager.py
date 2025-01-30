@@ -22,6 +22,7 @@ class PostgresDBManager(DBManager):
     VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
     HOST_ENDPOINT_TABLE: str = "HostEndpoints"
     DATASETS_TABLE: str = "Datasets"
+    VOLUMES_TABLE: str = "Volumes"
 
     connStr: str
 
@@ -40,6 +41,7 @@ class PostgresDBManager(DBManager):
         self.initializeZfsDevTables()
         self.initializeHostEndpointTable()
         self.initializeDatasetTable()
+        self.initializeVolumesTable()
 
 
 
@@ -562,9 +564,32 @@ class PostgresDBManager(DBManager):
             connection.commit()
 
     def writeDatasets(self, datasets: List[schema.Dataset]):
+        poolIds = set([dset.poolId for dset in datasets])
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            for set in datasets:
-                cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE guid = %s", (set.guid,))
-                cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (set.guid, set.name, set.poolId, set.parentId, set.mount, set.creationTime))
+            for id in poolIds:
+                cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE poolId = %s", (id,))
+            for dset in datasets:
+                cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
+            connection.commit()
+
+
+
+
+    # Volumes
+
+    def initializeVolumesTable(self):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.VOLUMES_TABLE + "(guid TEXT, name TEXT, poolId TEXT, parentId TEXT, size REAL, creationTime DOUBLE PRECISION)")
+            connection.commit()
+
+    def writeVolumes(self, volumes: List[schema.Volume]):
+        poolIds = set([vol.poolId for vol in volumes])
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            for id in poolIds:
+                cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = %s", (id,))
+            for vol in volumes:
+                cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
             connection.commit()

@@ -184,3 +184,12 @@ class Dataset:
     parentId: str
     mount: str
     creationTime: float
+
+@dataclass
+class Volume:
+    guid: str
+    name: str
+    poolId: str
+    parentId: str
+    size: float
+    creationTime: float

@@ -232,3 +232,11 @@ class DBManager(ABC):
     @abstractmethod
     def writeDatasets(self, datasets: List[schema.Dataset]):
         pass
+
+    @abstractmethod
+    def initializeVolumesTable(self):
+        pass
+
+    @abstractmethod
+    def writeVolumes(self, volumes: List[schema.Volume]):
+        pass

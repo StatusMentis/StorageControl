@@ -23,6 +23,7 @@ class LocalDBManager(DBManager):
     VIRTUAL_DEV_TABLE: str = "ZfsVirtualDevs"
     HOST_ENDPOINT_TABLE: str = "HostEndpoints"
     DATASETS_TABLE: str = "Datasets"
+    VOLUMES_TABLE: str = "Volumes"
 
     dbPath: str
 
@@ -41,6 +42,7 @@ class LocalDBManager(DBManager):
         self.initializeZfsDevTables()
         self.initializeHostEndpointTable()
         self.initializeDatasetTable()
+        self.initializeVolumesTable()
 
 
     
@@ -553,9 +555,32 @@ class LocalDBManager(DBManager):
             connection.commit()
 
     def writeDatasets(self, datasets: List[schema.Dataset]):
+        poolIds = set([dset.poolId for dset in datasets])
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                for set in datasets:
-                    cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE guid = ?", (set.guid,))
-                    cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (set.guid, set.name, set.poolId, set.parentId, set.mount, set.creationTime))
+                for id in poolIds:
+                    cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE poolId = ?", (id,))
+                for dset in datasets:
+                    cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
+            connection.commit()
+
+
+
+
+    # Volumes
+
+    def initializeVolumesTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VOLUMES_TABLE + "(guid TEXT, name TEXT, poolId TEXT, parentId TEXT, size REAL, creationTime REAL)")
+            connection.commit()
+
+    def writeVolumes(self, volumes: List[schema.Volume]):
+        poolIds = set([vol.poolId for vol in volumes])
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                for id in poolIds:
+                    cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = ?", (id,))
+                for vol in volumes:
+                    cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
             connection.commit()

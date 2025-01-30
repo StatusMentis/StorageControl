@@ -73,8 +73,7 @@ def run(runDU: bool):
         statusMessages += smartParser.smartCheck(devParser.poolNameIdMap)
         statusMessages += smartParser.tempCheck(ConfigManager.getCriticalDiskTemp(), devParser.poolNameIdMap)
     except Exception as e:
-        logging.error("Update failed")
-        logging.error(e)
+        logging.exception("Update failed")
         statusMessages: List[messageSchema.StorageStatusMessage] = [messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["UPDATE_FAILURE"], "StorageControlUpdate failed")]
 
     try:
@@ -87,8 +86,7 @@ def run(runDU: bool):
         if not allOk:
             notifyStatus(statusMessages)
     except Exception as e:
-        logging.error("Failed to notify on update. Hopefully nothing important happened...")
-        logging.error(e)
+        logging.exception("Failed to notify on update. Hopefully nothing important happened...")
 
 if __name__ == '__main__':
     main()
