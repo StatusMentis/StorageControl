@@ -67,6 +67,8 @@ class StatusReporter:
         tempHist = []
         for event in self.getDeviceTempHist(deviceId):
             tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+        if len(tempHist) == 0:
+            return None
         return json.dumps(tempHist, default=datetimeSerializer)
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:

@@ -49,6 +49,7 @@ class ZpoolUsageEvent:
     used: float
     avail: float
     refer: float
+    vols: float
     timestamp: float
 
 @dataclass
@@ -175,3 +176,21 @@ class Host:
     hostId: str
     endpoint: str
     port: str
+
+@dataclass
+class Dataset:
+    guid: str
+    name: str
+    poolId: str
+    parentId: str
+    mount: str
+    creationTime: float
+
+@dataclass
+class Volume:
+    guid: str
+    name: str
+    poolId: str
+    parentId: str
+    size: float
+    creationTime: float

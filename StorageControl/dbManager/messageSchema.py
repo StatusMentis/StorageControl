@@ -9,6 +9,7 @@ StorageStatusCodes: Dict[str, int] = {
     "POOL_FAILURE": 2002,
     "SMART_FAILURE": 2003,
     "CRITICAL_TEMP": 2004,
+    "UPDATE_FAILURE": 2005,
 }
     
 

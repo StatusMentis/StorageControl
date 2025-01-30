@@ -241,11 +241,17 @@ def main():
             signal_map={signal.SIGTERM: cancelHandler}):
         pidWritten = job.statusWriter.writeProcessPid(job.uuid)
         if pidWritten:
-            if options.backupType == "ZFS":
-                job.runSSHBackup(options.remoteHost, options.remoteUser, options.remoteDataset)
-            else:
-                job.runLocalBackup(options.directory, options.fileFormat)
+            try:
+                if options.backupType == "ZFS":
+                    job.runSSHBackup(options.remoteHost, options.remoteUser, options.remoteDataset)
+                else:
+                    job.runLocalBackup(options.directory, options.fileFormat)
+            except Exception as e:
+                job.cleanup()
+                notifyBackupEnd(job.pool, job.snapName, 2)
+                job.statusWriter.writeProcessStatus(job.uuid, 100, datetime.datetime.now().timestamp(), -1, "Backup job crashed")
         else:
+            notifyBackupEnd(job.pool, job.snapName, 2)
             job.statusWriter.writeProcessStatus(job.uuid, 100, datetime.datetime.now().timestamp(), 2, "Failed to write backup daemon PID file")
 
 if __name__ == "__main__":

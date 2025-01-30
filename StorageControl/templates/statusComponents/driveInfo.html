@@ -54,12 +54,16 @@
             <div class="card shadow">
                 <div class="card-header text-white card-secondary-bg"><strong>SMART Statistics</strong></div>
                 <div class="card-body">
-                    <p class="card-text"><strong>SMART Check Passed:</strong> {% if drive.smartOK == 1 %}Yes{% else %}No{% endif %}</p>
                     <p class="card-text"><strong>In SMART Database:</strong> {% if drive.inSmartDb == 1 %}Yes{% else %}No{% endif %}</p>
                     <p class="card-text"><strong>Power On Time:</strong> {{drive.powerOnHours}} hours</p>
                     <p class="card-text"><strong>Power Cycles:</strong> {{drive.powerCycles}}</p>
+                    {% if drive.dataRead != -1 %}
                     <p class="card-text"><strong>Data Read:</strong> {{toSizeString(drive.dataRead)}}</p>
-                    <span class="card-text"><strong>Data Written:</strong> {{toSizeString(drive.dataWritten)}}</span>
+                    {% endif %}
+                    {% if drive.dataWritten != -1 %}
+                    <p class="card-text"><strong>Data Written:</strong> {{toSizeString(drive.dataWritten)}}</p>
+                    {% endif %}
+                    <span class="card-text"><strong>SMART Check Passed:</strong> {% if drive.smartOK == 1 %}Yes{% else %}No{% endif %}</span>
                 </div>
             </div>
         </div>
@@ -69,20 +73,22 @@
         <div class="col-12">
             <div class="card shadow">
                 <div class="card-header text-white card-main-bg"><strong>Drive Temperature</strong></div>
-                <div class="card-body" style="aspect-ratio: 2 / 1;">
-                    {% if tempJson|length == 0 %}
-                    <h5>No Temperature Data Reported</h5>
-                    {% else %}
-                    <canvas id="temperatureGraph" width="100%"></canvas>
-                    {% endif %}
+                {% if tempJson == None %}
+                <div class="card-body">
+                    <h5 class="text-header">No Temperature Data Reported</h5>
                 </div>
+                {% else %}
+                <div class="card-body" style="aspect-ratio: 2 / 1;">
+                    <canvas id="temperatureGraph" width="100%"></canvas>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
 
     <script>
         (function () {
-            var tempJson = "{{tempJson}}";
+            var tempJson = "{% if tempJson != None %}{{tempJson}}{% endif %}";
             if (tempJson.length == 0) {
                 return;
             }

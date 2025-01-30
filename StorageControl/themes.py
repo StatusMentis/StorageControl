@@ -10,6 +10,7 @@ class Theme:
     usageAvailColor: str
     usageRefColor: str
     usageSnapColor: str
+    usageVolColor: str
     usageChartBorderColor: str
 
     def getThemeByName(name: str):
@@ -20,6 +21,6 @@ class Theme:
 
 
 themes: List[Theme] = [
-    Theme('light', '#000', '#7edb6e', '#6eb5db', '#dbaa6e', '#FFF'),
-    Theme('dark', '#FFF', '#54b543', '#2e83b0', '#b37a34', '#000'),
+    Theme('light', '#000', '#7edb6e', '#6eb5db', '#dbaa6e', '#e89bde', '#FFF'),
+    Theme('dark', '#FFF', '#54b543', '#2e83b0', '#b37a34', '#eb75db', '#000'),
 ]

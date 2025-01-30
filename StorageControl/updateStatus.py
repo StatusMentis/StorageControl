@@ -32,54 +32,61 @@ def main():
     run(options.du)
 
 def run(runDU: bool):
-    logging.info("Acquiring database manager...")
-    dbm: DBManager = ConfigManager.getDBManager()
+    try:
+        logging.info("Acquiring database manager...")
+        dbm: DBManager = ConfigManager.getDBManager()
 
-    logging.info("Journaling status update...")
-    devParser = ZDBDeviceParser()
-    devParser.journal(dbm)
+        logging.info("Journaling status update...")
+        devParser = ZDBDeviceParser()
+        devParser.journal(dbm)
 
-    smartParser = SmartParser()
-    smartParser.journal(devParser.poolDevPathMap, dbm)
+        smartParser = SmartParser()
+        smartParser.journal(devParser.poolDevPathMap, dbm)
 
-    statReporter = StatusReporter(dbm, 0)
-    latestStatusTrees = [tree for tree in (statReporter.getRecentStatusTree(poolId) for poolId in devParser.poolNameIdMap.values()) if tree is not None]
+        statReporter = StatusReporter(dbm, 0)
+        latestStatusTrees = [tree for tree in (statReporter.getRecentStatusTree(poolId) for poolId in devParser.poolNameIdMap.values()) if tree is not None]
 
-    statParser = ZPoolStatusParser(devParser.poolNameIdMap, devParser.poolDeviceNameIdMap, latestStatusTrees)
-    statParser.journal(dbm)
-    snapshotParser = SnapshotParser(devParser.poolNameIdMap)
-    snapNameIdMap = snapshotParser.journal(dbm)
-    listParser = ZFSListParser(snapNameIdMap, devParser.poolNameIdMap, devParser.hostid)
-    poolMounts = listParser.journal(dbm)
-    if runDU:
-        for poolName in devParser.poolNameIdMap.keys():
-            id = devParser.poolNameIdMap[poolName]
-            mount = poolMounts[id]
-            duParser = PoolDuParser(mount, 3, id)
-            duParser.journal(dbm)
-    backupChecker = BackupWriter(dbm)
-    backupChecker.updateHostAvailability(devParser.poolNameIdMap.values())
+        statParser = ZPoolStatusParser(devParser.poolNameIdMap, devParser.poolDeviceNameIdMap, latestStatusTrees)
+        statParser.journal(dbm)
+        snapshotParser = SnapshotParser(devParser.poolNameIdMap)
+        snapNameIdMap = snapshotParser.journal(dbm)
+        listParser = ZFSListParser(snapNameIdMap, devParser.poolNameIdMap, devParser.hostid)
+        poolMounts = listParser.journal(dbm)
+        if runDU:
+            for poolName in devParser.poolNameIdMap.keys():
+                id = devParser.poolNameIdMap[poolName]
+                mount = poolMounts[id]
+                duParser = PoolDuParser(mount, 3, id)
+                duParser.journal(dbm)
+        backupChecker = BackupWriter(dbm)
+        backupChecker.updateHostAvailability(devParser.poolNameIdMap.values())
 
-    dbm.writeHostEndpoint(schema.Host(devParser.hostid, ConfigManager.getExternalIP(), ConfigManager.getPort()))
+        dbm.writeHostEndpoint(schema.Host(devParser.hostid, ConfigManager.getExternalIP(), ConfigManager.getPort()))
 
-    dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=ConfigManager.getMaxStatusAge())).timestamp())
-    dbm.cleanUsageTable((datetime.now() - timedelta(days=ConfigManager.getMaxUsageAge())).timestamp())
-    dbm.cleanStaleTempHistory((datetime.now() - timedelta(hours=ConfigManager.getMaxTempAge())).timestamp())
+        dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=ConfigManager.getMaxStatusAge())).timestamp())
+        dbm.cleanUsageTable((datetime.now() - timedelta(days=ConfigManager.getMaxUsageAge())).timestamp())
+        dbm.cleanStaleTempHistory((datetime.now() - timedelta(hours=ConfigManager.getMaxTempAge())).timestamp())
 
-    logging.info("Post-processing status update...")
-    statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(ConfigManager.getCriticalDiskUsage(), devParser.poolNameIdMap)
-    statusMessages += statParser.healthCheck()
-    statusMessages += smartParser.smartCheck(devParser.poolNameIdMap)
-    statusMessages += smartParser.tempCheck(ConfigManager.getCriticalDiskTemp(), devParser.poolNameIdMap)
+        logging.info("Post-processing status update...")
+        statusMessages: List[messageSchema.StorageStatusMessage] = listParser.diskSpaceCheck(ConfigManager.getCriticalDiskUsage(), devParser.poolNameIdMap)
+        statusMessages += statParser.healthCheck()
+        statusMessages += smartParser.smartCheck(devParser.poolNameIdMap)
+        statusMessages += smartParser.tempCheck(ConfigManager.getCriticalDiskTemp(), devParser.poolNameIdMap)
+    except Exception as e:
+        logging.exception("Update failed")
+        statusMessages: List[messageSchema.StorageStatusMessage] = [messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["UPDATE_FAILURE"], "StorageControlUpdate failed")]
 
-    allOk = False
-    if len(statusMessages) == 0:
-        allOk = True
-        statusMessages.append(messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["OK"], "All pools healthy!"))
+    try:
+        allOk = False
+        if len(statusMessages) == 0:
+            allOk = True
+            statusMessages.append(messageSchema.StorageStatusMessage("All", messageSchema.StorageStatusCodes["OK"], "All pools healthy!"))
 
-    logging.info("Status update finished")
-    if not allOk:
-        notifyStatus(statusMessages)
+        logging.info("Status update finished")
+        if not allOk:
+            notifyStatus(statusMessages)
+    except Exception as e:
+        logging.exception("Failed to notify on update. Hopefully nothing important happened...")
 
 if __name__ == '__main__':
     main()
