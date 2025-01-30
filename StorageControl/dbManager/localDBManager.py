@@ -51,7 +51,7 @@ class LocalDBManager(DBManager):
     def initializePools(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT, poolName TEXT, mountPoint TEXT, creationTime REAL, hostid TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT PRIMARY KEY, poolName TEXT, mountPoint TEXT, creationTime REAL, hostid TEXT)")
             connection.commit()
 
     def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
@@ -83,8 +83,8 @@ class LocalDBManager(DBManager):
     def initializeZfsDevTables(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT, name TEXT, type TEXT, ashift INTEGER, isLog INTEGER, poolGuid TEXT, isDummy INTEGER)")
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.PHYSICAL_DEV_TABLE + "(guid TEXT, name TEXT, path TEXT, devName TEXT, vdevGuid TEXT, poolGuid TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VIRTUAL_DEV_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, type TEXT, ashift INTEGER, isLog INTEGER, poolGuid TEXT, isDummy INTEGER)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.PHYSICAL_DEV_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, path TEXT, devName TEXT, vdevGuid TEXT, poolGuid TEXT)")
             connection.commit()
     
     def writeDeviceTables(self, vdevs: List[schema.ZFSVirtualDevice], devs: List[schema.ZFSPhysicalDevice]):
@@ -118,7 +118,7 @@ class LocalDBManager(DBManager):
     def initializeSnapshotTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT, name TEXT, poolGuid TEXT, origin TEXT, creationTime REAL, refer REAL, used REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, creationTime REAL, refer REAL, used REAL)")
             connection.commit()
     
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
@@ -155,7 +155,7 @@ class LocalDBManager(DBManager):
     def initializeCloneTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.CLONE_TABLE + "(guid TEXT, name TEXT, poolGuid TEXT, origin TEXT, mount TEXT, creationTime REAL, refer REAL, used REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.CLONE_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, mount TEXT, creationTime REAL, refer REAL, used REAL)")
             connection.commit()
 
     def writeCloneTable(self, clones: List[schema.ZpoolClone], poolGuid: str):
@@ -279,7 +279,7 @@ class LocalDBManager(DBManager):
     def initializeLifetimeErrorTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.LIFETIME_ERROR_TABLE + "(deviceGuid TEXT primary key, lifetimeErrors INTEGER)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.LIFETIME_ERROR_TABLE + "(deviceGuid TEXT PRIMARY KEY, lifetimeErrors INTEGER)")
             connection.commit()
 
     def incrementLifetimeErrors(self, devIncrements: Dict[str, int]):
@@ -305,7 +305,7 @@ class LocalDBManager(DBManager):
     def initializeBackupHostTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.BACKUP_HOST_TABLE + "(hostUuid TEXT, poolGuid TEXT, hostType TEXT, location TEXT, lastAccess REAL, lastSnapGuid TEXT, destUser TEXT, destPool TEXT, fileFormat TEXT, available INTEGER, statusMsg TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.BACKUP_HOST_TABLE + "(hostUuid TEXT PRIMARY KEY, poolGuid TEXT, hostType TEXT, location TEXT, lastAccess REAL, lastSnapGuid TEXT, destUser TEXT, destPool TEXT, fileFormat TEXT, available INTEGER, statusMsg TEXT)")
             connection.commit()
 
     def createBackupHost(self, host: schema.BackupHost):
@@ -348,7 +348,7 @@ class LocalDBManager(DBManager):
     def initializeBackupProcessTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.BACKUP_PROC_TABLE + "(processUuid TEXT, hostUuid TEXT, poolGuid TEXT, localPID TEXT, fromSnapId TEXT, toSnapId TEXT, size REAL, percentComplete REAL, startTime REAL, lastUpdated REAL, status INTEGER, statusMsg TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.BACKUP_PROC_TABLE + "(processUuid TEXT PRIMARY KEY, hostUuid TEXT, poolGuid TEXT, localPID TEXT, fromSnapId TEXT, toSnapId TEXT, size REAL, percentComplete REAL, startTime REAL, lastUpdated REAL, status INTEGER, statusMsg TEXT)")
             connection.commit()
 
     def writeNewBackupProcess(self, proc: schema.BackupProcess):
@@ -417,7 +417,7 @@ class LocalDBManager(DBManager):
     def initializeSmartTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SMART_TABLE + "(devGuid TEXT, modelName TEXT, serialNumber TEXT, type TEXT, capacity REAL, wwn TEXT, eui TEXT, inSmartDb INTEGER, smartSupport INTEGER, smartOK INTEGER, powerOnHours INTEGER, powerCycles INTEGER, dataRead REAL, dataWritten REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SMART_TABLE + "(devGuid TEXT PRIMARY KEY, modelName TEXT, serialNumber TEXT, type TEXT, capacity REAL, wwn TEXT, eui TEXT, inSmartDb INTEGER, smartSupport INTEGER, smartOK INTEGER, powerOnHours INTEGER, powerCycles INTEGER, dataRead REAL, dataWritten REAL)")
             connection.commit()
 
     def writeSmartStatus(self, smartEntries: List[schema.SmartInfo]):
@@ -505,7 +505,7 @@ class LocalDBManager(DBManager):
     def initializeHostEndpointTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.HOST_ENDPOINT_TABLE + "(hostId TEXT, endpoint TEXT, port TEXT)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.HOST_ENDPOINT_TABLE + "(hostId TEXT PRIMARY KEY, endpoint TEXT, port TEXT)")
             connection.commit()
 
     def writeHostEndpoint(self, host: schema.Host):
@@ -551,7 +551,7 @@ class LocalDBManager(DBManager):
     def initializeDatasetTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.DATASETS_TABLE + "(guid TEXT, name TEXT, poolId TEXT, parentId TEXT, mount TEXT, creationTime REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.DATASETS_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolId TEXT, parentId TEXT, mount TEXT, creationTime REAL)")
             connection.commit()
 
     def writeDatasets(self, datasets: List[schema.Dataset]):
@@ -572,7 +572,7 @@ class LocalDBManager(DBManager):
     def initializeVolumesTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VOLUMES_TABLE + "(guid TEXT, name TEXT, poolId TEXT, parentId TEXT, size REAL, creationTime REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VOLUMES_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolId TEXT, parentId TEXT, size REAL, creationTime REAL)")
             connection.commit()
 
     def writeVolumes(self, volumes: List[schema.Volume]):
