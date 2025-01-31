@@ -4,9 +4,12 @@ from argparse import ArgumentParser
 from typing import List
 from configManager import ConfigManager
 from dbManager import schema
+from hostManager import HostManager
+from journalists.HostWriter import HostWriter
 from journalists.SmartParser import SmartParser
 from journalists.BackupWriter import BackupWriter
 from notifier import notifyStatus
+from reporters.endpointReporter import EndpointReporter
 from reporters.statusReporter import StatusReporter
 from sysInterface import SysInterface
 
@@ -21,6 +24,7 @@ import dbManager.messageSchema as messageSchema
 def main():
     arg_parser = ArgumentParser()
     arg_parser.add_argument("-d", "--du", action="store_true", help="Enable directory tree crawling to create disk usage breakdown")
+    arg_parser.add_argument("-b", "--heartbeat", action="store_true", help="Ignore all other arguments and perform only a heartbeat update")
     options = arg_parser.parse_args()
 
     config_ok = SysInterface.loadSystemBinds()
@@ -29,7 +33,20 @@ def main():
         logging.error("Could not locate required system dependencies or load configuration. Check that dependencies are installed and /etc/conf/storagecontrol contains a valid workspace with read and write permissions")
         exit(1)
 
-    run(options.du)
+    if options.heartbeat:
+        runHeartbeat()
+    else:
+        run(options.du)
+
+def runHeartbeat():
+    try:
+        dbm: DBManager = ConfigManager.getDBManager()
+        devParser = ZDBDeviceParser()
+        devParser.journal(dbm)
+        hostWriter = HostWriter(dbm)
+        hostWriter.journal(devParser.hostid, ConfigManager.getExternalIP(), ConfigManager.getPort())
+    except Exception as e:
+        logging.exception("Failed to perform heartbeat update")
 
 def run(runDU: bool):
     try:
@@ -61,7 +78,9 @@ def run(runDU: bool):
         backupChecker = BackupWriter(dbm)
         backupChecker.updateHostAvailability(devParser.poolNameIdMap.values())
 
-        dbm.writeHostEndpoint(schema.Host(devParser.hostid, ConfigManager.getExternalIP(), ConfigManager.getPort()))
+        hostManager = HostManager(EndpointReporter(dbm, 0), HostWriter(dbm), statReporter)
+        hostManager.writeOwnHost(devParser.hostid)
+        hostManager.purgeStaleHosts()
 
         dbm.cleanStaleStatusHistory((datetime.now() - timedelta(days=ConfigManager.getMaxStatusAge())).timestamp())
         dbm.cleanUsageTable((datetime.now() - timedelta(days=ConfigManager.getMaxUsageAge())).timestamp())

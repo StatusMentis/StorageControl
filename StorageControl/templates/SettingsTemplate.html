@@ -59,19 +59,19 @@
                         </div>
 
                         <div class="setting-subgroup">
-                            <label class="text-label" for="usage-hist-age">Usage History Length</label>
+                            <label class="text-label" for="usage-hist-age">Usage History Length (Days)</label>
                             <input type="number" id="usage-hist-age" class="form-control text-input settings-input"
-                                placeholder="Enter maximum history age (days)" autocomplete="off"
+                                placeholder="Enter maximum history age" autocomplete="off"
                                 value="{{configState.usageMaxAgeDays}}">
 
-                            <label class="text-label" for="status-hist-age">Status History Length</label>
+                            <label class="text-label" for="status-hist-age">Status History Length (Days)</label>
                             <input type="number" id="status-hist-age" class="form-control text-input settings-input"
-                                placeholder="Enter maximum history age (days)" autocomplete="off"
+                                placeholder="Enter maximum history age" autocomplete="off"
                                 value="{{configState.statusMaxAgeDays}}">
 
-                            <label class="text-label" for="temp-hist-age">Temperature History Length</label>
+                            <label class="text-label" for="temp-hist-age">Temperature History Length (Hours)</label>
                             <input type="number" id="temp-hist-age" class="form-control text-input settings-input"
-                                placeholder="Enter maximum history age (hours)" autocomplete="off"
+                                placeholder="Enter maximum history age" autocomplete="off"
                                 value="{{configState.tempMaxAgeHours}}">
                         </div>
                     </div>
@@ -84,6 +84,16 @@
                                 <option value="light" {% if theme.name == "light" %}selected{% endif %}>Light</option>
                                 <option value="dark" {% if theme.name == "dark" %}selected{% endif %}>Dark</option>
                             </select>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <h2 class="text-subheader">Data</h2>
+                        <div class="setting-subgroup">
+                            <label class="text-label" for="purge-after-days">Keep Stale Host Data (Days)</label>
+                            <input type="number" id="purge-after-days" class="form-control text-input settings-input"
+                                placeholder="Enter retention time after last update" autocomplete="off"
+                                value="{{configState.purgeAfterDays}}">
                         </div>
                     </div>
 
@@ -127,6 +137,9 @@
                     // Theme Settings
                     document.getElementById('theme-select').addEventListener("input", reloadStateChange);
 
+                    // Data Settings
+                    document.getElementById('purge-after-days').addEventListener("input", validateInputAboveZero);
+
                     function notReloadStateChange() {
                         // Notification Settings
                         stateValid = document.getElementById('notifications-toggle').validity.valid;
@@ -144,6 +157,9 @@
 
                         // Theme Settings
                         stateValid &= document.getElementById('theme-select').validity.valid;
+
+                        // Data Settings
+                        stateValid &= document.getElementById('purge-after-days').validity.valid;
 
                         document.getElementById('save-settings-btn').disabled = !stateValid;
                     }
@@ -189,6 +205,8 @@
 
                             // Theme Settings
                             themeName: document.getElementById('theme-select').value,
+
+                            purgeAfterDays: document.getElementById('purge-after-days').value,
                         };
 
                         fetch("/SaveSettings", {

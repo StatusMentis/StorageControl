@@ -6,6 +6,10 @@ import dbManager.schema as schema
 class DBManager(ABC):
 
     @abstractmethod
+    def checkSchemaVersion(self):
+        pass
+
+    @abstractmethod
     def initializePools(self):
         pass
 
@@ -18,6 +22,18 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def readHostPools(self, hostId: str) -> List[schema.ZFSPool]:
+        pass
+
+    @abstractmethod
+    def readActivePools(self) -> List[schema.ZFSPool]:
+        pass
+
+    @abstractmethod
+    def deleteHostPools(self, hostId):
+        pass
+
+    @abstractmethod
     def initializeZfsDevTables(self):
         pass
 
@@ -27,6 +43,10 @@ class DBManager(ABC):
 
     @abstractmethod
     def readDeviceTables(self, poolGuid: str) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
+        pass
+
+    @abstractmethod
+    def deletePoolDevices(self, poolGuid: str):
         pass
 
     @abstractmethod
@@ -46,6 +66,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deletePoolSnapshots(self, poolGuid: str):
+        pass
+
+    @abstractmethod
     def initializeCloneTable(self):
         pass
 
@@ -62,11 +86,19 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deletePoolClones(self, poolGuid: str):
+        pass
+
+    @abstractmethod
     def writeDirTable(self, paths: List[schema.DirectoryTreeNode], poolGuid: str):
         pass
 
     @abstractmethod
     def readDirTable(self, poolGuid: str, depth: int) -> List[schema.DirectoryTreeNode]:
+        pass
+
+    @abstractmethod
+    def deletePoolDirectories(self, poolGuid):
         pass
 
     @abstractmethod
@@ -86,6 +118,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deletePoolUsages(self, poolGuid: str):
+        pass
+
+    @abstractmethod
     def initializeStatusHistory(self):
         pass
 
@@ -102,6 +138,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deletePoolStatuses(self, poolGuid: str):
+        pass
+
+    @abstractmethod
     def initializeLifetimeErrorTable(self):
         pass
 
@@ -111,6 +151,10 @@ class DBManager(ABC):
 
     @abstractmethod
     def readLifetimeErrors(self, deviceId: str) -> schema.DeviceLifetimeErrors:
+        pass
+
+    @abstractmethod
+    def deleteDeviceLifetimeErrors(self, deviceId: str):
         pass
 
     @abstractmethod
@@ -138,6 +182,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deletePoolBackupHosts(self, poolGuid: str):
+        pass
+
+    @abstractmethod
     def initializeBackupProcessTable(self):
         pass
 
@@ -159,6 +207,10 @@ class DBManager(ABC):
 
     @abstractmethod
     def getProcessesByHostId(self, hostUuid: str) -> List[schema.BackupProcess]:
+        pass
+
+    @abstractmethod
+    def deletePoolBackupProcesses(self, poolGuid: str):
         pass
 
     @abstractmethod
@@ -190,6 +242,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deleteDeviceSmart(self, deviceId: str):
+        pass
+
+    @abstractmethod
     def initializeTempsTable(self):
         pass
 
@@ -203,6 +259,10 @@ class DBManager(ABC):
 
     @abstractmethod
     def cleanStaleTempHistory(self, minTimestamp: float):
+        pass
+
+    @abstractmethod
+    def deleteDeviceTemps(self, deviceId: str):
         pass
 
     @abstractmethod
@@ -226,6 +286,10 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deleteHosts(self, hostIds: List[str]):
+        pass
+
+    @abstractmethod
     def initializeDatasetTable(self):
         pass
 
@@ -234,9 +298,17 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def deletePoolDatasets(self, poolGuid: str):
+        pass
+
+    @abstractmethod
     def initializeVolumesTable(self):
         pass
 
     @abstractmethod
     def writeVolumes(self, volumes: List[schema.Volume]):
+        pass
+
+    @abstractmethod
+    def deletePoolVolumes(self, poolGuid: str):
         pass
