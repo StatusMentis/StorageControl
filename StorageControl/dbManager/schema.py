@@ -125,6 +125,7 @@ class GlobalConfig:
     discordWebhook: str
     slackWebhook: str
     themeName: str
+    purgeAfterDays: int
 
 @dataclass
 class SmartInfo:
@@ -176,6 +177,8 @@ class Host:
     hostId: str
     endpoint: str
     port: str
+    lastUpdate: float
+    serverHeartbeat: int
 
 @dataclass
 class Dataset:

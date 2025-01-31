@@ -32,6 +32,8 @@ if [ ! -f /etc/cron.d/storagecontrol ]; then
     echo "Setting up /etc/cron.d/storagecontrol hourly crontab..."
     echo "# Run storage status updates every 10 minutes" > /etc/cron.d/storagecontrol
     echo "*/10 * * * * root StorageControlUpdate" >> /etc/cron.d/storagecontrol
+    echo "*/2 * * * * root StorageControlUpdate -b" >> /etc/cron.d/storagecontrol
+    echo "1 2 * * * root StorageControlUpdate -d" >> /etc/cron.d/storagecontrol
     echo "" >> /etc/cron.d/storagecontrol
     chown root:root /etc/cron.d/storagecontrol
     chmod 644 /etc/cron.d/storagecontrol

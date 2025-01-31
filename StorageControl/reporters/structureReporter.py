@@ -18,14 +18,18 @@ class StructureReporter:
         self.maxCacheAge = maxCacheAge
         self.poolsCache = AgeCacher(maxCacheAge, lambda : self.dbm.readPoolInfo())
 
+    def getActivePools(self) -> List[schema.ZFSPool]:
+        # Heartbeats are frequent. Don't bother with cache
+        return self.dbm.readActivePools()
+
     def getPools(self) -> List[schema.ZFSPool]:
         pools: List[schema.ZFSPool] = self.poolsCache.get()
         return pools
     
     def getDefaultPoolId(self) -> str:
-        pools = self.getPools()
+        pools = self.getActivePools()
         if len(pools) == 0:
-            logging.error("No pools found")
+            logging.error("No active pools found")
             return None
         return pools[0].guid
     

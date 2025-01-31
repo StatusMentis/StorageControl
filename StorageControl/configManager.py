@@ -202,6 +202,11 @@ class ConfigManager:
             ConfigManager.loadGlobalConfig()
         return globalConfig.getGlobalConfig().themeName
     
+    def getPurgeAfterDays() -> int:
+        if globalConfig == None:
+            ConfigManager.loadGlobalConfig()
+        return globalConfig.getGlobalConfig().purgeAfterDays
+    
     def getConfigFromJsonStr(jsonStr: str) -> schema.GlobalConfig:
         return json.loads(jsonStr, object_hook = lambda d: schema.GlobalConfig(**d))
     

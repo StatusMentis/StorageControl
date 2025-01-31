@@ -30,7 +30,7 @@ structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10)
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
 backupHandler: BackupManager = BackupManager(BackupReporter(dbm, timedelta(seconds=10).total_seconds()), structReporter, BackupWriter(dbm))
-hostManager: HostManager = HostManager(EndpointReporter(dbm, timedelta(seconds=10).total_seconds()))
+hostManager: HostManager = HostManager(EndpointReporter(dbm, timedelta(seconds=10).total_seconds()), BackupWriter(dbm), statReporter)
 passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
@@ -57,6 +57,10 @@ def update():
     updateAndRefresh(True)
     return Response(status=204)
 
+@app.route("/Heartbeat", methods=['GET'])
+def heartbeat():
+    return Response(status=204)
+
 
 
 
@@ -80,7 +84,7 @@ def poolUsage():
     directories.sort(key=lambda dir : dir.size, reverse=True)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
-                           allPools=structReporter.getPools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme, toast=None, toastCause=None)
+                           allPools=structReporter.getActivePools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme, toast=None, toastCause=None)
 
 @app.route("/UpdatedPoolUsage")
 def updatedUsage():
@@ -113,7 +117,7 @@ def poolStatus(toast=None, toastCause=None):
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolStatus.html",
-                           curPool=pool, allPools=structReporter.getPools(),
+                           curPool=pool, allPools=structReporter.getActivePools(),
                            historyJsons=historyJsons, faultTotals=lifetimeErrors,
                            poolStatuses=poolStatuses, toast=toast,
                            toastCause=toastCause, theme=theme)
@@ -197,7 +201,7 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
     deletableClones = structReporter.getClonesDeletable(poolId)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolSnapshots.html",
-                           curPool=pool, allPools=structReporter.getPools(),
+                           curPool=pool, allPools=structReporter.getActivePools(),
                            snapshots=structReporter.getSnapshots(poolId),
                            clones=structReporter.getClones(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
@@ -436,7 +440,7 @@ def poolBackups(toast: str = None, toastCause: str = None):
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/backupComponents/poolBackups.html", curPool=pool,
-                           allPools=structReporter.getPools(), backupHosts=backupHandler.getBackupHosts(poolId),
+                           allPools=structReporter.getActivePools(), backupHosts=backupHandler.getBackupHosts(poolId),
                            toast=toast, toastCause=toastCause, theme=theme)
 
 @app.route("/UpdatedBackups")
@@ -637,7 +641,7 @@ def poolChronoBrowser():
     pool = structReporter.getPool(poolId)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=pool,
-                           allPools=structReporter.getPools(), toast=None, theme=theme)
+                           allPools=structReporter.getActivePools(), toast=None, theme=theme)
 
 @app.route("/UpdatedChronoBrowser")
 def updatedChronoBrowser():
@@ -771,7 +775,7 @@ def poolDrives(toast: str = None, toastCause: str = None):
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolDrives.html", curPool=pool,
-                           allPools=structReporter.getPools(), drives=drives,
+                           allPools=structReporter.getActivePools(), drives=drives,
                            toast=toast, toastCause=toastCause, theme=theme)
 
 @app.route('/UpdatedPoolDrives', methods=['GET'])

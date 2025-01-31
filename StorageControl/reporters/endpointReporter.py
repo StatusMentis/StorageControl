@@ -36,3 +36,6 @@ class EndpointReporter:
     def getOtherHosts(self, hostId: str) -> List[schema.Host]:
         # TODO: Cache here and interact with the more specific form of getHost(hostId)
         return self.dbm.readOtherHosts(hostId)
+    
+    def getHostPools(self, hostId: str) -> List[schema.ZFSPool]:
+        return self.dbm.readHostPools(hostId)

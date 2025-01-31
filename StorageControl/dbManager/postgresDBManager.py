@@ -51,13 +51,13 @@ class PostgresDBManager(DBManager):
     def initializePools(self):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT PRIMARY KEY, poolName TEXT, mountPoint TEXT, creationTime DOUBLE PRECISION, hostid TEXT)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.POOL_TABLE + "(poolGuid TEXT PRIMARY KEY, poolName TEXT, mountPoint TEXT, creationTime DOUBLE PRECISION, hostId TEXT)")
             connection.commit()
 
     def writePoolInfo(self, pools: List[schema.ZFSPool], hostid: str):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostid = %s", (hostid,))
+            cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostId = %s", (hostid,))
             for pool in pools:
                 cursor.execute("INSERT INTO " + self.POOL_TABLE + " VALUES (%s, %s, %s, %s, %s)", (pool.guid, pool.name, pool.mountpoint, pool.creationTime, pool.hostid))
             connection.commit()
@@ -75,6 +75,33 @@ class PostgresDBManager(DBManager):
             logging.error(e)
             return []
         return pools
+    
+    def readHostPools(self, hostId: str) -> List[schema.ZFSPool]:
+        pools: List[schema.ZFSPool] = []
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.POOL_TABLE + " WHERE hostId = %s", (hostId,))
+            for row in res.fetchall():
+                pools.append(schema.ZFSPool(*row))
+        return pools
+    
+    def readActivePools(self):
+        pools: List[schema.ZFSPool] = []
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT pool.poolGuid, pool.poolName, pool.mountPoint, pool.creationTime, pool.hostId " + \
+                                    "FROM " + self.POOL_TABLE + " pool " + \
+                                    "JOIN " + self.HOST_ENDPOINT_TABLE + " host ON pool.hostId = host.hostId " + \
+                                    "WHERE host.heartbeat = 1")
+            for row in res.fetchall():
+                pools.append(schema.ZFSPool(*row))
+        return pools
+    
+    def deleteHostPools(self, hostId: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostId = %s", (hostId,))
+            connection.commit()
     
 
 
@@ -112,6 +139,13 @@ class PostgresDBManager(DBManager):
                 devs.append(schema.ZFSPhysicalDevice(*row))
         return vdevs, devs
     
+    def deletePoolDevices(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.VIRTUAL_DEV_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            cursor.execute("DELETE FROM " + self.PHYSICAL_DEV_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            connection.commit()
+    
 
 
     # Snapshot Table
@@ -147,6 +181,12 @@ class PostgresDBManager(DBManager):
             if row:
                 snap = schema.ZpoolSnapshot(*row)
         return snap
+    
+    def deletePoolSnapshots(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            connection.commit()
     
 
 
@@ -185,6 +225,12 @@ class PostgresDBManager(DBManager):
                 clone = schema.ZpoolClone(*row)
         return clone
     
+    def deletePoolClones(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.CLONE_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            connection.commit()
+    
 
 
 
@@ -207,6 +253,12 @@ class PostgresDBManager(DBManager):
             for row in res:
                 files.append(schema.DirectoryTreeNode(*row))
         return files
+    
+    def deletePoolDirectories(self, poolGuid):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DROP TABLE if EXISTS DirTree" + poolGuid)
+            connection.commit()
     
 
 
@@ -240,6 +292,12 @@ class PostgresDBManager(DBManager):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.USAGE_TABLE + " WHERE timestamp < %s", (minTimestamp,))
+            connection.commit()
+
+    def deletePoolUsages(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.USAGE_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             connection.commit()
 
 
@@ -276,6 +334,12 @@ class PostgresDBManager(DBManager):
             cursor.execute("DELETE FROM " + self.STATUS_TABLE + " WHERE time < %s", (minTimestamp,))
             connection.commit()
 
+    def deletePoolStatuses(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.STATUS_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            connection.commit()
+
 
 
 
@@ -302,6 +366,12 @@ class PostgresDBManager(DBManager):
             if row:
                 errors = schema.DeviceLifetimeErrors(*row)
         return errors
+    
+    def deleteDeviceLifetimeErrors(self, deviceId: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.LIFETIME_ERROR_TABLE + " WHERE deviceGuid = %s", (deviceId,))
+            connection.commit()
     
 
 
@@ -348,6 +418,12 @@ class PostgresDBManager(DBManager):
             cursor.execute("UPDATE " + self.BACKUP_HOST_TABLE + " SET lastSnapGuid = %s, available = %s, statusMsg = %s WHERE hostUuid = %s", (lastSnap, available, statusMsg, hostUuid))
             connection.commit()
 
+    def deletePoolBackupHosts(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.BACKUP_HOST_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            connection.commit()
+
 
 
 
@@ -392,6 +468,12 @@ class PostgresDBManager(DBManager):
                 processes.append(schema.BackupProcess(*row))
         return processes
     
+    def deletePoolBackupProcesses(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.BACKUP_PROC_TABLE + " WHERE poolGuid = %s", (poolGuid,))
+            connection.commit()
+    
 
 
 
@@ -403,15 +485,15 @@ class PostgresDBManager(DBManager):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             cursor.execute("DROP TABLE if EXISTS " + self.GLOBAL_CONFIG_TABLE)
-            cursor.execute("CREATE TABLE " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INT, statusMaxAgeDays INT, usageMaxAgeDays INT, tempMaxAgeHours INT, criticalUsagePercent INT, criticalTemp INT, enableNotify INT, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT)")
-            cursor.execute("INSERT INTO " + self.GLOBAL_CONFIG_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (config.usageTreeDepth, config.statusMaxAgeDays, config.usageMaxAgeDays, config.tempMaxAgeHours, config.criticalUsagePercent, config.criticalTemp, config.enableNotify, config.ntfyWebhook, config.discordWebhook, config.slackWebhook, config.themeName))
+            cursor.execute("CREATE TABLE " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INT, statusMaxAgeDays INT, usageMaxAgeDays INT, tempMaxAgeHours INT, criticalUsagePercent INT, criticalTemp INT, enableNotify INT, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT, purgeAfterDays INT)")
+            cursor.execute("INSERT INTO " + self.GLOBAL_CONFIG_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (config.usageTreeDepth, config.statusMaxAgeDays, config.usageMaxAgeDays, config.tempMaxAgeHours, config.criticalUsagePercent, config.criticalTemp, config.enableNotify, config.ntfyWebhook, config.discordWebhook, config.slackWebhook, config.themeName, config.purgeAfterDays))
             connection.commit()
 
     def readGlobalConfig(self) -> schema.GlobalConfig:
         config = None
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INT, statusMaxAgeDays INT, usageMaxAgeDays INT, tempMaxAgeHours INT, criticalUsagePercent INT, criticalTemp INT, enableNotify INT, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.GLOBAL_CONFIG_TABLE + "(usageTreeDepth INT, statusMaxAgeDays INT, usageMaxAgeDays INT, tempMaxAgeHours INT, criticalUsagePercent INT, criticalTemp INT, enableNotify INT, ntfyWebhook TEXT, discordWebhook TEXT, slackWebhook TEXT, themeName TEXT, purgeAfterDays INT)")
             res = cursor.execute("SELECT * FROM " + self.GLOBAL_CONFIG_TABLE)
             for row in res:
                 config = schema.GlobalConfig(*row)
@@ -473,6 +555,12 @@ class PostgresDBManager(DBManager):
                 info = schema.FullDevInfo(*row)
         return info
     
+    def deleteDeviceSmart(self, deviceId: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.SMART_TABLE + " WHERE devGuid = %s", (deviceId,))
+            connection.commit()
+    
 
 
 
@@ -506,6 +594,12 @@ class PostgresDBManager(DBManager):
             cursor.execute("DELETE FROM " + self.DRIVE_TEMP_TABLE + " WHERE timestamp < %s", (minTimestamp,))
             connection.commit()
 
+    def deleteDeviceTemps(self, deviceId: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.DRIVE_TEMP_TABLE + " WHERE devGuid = %s", (deviceId,))
+            connection.commit()
+
 
 
 
@@ -514,14 +608,14 @@ class PostgresDBManager(DBManager):
     def initializeHostEndpointTable(self):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.HOST_ENDPOINT_TABLE + "(hostId TEXT PRIMARY KEY, endpoint TEXT, port TEXT)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.HOST_ENDPOINT_TABLE + "(hostId TEXT PRIMARY KEY, endpoint TEXT, port TEXT, lastUpdate DOUBLE PRECISION, heartbeat INT)")
             connection.commit()
 
     def writeHostEndpoint(self, host: schema.Host):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = %s", (host.hostId,))
-            cursor.execute("INSERT INTO " + self.HOST_ENDPOINT_TABLE + " VALUES (%s, %s, %s)", (host.hostId, host.endpoint, host.port))
+            cursor.execute("INSERT INTO " + self.HOST_ENDPOINT_TABLE + " VALUES (%s, %s, %s, %s, %s)", (host.hostId, host.endpoint, host.port, host.lastUpdate, host.serverHeartbeat))
             connection.commit()
 
     def readEndpointHost(self, endpoint: str) -> schema.Host:
@@ -551,6 +645,13 @@ class PostgresDBManager(DBManager):
                 hosts.append(schema.Host(*row))
         return hosts
     
+    def deleteHosts(self, hostIds: List[str]):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            for hostId in hostIds:
+                cursor.execute("DELETE FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = %s", (hostId,))
+            connection.commit()
+    
 
 
 
@@ -573,6 +674,12 @@ class PostgresDBManager(DBManager):
                 cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
             connection.commit()
 
+    def deletePoolDatasets(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE poolId = %s", (poolGuid,))
+            connection.commit()
+
 
 
 
@@ -592,4 +699,10 @@ class PostgresDBManager(DBManager):
                 cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = %s", (id,))
             for vol in volumes:
                 cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
+            connection.commit()
+
+    def deletePoolVolumes(self, poolGuid: str):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = %s", (poolGuid,))
             connection.commit()
