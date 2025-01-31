@@ -8,6 +8,7 @@ import dbManager.schema as schema
 
 
 class LocalDBManager(DBManager):
+    VERSION_TABLE: str = "SchemaVersion"
     POOL_TABLE: str = "Pools"
     SNAP_TABLE: str = "Snapshots"
     CLONE_TABLE: str = "Clones"
@@ -29,6 +30,10 @@ class LocalDBManager(DBManager):
 
     def __init__(self, dbPath):
         self.dbPath = dbPath
+
+        if not self.checkSchemaVersion():
+            raise Exception("Mismatched database schema")
+
         self.initializeStatusHistory()
         self.initializePools()
         self.initializeUsageTable()
@@ -44,6 +49,22 @@ class LocalDBManager(DBManager):
         self.initializeDatasetTable()
         self.initializeVolumesTable()
 
+
+    def checkSchemaVersion(self) -> bool:
+        version = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.VERSION_TABLE + "(version INTEGER)")
+                row = cursor.execute("SELECT * FROM " + self.VERSION_TABLE).fetchone()
+                if row:
+                    version = row[0]
+                if version == schema.SCHEMA_VERSION:
+                    return True
+                if version != None and version != schema.SCHEMA_VERSION:
+                    return False
+                cursor.execute("INSERT INTO " + self.VERSION_TABLE + " Values (?)", (schema.SCHEMA_VERSION,))
+            connection.commit()
+        return True
 
     
     # Pools Table

@@ -7,6 +7,7 @@ from dbManager.DBManager import DBManager
 
 
 class PostgresDBManager(DBManager):
+    VERSION_TABLE: str = "SchemaVersion"
     POOL_TABLE: str = "Pools"
     SNAP_TABLE: str = "Snapshots"
     CLONE_TABLE: str = "Clones"
@@ -28,6 +29,10 @@ class PostgresDBManager(DBManager):
 
     def __init__(self, connStr):
         self.connStr = connStr
+
+        if not self.checkSchemaVersion():
+            raise Exception("Mismatched database schema")
+
         self.initializeStatusHistory()
         self.initializePools()
         self.initializeUsageTable()
@@ -43,6 +48,22 @@ class PostgresDBManager(DBManager):
         self.initializeDatasetTable()
         self.initializeVolumesTable()
 
+
+    def checkSchemaVersion(self) -> bool:
+        version = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.VERSION_TABLE + "(version INT)")
+            row = cursor.execute("SELECT * FROM " + self.VERSION_TABLE).fetchone()
+            if row:
+                version = row[0]
+            if version == schema.SCHEMA_VERSION:
+                return True
+            if version != None and version != schema.SCHEMA_VERSION:
+                return False
+            cursor.execute("INSERT INTO " + self.VERSION_TABLE + " Values (%s)", (schema.SCHEMA_VERSION,))
+            connection.commit()
+        return True
 
 
 

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+SCHEMA_VERSION: int = 0
+
 @dataclass
 class ZpoolStatusEvent:
     poolGuid: str

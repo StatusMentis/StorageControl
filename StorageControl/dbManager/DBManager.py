@@ -6,6 +6,10 @@ import dbManager.schema as schema
 class DBManager(ABC):
 
     @abstractmethod
+    def checkSchemaVersion(self):
+        pass
+
+    @abstractmethod
     def initializePools(self):
         pass
 
