@@ -69,6 +69,7 @@ class StatusReporter:
             tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
         if len(tempHist) == 0:
             return None
+        tempHist = sorted(tempHist, key = lambda t : t[1].timestamp())
         return json.dumps(tempHist, default=datetimeSerializer)
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
