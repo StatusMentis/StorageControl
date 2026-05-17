@@ -160,12 +160,15 @@ def statusConfirmModal():
         return Response(status=204)
     completionUrl = ""
     commandStatement = ""
+    confirmTitle = ""
     if reqType == "clearStatus":
+        confirmTitle = "Clear Corrected Errors"
         completionUrl = "/ClearStatus?poolId=" + poolId
-        commandStatement = "clear errors in " + pool.name
+        commandStatement = "clear errors in " + pool.name + ". Lifetime errors will still be tracked"
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/confirmModal.html",
                            poolId=poolId,
+                           confirmTitle=confirmTitle,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
@@ -325,24 +328,33 @@ def snapshotsConfirmModal():
         return Response(status=204)
     completionUrl = ""
     commandStatement = ""
+    confirmTitle = ""
+    warning = ""
     if reqType == "deleteSnap":
+        confirmTitle = "Delete Snapshot"
         completionUrl = "/DeleteSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "delete snapshot " + name
+        warning = "This action cannot be easily undone"
     elif reqType == "deleteClone":
+        confirmTitle = "Delete Clone"
         completionUrl = "/DeleteClone?name=" + name + "&poolId=" + poolId
         commandStatement = "delete clone " + name
+        warning = "This action cannot be easily undone"
     elif reqType == "createSnap":
+        confirmTitle = "Create Snapshot"
         completionUrl = "/CreateSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
+        confirmTitle = "Clone Snapshot"
         completionUrl = "/CloneSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "clone snapshot " + name
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/confirmModal.html",
                            poolId=poolId,
+                           confirmTitle=confirmTitle,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
-                           warningMsg="",
+                           warningMsg=warning,
                            swapTarget="#poolSnapshots",
                            theme=theme)
 
@@ -547,7 +559,8 @@ def cancelModal():
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("/templates/backupComponents/cancelConfirmModal.html",
                            commandStatement="cancel backup job in progress", swapTarget=swapTarget,
-                           completionURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId, theme=theme)
+                           completionURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId, 
+                           confirmTitle="Cancel Backup", theme=theme)
 
 @app.route("/BackupsConfirmModal", methods = ['POST'])
 def backupsConfirmModal():
@@ -570,19 +583,23 @@ def backupsConfirmModal():
         or (reqType == "downloadSnap" and len(fromSnap) == 0):
         return Response(status=204)
     
+    backupHost = backupHandler.getBackupHost(poolId, hostUuid)
+
     completionUrl = ""
     commandStatement = ""
     warningMsg = ""
     swapTarget = ""
     redType = ""
     if reqType == "sendSnap":
+        confirmTitle="Send Snapshot"
         completionUrl = "/SendHostSnapshot?poolId=" + poolId
-        commandStatement = "send snapshot " + snapshot
-        warningMsg = "For the duration of backup, the reporting host user will receive ZFS-delegated permissions for send, snapshot, and hold"
+        commandStatement = "send snapshot " + pool.name + "@" + snapshot + (" to ZFS pool at " if backupHost.type == "ZFS" else " to directory ") + backupHost.location
+        warningMsg = "For the duration of backup, the host user will receive ZFS-delegated permissions for send, snapshot, and hold"
         swapTarget="#poolBackups"
         redType = "htmx"
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/confirmModal.html",
+                           confirmTitle=confirmTitle,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            uuid=hostUuid,

@@ -1,20 +1,20 @@
 <div id="confirmModal" class="modal-dialog modal-dialog-centered">
   <div class="modal-content">
     <div class="modal-header">
-      <h5 class="modal-title">Confirmation Required</h5>
+      <h5 class="modal-title">{{confirmTitle}}</h5>
     </div>
     <div class="modal-body">
-      <p>
-          Please confirm you wish to {{commandStatement}}.
-      </p>
+      
+      Please confirm you wish to {{commandStatement}}.
+      <br>
 
       {% if warningMsg|length != 0 %}
-        <p class="text-fine-print">
+        <span class="text-fine-print">
             {{warningMsg}}
-        </p>
+        </span>
       {% endif %}
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer border-0">
       <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
         <button id="submit" type="button" class="btn btn-success" data-bs-dismiss="modal"
               hx-post="{{completionURL}}" hx-target="{{swapTarget}}" hx-swap="outerHTML" hx-vals="js:{poolId:'{{poolId}}', uuid: '{{uuid}}', snap: '{{snap}}', incremental: '{{incremental}}'}">Confirm</button>

@@ -80,7 +80,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.POOL_TABLE + " WHERE hostId = %s", (hostid,))
             for pool in pools:
-                cursor.execute("INSERT INTO " + self.POOL_TABLE + " VALUES (%s, %s, %s, %s, %s)", (pool.guid, pool.name, pool.mountpoint, pool.creationTime, pool.hostid))
+                cursor.execute("INSERT INTO " + self.POOL_TABLE + " VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (pool.guid, pool.name, pool.mountpoint, pool.creationTime, pool.hostid))
             connection.commit()
 
     def readPoolInfo(self) -> List[schema.ZFSPool]:
@@ -141,10 +141,10 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             for vdev in vdevs:
                 cursor.execute("DELETE FROM " + self.VIRTUAL_DEV_TABLE + " WHERE guid = %s", (vdev.guid,))
-                cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s)", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid, vdev.isDummy))
+                cursor.execute("INSERT INTO " + self.VIRTUAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (vdev.guid, vdev.name, vdev.type, vdev.ashift, vdev.isLog, vdev.poolGuid, vdev.isDummy))
             for dev in devs:
                 cursor.execute("DELETE FROM " + self.PHYSICAL_DEV_TABLE + " WHERE guid = %s", (dev.guid,))
-                cursor.execute("INSERT INTO " + self.PHYSICAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (dev.guid, dev.name, dev.path, dev.devName, dev.vdevGuid, dev.poolGuid))
+                cursor.execute("INSERT INTO " + self.PHYSICAL_DEV_TABLE + " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (dev.guid, dev.name, dev.path, dev.devName, dev.vdevGuid, dev.poolGuid))
             connection.commit()
 
     def readDeviceTables(self, poolGuid: str) -> Tuple[List[schema.ZFSVirtualDevice], List[schema.ZFSPhysicalDevice]]:
@@ -182,7 +182,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             for snap in snaps:
-                cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
+                cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
             connection.commit()
 
     def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
@@ -225,7 +225,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.CLONE_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             for clone in clones:
-                cursor.execute("INSERT INTO " + self.CLONE_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", (clone.guid, clone.name, clone.poolGuid, clone.origin, clone.mount, clone.creationTime, clone.refer, clone.used))
+                cursor.execute("INSERT INTO " + self.CLONE_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (clone.guid, clone.name, clone.poolGuid, clone.origin, clone.mount, clone.creationTime, clone.refer, clone.used))
             connection.commit()
 
     def readPoolClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
@@ -409,7 +409,7 @@ class PostgresDBManager(DBManager):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.BACKUP_HOST_TABLE + " WHERE hostUuid = %s", (host.uuid,))
-            cursor.execute("INSERT INTO " + self.BACKUP_HOST_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (host.uuid, host.poolGuid, host.type, host.location, host.lastAccess, host.latestSnapId, host.destUser, host.destPool, host.fileFormat, host.available, host.statusMsg))
+            cursor.execute("INSERT INTO " + self.BACKUP_HOST_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (host.uuid, host.poolGuid, host.type, host.location, host.lastAccess, host.latestSnapId, host.destUser, host.destPool, host.fileFormat, host.available, host.statusMsg))
             connection.commit()
 
     def removeBackupHostById(self, hostUuid: str):
@@ -538,7 +538,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             for dev in smartEntries:
                 cursor.execute("DELETE FROM " + self.SMART_TABLE + " WHERE devGuid = %s", (dev.devGuid,))
-                cursor.execute("INSERT INTO " + self.SMART_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (dev.devGuid, dev.model, dev.serial, dev.type, dev.capacity, dev.wwn, dev.eui, dev.inSmartDb, dev.smartSupport, dev.smartOK, dev.powerOnHours, dev.powerCycles, dev.dataRead, dev.dataWritten))
+                cursor.execute("INSERT INTO " + self.SMART_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (dev.devGuid, dev.model, dev.serial, dev.type, dev.capacity, dev.wwn, dev.eui, dev.inSmartDb, dev.smartSupport, dev.smartOK, dev.powerOnHours, dev.powerCycles, dev.dataRead, dev.dataWritten))
             connection.commit()
 
     def readSmartStatus(self) -> List[schema.SmartInfo]:
@@ -636,7 +636,7 @@ class PostgresDBManager(DBManager):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.HOST_ENDPOINT_TABLE + " WHERE hostId = %s", (host.hostId,))
-            cursor.execute("INSERT INTO " + self.HOST_ENDPOINT_TABLE + " VALUES (%s, %s, %s, %s, %s)", (host.hostId, host.endpoint, host.port, host.lastUpdate, host.serverHeartbeat))
+            cursor.execute("INSERT INTO " + self.HOST_ENDPOINT_TABLE + " VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (host.hostId, host.endpoint, host.port, host.lastUpdate, host.serverHeartbeat))
             connection.commit()
 
     def readEndpointHost(self, endpoint: str) -> schema.Host:
@@ -692,7 +692,7 @@ class PostgresDBManager(DBManager):
             for id in poolIds:
                 cursor.execute("DELETE FROM " + self.DATASETS_TABLE + " WHERE poolId = %s", (id,))
             for dset in datasets:
-                cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
+                cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
             connection.commit()
 
     def deletePoolDatasets(self, poolGuid: str):
@@ -719,7 +719,7 @@ class PostgresDBManager(DBManager):
             for id in poolIds:
                 cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = %s", (id,))
             for vol in volumes:
-                cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (%s, %s, %s, %s, %s, %s)", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
+                cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
             connection.commit()
 
     def deletePoolVolumes(self, poolGuid: str):

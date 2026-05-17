@@ -1,14 +1,12 @@
 <div id="confirmModal" class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Confirmation Required</h5>
+        <h5 class="modal-title">{{confirmTitle}}</h5>
       </div>
       <div class="modal-body">
-        <p>
-            Please confirm you are certain you wish to {{commandStatement}}.
-        </p>
+        Please confirm you wish to {{commandStatement}}.
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer border-0">
         <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
           <button id="confirmBtn" type="button" class="btn btn-success" data-bs-dismiss="modal"
                 hx-get="{{completionURL}}" hx-target="{{swapTarget}}" hx-swap="innerHTML">Confirm</button>
