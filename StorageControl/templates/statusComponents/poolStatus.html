@@ -68,7 +68,7 @@
                         <div class="d-flex align-items-center">
                             <div class="flex-fill" style="vertical-align:middle">R/W/C</div>
                             <button class="btn btn-sm btn-secondary" hx-target="#modalContainer"
-                            hx-post="/StatusSudoModal?type=clearStatus&poolId={{curPool.guid}}"
+                            hx-post="/StatusConfirmModal?type=clearStatus&poolId={{curPool.guid}}"
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clear</button>
                         </div>
                     </th>
@@ -136,7 +136,7 @@
     <div class="row">
         {% for dev, histJson in historyJsons.items() %}
             <div class="col-xxl-4 col-lg-6 col-sm-12" style="aspect-ratio: 2 / 1;">
-                <canvas id="faultHist-{{dev}}"></canvas>
+                <canvas id="faultHist-{{dev}}-{{timestamp}}"></canvas>
             </div>
 
             <script>
@@ -144,7 +144,7 @@
                     var histJson = "{{histJson}}";
                     histJson = histJson.replaceAll("&#34;", "\"");
                     let histData = Array.from(JSON.parse(histJson));
-                    let ctx = document.getElementById("faultHist-{{dev}}");
+                    let ctx = document.getElementById("faultHist-{{dev}}-{{timestamp}}");
 
                     var readErrHist = [];
                     var writeErrHist = [];

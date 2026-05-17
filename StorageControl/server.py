@@ -15,11 +15,11 @@ from reporters.contentsReporter import ContentsReporter
 from reporters.endpointReporter import EndpointReporter
 from reporters.structureReporter import StructureReporter
 from reporters.statusReporter import StatusReporter
-from rsaUtil import RSAUtil
 from backupManager import BackupManager
 from sysInterface import SysInterface
 from themes import Theme
 from zfsUtil import ZfsUtil
+import datetime
 
 app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
@@ -31,7 +31,6 @@ contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).tot
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
 backupHandler: BackupManager = BackupManager(BackupReporter(dbm, timedelta(seconds=10).total_seconds()), structReporter, BackupWriter(dbm))
 hostManager: HostManager = HostManager(EndpointReporter(dbm, timedelta(seconds=10).total_seconds()), BackupWriter(dbm), statReporter)
-passwordHandler: RSAUtil = RSAUtil()
 
 @app.before_request
 def update_status_first():
@@ -114,13 +113,15 @@ def poolStatus(toast=None, toastCause=None):
     poolStatuses = statReporter.getRecentStatusTree(poolId)
     historyJsons = statReporter.getHistoryJson(poolId)
     lifetimeErrors = statReporter.getLifetimeErrorMap(poolId)
+    timestamp = datetime.datetime.now().isoformat()
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolStatus.html",
                            curPool=pool, allPools=structReporter.getActivePools(),
                            historyJsons=historyJsons, faultTotals=lifetimeErrors,
                            poolStatuses=poolStatuses, toast=toast,
-                           toastCause=toastCause, theme=theme)
+                           toastCause=toastCause, theme=theme,
+                           timestamp=timestamp)
 
 @app.route("/UpdatedPoolStatus")
 def updatedStatus():
@@ -137,17 +138,14 @@ def clearStatus():
     if pool.hostid != hostManager.getMyHostId():
         hostUrl = hostManager.getHostUrl(pool.hostid)
         return hostManager.forwardRequestToHost(request, hostUrl)
-    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None:
-        return poolStatus("Failed to Clear Errors", "Invalid or stale encrypted password")
-    errStr = ZfsUtil.runClearStatus(pool.name, password)
+    errStr = ZfsUtil.runClearStatus(pool.name)
     toast = None if errStr == None else "Failed to Clear Errors"
     updateAndRefresh(False)
     return poolStatus(toast, errStr)
 
-@app.route("/StatusSudoModal", methods=['POST'])
-def statusSudoModal():
+@app.route("/StatusConfirmModal", methods=['POST'])
+def statusConfirmModal():
     request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -162,18 +160,19 @@ def statusSudoModal():
         return Response(status=204)
     completionUrl = ""
     commandStatement = ""
+    confirmTitle = ""
     if reqType == "clearStatus":
+        confirmTitle = "Clear Corrected Errors"
         completionUrl = "/ClearStatus?poolId=" + poolId
-        commandStatement = "clear errors in " + pool.name
+        commandStatement = "clear errors in " + pool.name + ". Lifetime errors will still be tracked"
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + SysInterface.getSubprocessUser() + "\"",
+    return render_template("templates/statusComponents/confirmModal.html",
                            poolId=poolId,
+                           confirmTitle=confirmTitle,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
-                           sudoSwapTarget="#poolStatus",
-                           pubKey=passwordHandler.getPublicKeyPEM(),
+                           swapTarget="#poolStatus",
                            theme=theme)
 
 
@@ -226,17 +225,14 @@ def createSnapshot():
         return hostManager.forwardRequestToHost(request, hostUrl)
 
     name = request.args.get("name", None)
-    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None:
-        return poolSnapshots("Failed Snapshot Creation", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshots("Failed Snapshot Creation", "Snapshot name " + name + " is invalid")  
     if structReporter.snapshotNameExists(name, poolId):
         return poolSnapshots("Failed Snapshot Creation", "Snapshot with name " + name + " already exists")
     
     # TODO: Run all ZfsUtils commands on host associated with pool
-    errMsg = ZfsUtil.runCreateSnapshot(name, password)
+    errMsg = ZfsUtil.runCreateSnapshot(name)
     if errMsg != None:
         return poolSnapshots("Failed Snapshot Creation", errMsg)
     updateAndRefresh(False)
@@ -254,17 +250,14 @@ def cloneSnapshot():
         return hostManager.forwardRequestToHost(request, hostUrl)
     
     name = request.args.get("name", None)
-    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None:
-        return poolSnapshots("Failed Snapshot Cloning", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshots("Failed Snapshot Cloning", "Snapshot name " + name + " is invalid")  
     if not structReporter.snapshotNameExists(name, poolId):
         return poolSnapshots("Failed Snapshot Cloning", "Snapshot with name " + name + " does not exist")
     
     cloneName = structReporter.generateCloneNameForSnap(name, poolId)
-    errMsg = ZfsUtil.runCloneSnapshot(name, cloneName, password)
+    errMsg = ZfsUtil.runCloneSnapshot(name, cloneName)
     if errMsg != None:
         return poolSnapshots("Failed Snapshot Cloning", errMsg)
     updateAndRefresh(False)
@@ -282,16 +275,13 @@ def deleteSnapshot():
         return hostManager.forwardRequestToHost(request, hostUrl)
     
     name = request.args.get("name", None)
-    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
 
-    if password == None:
-        return poolSnapshots("Failed Snapshot Deletion", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshots("Failed Snapshot Deletion", "Snapshot name " + name + " is invalid")  
     if not structReporter.snapshotNameExists(name, poolId):
         return poolSnapshots("Failed Snapshot Deletion", "Snapshot with name " + name + " does not exist")
     
-    errMsg = ZfsUtil.runDestroySnap(name, password)
+    errMsg = ZfsUtil.runDestroySnap(name)
     if errMsg != None:
         return poolSnapshots("Failed Snapshot Deletion", errMsg)
     updateAndRefresh(False)
@@ -309,16 +299,13 @@ def deleteClone():
         return hostManager.forwardRequestToHost(request, hostUrl)
     
     name = request.args.get("name", None)
-    password = passwordHandler.decrypt(request.form.get("cryptPass", b''))
     
-    if password == None:
-        return poolSnapshots("Failed Clone Deletion", "Invalid or stale encrypted password")
     if not ZfsUtil.isValidCloneName(name):
         return poolSnapshots("Failed Clone Deletion", "Clone name " + name + " is invalid")  
     if not structReporter.cloneNameExists(name, poolId):
         return poolSnapshots("Failed Clone Deletion", "Clone with name " + name + " does not exist")
     
-    errMsg = ZfsUtil.runDestroyClone(name, password)
+    errMsg = ZfsUtil.runDestroyClone(name)
     if errMsg != None:
         return poolSnapshots("Failed Clone Deletion", errMsg)
     updateAndRefresh(False)
@@ -326,8 +313,8 @@ def deleteClone():
 
 
 
-@app.route("/SnapshotsSudoModal")
-def snapshotsSudoModal():
+@app.route("/SnapshotsConfirmModal")
+def snapshotsConfirmModal():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
@@ -341,27 +328,34 @@ def snapshotsSudoModal():
         return Response(status=204)
     completionUrl = ""
     commandStatement = ""
+    confirmTitle = ""
+    warning = ""
     if reqType == "deleteSnap":
+        confirmTitle = "Delete Snapshot"
         completionUrl = "/DeleteSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "delete snapshot " + name
+        warning = "This action cannot be easily undone"
     elif reqType == "deleteClone":
+        confirmTitle = "Delete Clone"
         completionUrl = "/DeleteClone?name=" + name + "&poolId=" + poolId
         commandStatement = "delete clone " + name
+        warning = "This action cannot be easily undone"
     elif reqType == "createSnap":
+        confirmTitle = "Create Snapshot"
         completionUrl = "/CreateSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "create snapshot " + name
     elif reqType == "cloneSnap":
+        confirmTitle = "Clone Snapshot"
         completionUrl = "/CloneSnapshot?name=" + name + "&poolId=" + poolId
         commandStatement = "clone snapshot " + name
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + SysInterface.getSubprocessUser() + "\"",
+    return render_template("templates/statusComponents/confirmModal.html",
                            poolId=poolId,
+                           confirmTitle=confirmTitle,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
-                           warningMsg="",
-                           sudoSwapTarget="#poolSnapshots",
-                           pubKey=passwordHandler.getPublicKeyPEM(),
+                           warningMsg=warning,
+                           swapTarget="#poolSnapshots",
                            theme=theme)
 
 
@@ -501,15 +495,11 @@ def sendHostSnapshot():
     hostUuid = request.form.get("uuid", "")
     snapshot = request.form.get("snap", "")
     incremental = request.form.get("incremental", None) == 'true'
-    cryptPass = request.form.get("cryptPass", b'')
-    password = passwordHandler.decrypt(cryptPass)
     
-    if password == None:
-        return poolBackups("Failed Sending Snapshot", "Invalid or stale encrypted password")
     if len(hostUuid) == 0 or len(snapshot) == 0 or incremental == None:
         return poolBackups("Failed Sending Snapshot", "Failed to read host, snapshot, or incremental checkbox")
     
-    errMsg = backupHandler.sendSnapToHost(poolId, hostUuid, snapshot, incremental, password)
+    errMsg = backupHandler.sendSnapToHost(poolId, hostUuid, snapshot, incremental)
     if errMsg != None:
         return poolBackups("Failed Sending Snapshot", errMsg)
     updateAndRefresh(False)
@@ -567,12 +557,13 @@ def cancelModal():
     poolId = request.args.get("poolId", "")
     swapTarget = "#backupProgressIndicator-" + hostUuid
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("/templates/statusComponents/confirmationModal.html",
-                           confirmAction="cancel backup job in progress", confirmSwapTarget=swapTarget,
-                           confirmURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId, theme=theme)
+    return render_template("/templates/backupComponents/cancelConfirmModal.html",
+                           commandStatement="cancel backup job in progress", swapTarget=swapTarget,
+                           completionURL="/CancelBackupJob?uuid=" + hostUuid + "&poolId=" + poolId, 
+                           confirmTitle="Cancel Backup", theme=theme)
 
-@app.route("/BackupsSudoModal", methods = ['POST'])
-def backupsSudoModal():
+@app.route("/BackupsConfirmModal", methods = ['POST'])
+def backupsConfirmModal():
     request.get_data()
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -592,20 +583,23 @@ def backupsSudoModal():
         or (reqType == "downloadSnap" and len(fromSnap) == 0):
         return Response(status=204)
     
+    backupHost = backupHandler.getBackupHost(poolId, hostUuid)
+
     completionUrl = ""
     commandStatement = ""
     warningMsg = ""
     swapTarget = ""
     redType = ""
     if reqType == "sendSnap":
+        confirmTitle="Send Snapshot"
         completionUrl = "/SendHostSnapshot?poolId=" + poolId
-        commandStatement = "send snapshot " + snapshot
-        warningMsg = "For the duration of backup, the sudo user will receive ZFS-delegated permissions for send, snapshot, and hold"
+        commandStatement = "send snapshot " + pool.name + "@" + snapshot + (" to ZFS pool at " if backupHost.type == "ZFS" else " to directory ") + backupHost.location
+        warningMsg = "For the duration of backup, the host user will receive ZFS-delegated permissions for send, snapshot, and hold"
         swapTarget="#poolBackups"
         redType = "htmx"
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/sudoModal.html",
-                           user="\"" + SysInterface.getSubprocessUser() + "\"",
+    return render_template("templates/statusComponents/confirmModal.html",
+                           confirmTitle=confirmTitle,
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            uuid=hostUuid,
@@ -614,9 +608,8 @@ def backupsSudoModal():
                            poolId=poolId,
                            fromSnap=fromSnap,
                            warningMsg=warningMsg,
-                           sudoSwapTarget=swapTarget,
+                           swapTarget=swapTarget,
                            type=redType,
-                           pubKey=passwordHandler.getPublicKeyPEM(),
                            theme=theme)
 
 

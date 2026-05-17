@@ -11,57 +11,57 @@ class ZfsUtil:
     def updateLocalStorageStatus(runDU: bool):
         updateStatus.run(runDU)
 
-    def runClearStatus(pool: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zpool'), 'clear', pool],
+    def runClearStatus(pool: str) -> str:
+        proc = subprocess.Popen([SysInterface.getCommandLoc('zpool'), 'clear', pool],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
+        _, stderr = proc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
+        if len(stderr) > 0:
+            return stderr
         return None
     
-    def runDestroySnap(name: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name],
+    def runDestroySnap(name: str) -> str:
+        proc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'destroy', name],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
+        _, stderr = proc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
+        if len(stderr) > 0:
+            return stderr
         return None
 
-    def runDestroyClone(name: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'unmount', '-f', name],
+    def runDestroyClone(name: str) -> str:
+        unmountProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'unmount', '-f', name],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
+        _, stderr = unmountProc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'destroy', name], stdin=subprocess.PIPE,
+        if len(stderr) > 0:
+            return stderr
+        destroyProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'destroy', name], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
+        _, stderr = destroyProc.communicate()
         stderr = stderr.decode()
         if "cannot unmount" in stderr:
             return "Cannot unmount, dataset is busy"
         return None
 
-    def runCreateSnapshot(name: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'snapshot', name], stdin=subprocess.PIPE,
+    def runCreateSnapshot(name: str) -> str:
+        proc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'snapshot', name], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
+        _, stderr = proc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
+        if len(stderr) > 0:
+            return stderr
         return None
 
-    def runCloneSnapshot(snapName: str, cloneName: str, password: str) -> str:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('zfs'), 'clone', snapName, cloneName],
+    def runCloneSnapshot(snapName: str, cloneName: str) -> str:
+        proc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'clone', snapName, cloneName],
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(password.encode())
+        _, stderr = proc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password"
         if "dataset already exists" in stderr:
             return "Clone named " + cloneName + " already exists"
+        if len(stderr) > 0:
+            return stderr
         return None
     
     def isValidSnapshotName(name: str) -> bool:

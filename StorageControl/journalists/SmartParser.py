@@ -115,6 +115,9 @@ class SmartParser:
             tempInfo = schema.DriveTempEvent(devGuid, temperature, datetime.now().timestamp())
             self.temps.append(tempInfo)
 
+        if "device" not in info.keys() or "protocol" not in info["device"].keys():
+            # Device may be removed/degraded
+            return
         if info["device"]["protocol"].upper() == "ATA":
             return self.extractAtaInfo(info, devGuid)
         else:
@@ -126,7 +129,7 @@ class SmartParser:
         self.indexToPool = {}
         for pool, devPathMap in poolDevPaths.items():
             for devGuid in devPathMap.keys():
-                smrtCtl = subprocess.Popen([SysInterface.getCommandLoc('sudo'), '-kS', SysInterface.getCommandLoc('smartctl'), '-x', '--json', devPathMap[devGuid]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                smrtCtl = subprocess.Popen([SysInterface.getCommandLoc('smartctl'), '-x', '--json', devPathMap[devGuid]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 procComm = smrtCtl.communicate()
                 outputLines = procComm[0].decode().split('\n')
                 self.extractInfo(json.loads('\n'.join(outputLines)), devGuid)

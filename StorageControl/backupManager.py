@@ -10,6 +10,7 @@ from backupDaemon import BackupDaemon
 from configManager import ConfigManager
 from dbManager import schema
 from journalists.BackupWriter import BackupWriter
+from journalists.Util import DATA_UNITS
 from reporters.backupReporter import BackupReporter
 from reporters.structureReporter import StructureReporter
 from sysInterface import SysInterface
@@ -93,7 +94,7 @@ class BackupManager:
             return "FAIL", "Done", msg
         return "RUNNING", str(job.percentComplete), ""
 
-    def sendSnapToHost(self, poolGuid: str, hostUuid: str, snapName: str, incremental: bool, password: str) -> str:
+    def sendSnapToHost(self, poolGuid: str, hostUuid: str, snapName: str, incremental: bool) -> str:
         targetHost: schema.BackupHost = self.backupReporter.getHostById(poolGuid, hostUuid)
         if targetHost == None:
             return "Host does not exist"
@@ -107,17 +108,18 @@ class BackupManager:
         incrementalFromSnapId = "" if not incremental else latestSnap.guid
         jobUuid = str(uuid.uuid4())
         poolName = self.structReporter.getPool(targetHost.poolGuid).name
-        size = BackupDaemon.getSendSize(poolName, incrementalFromSnapName, snapName)
+        sizeStr = BackupDaemon.getSendSize(poolName, incrementalFromSnapName, snapName)
+        size = int(sizeStr) if sizeStr[-1].isdigit() else int(float(sizeStr[:-1]) * DATA_UNITS[sizeStr[-1]])
         curTimestamp = datetime.now().timestamp()
 
         self.backupWriter.createBackupProcess(schema.BackupProcess(jobUuid, hostUuid, targetHost.poolGuid, "", incrementalFromSnapId, toSnapId, size, 0, curTimestamp, curTimestamp, 0, ""))
 
         if targetHost.type == "ZFS":
             subprocess.Popen(['StorageControlBackup', jobUuid, poolName, snapName, incrementalFromSnapName,
-                              password, targetHost.type, targetHost.location, targetHost.destUser, targetHost.destPool])
+                              targetHost.type, targetHost.location, targetHost.destUser, targetHost.destPool])
         elif targetHost.type == "Directory":
             subprocess.Popen(['StorageControlBackup', jobUuid, poolName, snapName, incrementalFromSnapName,
-                              password, targetHost.type, targetHost.location, targetHost.fileFormat])
+                              targetHost.type, targetHost.location, targetHost.fileFormat])
             
     def invalidateCache(self):
         self.structReporter.invalidateCache()
