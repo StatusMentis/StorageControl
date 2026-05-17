@@ -71,7 +71,7 @@ class SysInterface:
         return True
     
     def loadSystemBinds() -> bool:
-        commands = ['zfs', 'zpool', 'zdb', 'ssh', 'gzip', 'sudo', 'id', 'du', 'diff', 'cp', 'smartctl']
+        commands = ['zfs', 'zpool', 'zdb', 'ssh', 'gzip', 'id', 'du', 'diff', 'cp', 'smartctl']
         for command in commands:
             loc = shutil.which(command)
             if loc is None:

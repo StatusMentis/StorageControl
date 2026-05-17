@@ -57,7 +57,6 @@ First, you'll need the non-python system dependencies listed below, most of whic
 - zfsutils-linux (>=2.1.0)
 - gzip
 - openssh-client
-- sudo
 - diffutils
 - smartmontools
 

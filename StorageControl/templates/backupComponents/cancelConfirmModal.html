@@ -1,17 +1,17 @@
-<div id="sudoModal" class="modal-dialog modal-dialog-centered">
+<div id="confirmModal" class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title">Confirmation Required</h5>
       </div>
       <div class="modal-body">
         <p>
-            Please confirm you are certain you wish to {{confirmAction}}.
+            Please confirm you are certain you wish to {{commandStatement}}.
         </p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
           <button id="confirmBtn" type="button" class="btn btn-success" data-bs-dismiss="modal"
-                hx-get="{{confirmURL}}" hx-target="{{confirmSwapTarget}}" hx-swap="innerHTML">Confirm</button>
+                hx-get="{{completionURL}}" hx-target="{{swapTarget}}" hx-swap="innerHTML">Confirm</button>
       </div>
     </div>
   </div>

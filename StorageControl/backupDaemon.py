@@ -22,7 +22,6 @@ class BackupDaemon:
     pool: str
     snapName: str
     incrementalFromSnapName: str
-    password: str
     uuid: str
     expectedSizeStr: str
     expectedSize: int
@@ -30,12 +29,11 @@ class BackupDaemon:
     recvProc: subprocess.Popen
     canceled: bool = False
 
-    def __init__(self, workspace, uuid, pool, snapName, incrementalFromSnapName, password, expectedSizeStr):
+    def __init__(self, workspace, uuid, pool, snapName, incrementalFromSnapName, expectedSizeStr):
         self.workspace = workspace
         self.pool = pool
         self.snapName = snapName
         self.incrementalFromSnapName = incrementalFromSnapName
-        self.password = password
         self.uuid = uuid
         self.expectedSizeStr = expectedSizeStr
         self.expectedSize = int(float(expectedSizeStr[:-1]) * Util.DATA_UNITS[expectedSizeStr[-1]])
@@ -121,12 +119,12 @@ class BackupDaemon:
         if sshTest.returncode != 0:
             return "SSH not configured on server, or password-less authentication has not been enabled", None, None
 
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "allow", SysInterface.getSubprocessUser(),
+        allowProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), "allow", SysInterface.getSubprocessUser(),
                                      "send,snapshot,hold", self.pool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(self.password.encode())
+        _, stderr = allowProc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password", None, None
+        if len(stderr) > 0:
+            return stderr, None, None
         
         sendCmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', self.pool + '@' + self.snapName] if len(self.incrementalFromSnapName) == 0 else \
                 [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', '-i', self.pool + '@' + self.incrementalFromSnapName, self.pool + '@' + self.snapName]
@@ -134,9 +132,9 @@ class BackupDaemon:
         sshProc = subprocess.Popen([SysInterface.getCommandLoc('ssh'), remoteUser + '@' + remoteHost, 'zfs', 'recv', '-F', remotePool],
                                 stdin=sendProc.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         # Disallowing seems fine after the send process is started. Keep an eye on this though
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "unallow", SysInterface.getSubprocessUser(),
+        unallowProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), "unallow", SysInterface.getSubprocessUser(),
                                      "send,snapshot,hold", self.pool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(self.password.encode())
+        _, stderr = unallowProc.communicate()
         return None, sendProc, sshProc
 
     def sendSnapToLocalDir(self, directory: str, fileFormat: str) -> tuple[str, subprocess.Popen, subprocess.Popen]:
@@ -150,12 +148,12 @@ class BackupDaemon:
         if Path(backupFilename).exists():
             return "Backup file already exists", None, None
 
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "allow", SysInterface.getSubprocessUser(),
+        allowProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), "allow", SysInterface.getSubprocessUser(),
                                      "send,snapshot,hold", self.pool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(self.password.encode())
+        _, stderr = allowProc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password", None, None
+        if len(stderr) > 0:
+            return stderr, None, None
 
         sendCmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', self.pool + '@' + self.snapName] if len(self.incrementalFromSnapName) == 0 else \
                 [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', '-i', self.pool + '@' + self.incrementalFromSnapName, self.pool + '@' + self.snapName]
@@ -168,30 +166,30 @@ class BackupDaemon:
                 recvProc = subprocess.Popen(SysInterface.getCommandLoc('gzip'), stdin=sendProc.stdout, stdout=f, stderr=subprocess.PIPE)
 
         # Disallowing seems fine after the send process is started. Keep an eye on this though
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "unallow", SysInterface.getSubprocessUser(),
+        unallowProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), "unallow", SysInterface.getSubprocessUser(),
                                      "send,snapshot,hold", self.pool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(self.password.encode())
+        _, stderr = unallowProc.communicate()
         return None, sendProc, recvProc
 
     '''
         Previously used for downloading snapshots. Currently deprecated
     '''
     def sendSnapToStream(self) -> subprocess.Popen:
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "allow", SysInterface.getSubprocessUser(),
+        allowProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), "allow", SysInterface.getSubprocessUser(),
                                      "send,snapshot,hold", self.pool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(self.password.encode())
+        _, stderr = allowProc.communicate()
         stderr = stderr.decode()
-        if "incorrect" in stderr or "no password" in stderr:
-            return "Wrong sudo password", None, None
+        if len(stderr) > 0:
+            return stderr, None, None
         
         sendCmd = [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', self.pool + '@' + self.snapName] if len(self.incrementalFromSnapName) == 0 else \
                 [SysInterface.getCommandLoc('zfs'), 'send', '-Pv', '-i', self.incrementalFromSnapName, self.pool + '@' + self.snapName]
         sendProc = subprocess.Popen(sendCmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         compressProc = subprocess.Popen([SysInterface.getCommandLoc('gzip')], stdin=sendProc.stdout, stdout=subprocess.PIPE)
         
-        sudoProc = subprocess.Popen([SysInterface.getCommandLoc('sudo'), "-kS", SysInterface.getCommandLoc('zfs'), "unallow", SysInterface.getSubprocessUser(),
+        unallowProc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), "unallow", SysInterface.getSubprocessUser(),
                                      "send,snapshot,hold", self.pool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        _, stderr = sudoProc.communicate(self.password.encode())
+        _, stderr = unallowProc.communicate()
         return compressProc
     
     def cleanupAbort(self):
@@ -215,7 +213,6 @@ def main():
     arg_parser.add_argument('dataset', help="The dataset to backup within, typically the root pool")
     arg_parser.add_argument('snapshot', help="The name of the snapshot to backup")
     arg_parser.add_argument('incrementFrom', help="The snapshot to increment from, which should exist at the target. If non-incremental, give empty quotes: ''")
-    arg_parser.add_argument('password', help="The sudoers password needed for temporary delegated send/recv permissions")
     subparsers = arg_parser.add_subparsers(required=True, dest='backupType', help="The type of destination to backup to. 'ZFS' requires remoteHost, " + \
                                            "remoteUser, and remotePool arguments. 'Directory' requires directoryPath and fileFormat")
 
@@ -233,7 +230,7 @@ def main():
 
     estimated_size_str = BackupDaemon.getSendSize(options.dataset, options.incrementFrom, options.snapshot)
     workspace = SysInterface.getBackupDaemonWorkspace(ConfigManager.getWorkspace())
-    job = BackupDaemon(workspace, options.id, options.dataset, options.snapshot, options.incrementFrom, options.password, estimated_size_str)
+    job = BackupDaemon(workspace, options.id, options.dataset, options.snapshot, options.incrementFrom, estimated_size_str)
     def cancelHandler(_signum, _frame):
         job.cleanupAbort()
     with daemon.DaemonContext(

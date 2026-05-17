@@ -75,7 +75,7 @@
                     <td><div class="d-flex justify-content-center">
                         <button class="btn btn-success inline-block"
                         hx-include="closest tr"
-                        hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?type=createSnap&poolId={{curPool.guid}}"
+                        hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?type=createSnap&poolId={{curPool.guid}}"
                         hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Create</button></div></td>
                 </tr>
                 {% for snap in snapshots %}
@@ -91,11 +91,11 @@
                         <td>{{toSizeString(snap.refer)}}</td>
                         <td>
                             <button class="btn btn-secondary inline-block"
-                            hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=cloneSnap&poolId={{curPool.guid}}"
+                            hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=cloneSnap&poolId={{curPool.guid}}"
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clone</button>
                             {% if snapsDeletable[snap.guid] %}
                                 <button class="btn btn-danger inline-block"
-                                hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=deleteSnap&poolId={{curPool.guid}}"
+                                hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=deleteSnap&poolId={{curPool.guid}}"
                                 hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button>
                             {% else %}
                                 <span data-toggle="tooltip" data-placement="top" title="Clone exists of this snapshot" id="{{snap.name}}-delbtn">
@@ -135,7 +135,7 @@
                         <td>{{toSizeString(clone.refer)}}</td>
                         {% if clonesDeletable[clone.guid] %}
                             <td><button class="btn btn-danger"
-                                hx-target="#modalContainer" hx-get="/SnapshotsSudoModal?name={{curPool.name}}/{{clone.name}}&type=deleteClone&poolId={{curPool.guid}}"
+                                hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}/{{clone.name}}&type=deleteClone&poolId={{curPool.guid}}"
                                 hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
                         {% else %}
                             <td><span data-toggle="tooltip" data-placement="top" title="Snapshot exists of this clone" id="{{clone.name}}-delbtn">

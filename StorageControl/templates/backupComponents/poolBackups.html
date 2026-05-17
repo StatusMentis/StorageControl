@@ -241,7 +241,7 @@
                     </div>
                     <div>
                         <button class="btn btn-secondary" type="button" hx-target="#modalContainer"
-                            hx-post="/BackupsSudoModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
+                            hx-post="/BackupsConfirmModal?uuid={{backupHost.uuid}}&type=sendSnap&poolId={{curPool.guid}}"
                             hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer"
                             hx-vals="js:{incremental: document.getElementById(&quot;incrementalCheck-{{backupHost.uuid}}&quot;).checked,
                                         snap: document.getElementById(&quot;newerSnaps-full-{{backupHost.uuid}}&quot;).value}">

@@ -6,6 +6,6 @@ Maintainer: Z G <zg@statusmentis.org>
 
 Package: storagecontrol
 Architecture: all
-Depends: ${python3:Depends}, ${misc:Depends}, zfsutils-linux (>=2.1.0), gzip, openssh-client, sudo, gunicorn, python3-flask, python3-gunicorn, python3-pycryptodome, python3-dateutil, python3-daemon, python3-psycopg, diffutils, smartmontools
+Depends: ${python3:Depends}, ${misc:Depends}, zfsutils-linux (>=2.1.0), gzip, openssh-client, gunicorn, python3-flask, python3-gunicorn, python3-dateutil, python3-daemon, python3-psycopg, diffutils, smartmontools
 Description: Storage Management Control Server
   A web server for management of storage pools over LAN in the browser
