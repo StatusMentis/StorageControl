@@ -126,6 +126,7 @@ def register():
             return redirect('/register')
         ConfigManager.rotateCreationKeys()
         flash('Successfully created user ' + username + ". Please log in now")
+        userManager.invalidateCache()
         return redirect('/login')
     
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
