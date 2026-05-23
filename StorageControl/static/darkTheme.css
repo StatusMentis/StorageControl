@@ -183,7 +183,8 @@ table {
     margin-bottom: 1.5em;
 }
 
-.save-settings-btn {
+.save-settings-btn,
+.signin-signup-btn {
     width: 100%;
 }
 

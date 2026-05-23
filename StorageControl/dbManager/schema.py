@@ -199,3 +199,10 @@ class Volume:
     parentId: str
     size: float
     creationTime: float
+
+@dataclass
+class User:
+    uuid: str
+    name: str
+    passHash: str
+    permissionLevel: int

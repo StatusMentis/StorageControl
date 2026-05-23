@@ -1,0 +1,42 @@
+{% extends "templates/PageTemplate.html" %}
+{% block page %}
+<div class="row gap-2">
+     <div class="col-sm-1 col-md-2 col-lg-3 col-xl-4"></div>
+    <div class="col-xs-12 col-sm-10 col-md-8 col-lg-6 col-xl-4">
+        <div class="text-container pb-2">
+            <div class="container-fluid mt-2 mb-2 pb-2">
+
+                <h2 class="text-subheader">Sign In</h2>
+                <form action="/login" method="post">
+
+                <label class="text-label mt-2" for="login-username">Username</label>
+                <input type="text" id="login-username" name="login-username" class="form-control text-input settings-input"
+                    autocomplete="off">
+
+                <label class="text-label mt-2" for="login-password">Password</label>
+                <input type="password" id="login-password" name="login-password" class="form-control text-input settings-input"
+                    autocomplete="off">
+
+                <input class="btn btn-primary signin-signup-btn mt-3 mb-2" type="submit" value="Login">
+                </form>
+
+                <div class="d-flex justify-content-end">
+                    <a href="/register" class="mt-2 text-highlight">Need to create an account?</a>
+                </div>
+
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <ul class=flashes>
+                    {% for category, message in messages %}
+                    <li class="{{ category }}">{{ message }}</li>
+                    {% endfor %}
+                    </ul>
+                {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+     </div>
+     <div class="col-sm-1 col-md-2 col-lg-3 col-xl-4"></div>
+</div>
+{% endblock page %}

@@ -8,6 +8,16 @@
                 <div class="settings-container">
                     <h1 class="settings-header text-header">Settings</h1>
 
+                    <div id="modalContainer"
+                            class="modal modal-blur"
+                            style="display: none"
+                            aria-hidden="false"
+                            tabindex="-1">
+                        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+                            <div class="modal-content"></div>
+                        </div>
+                    </div>
+
                     <hr>
                     <div class="setting-group">
                         <h2 class="text-subheader">Notifications</h2>
@@ -96,6 +106,34 @@
                                 value="{{configState.purgeAfterDays}}">
                         </div>
                     </div>
+
+                    {% if isAdmin %}
+                    <div class="setting-group">
+                        <h2 class="text-subheader">Account Creation</h2>
+                        <div class="setting-subgroup container-fluid">
+                            <div class="row">
+                                <div class="col-sm-6">
+                                    <button class="btn btn-sm btn-secondary save-settings-btn" hx-target="#modalContainer"
+                                    hx-get="/AcctKeyModal"
+                                    hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">View Account Creation Key</button>
+                                </div>
+                                <div class="col-sm-6">
+                                    <button class="btn btn-sm btn-warning save-settings-btn" hx-target="#modalContainer"
+                                    hx-get="/AdminKeyModal"
+                                    hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">View Admin Creation Key</button>
+                                </div>
+                            </div>
+
+                            <div class="row mt-2">
+                                <div class="col-12">
+                                    <button class="btn btn-sm btn-secondary ms-auto save-settings-btn" hx-target="#modalContainer"
+                                    hx-get="/RotateAcctKey"
+                                    hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Rotate All Creation Keys</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
 
                     <button id="save-settings-btn" class="btn btn-primary save-settings-btn" disabled>Save
                         Settings</button>

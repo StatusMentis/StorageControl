@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="htmx-config" content='{"historyCacheSize": 0}'>
 
     <title>StorageControl</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -21,20 +22,20 @@
 <body>
     <nav class="navbar navbar-expand-md navbar-dark">
         <div class="container-fluid">
-
+            <a class="navbar-brand my-auto" href="/Usage">
+                <img src="/static/logoDarkTheme.png" width="40" height="40" class="d-inline-block">
+                &nbsp;StorageControl
+            </a>
+            {% if not current_user.is_anonymous %}
+            <p class="nav-separator d-none d-md-block">|&nbsp;</p>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                 data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
                 aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
-            <a class="navbar-brand my-auto" href="/Usage">
-                <img src="/static/logoDarkTheme.png" width="40" height="40" class="d-inline-block">
-                &nbsp;StorageControl
-            </a>
-            <p class="nav-separator d-none d-md-block">|&nbsp;</p>
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
-                <ul class="navbar-nav">
+                <ul class="navbar-nav me-auto my-auto">
                     <li class="nav-item">
                         {% if page == "Usage" %}
                         <a class="nav-link active" aria-current="page" href="/Usage?poolId={{poolId}}">Usage</a>
@@ -78,8 +79,12 @@
                         {% endif %}
                     </li>
                 </ul>
+                <div class="d-flex">
+                    <a href="/logout" class="my-auto me-2"><img src="/static/logoutIcon.svg" alt="Logout" width="35" height="35"></a>
+                    <a href="/Settings" class="my-auto me-2"><img src="/static/settingsGear.svg" alt="Settings" width="40" height="40"></a>
+                </div>
             </div>
-            <a href="/Settings" class="nav navbar-nav navbar-right"><img src="/static/settingsGear.svg" alt="Settings" width="40" height="40"></a>
+            {% endif %}
         </div>
     </nav>
 
