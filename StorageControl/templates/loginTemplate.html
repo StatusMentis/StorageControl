@@ -6,34 +6,38 @@
         <div class="text-container pb-2">
             <div class="container-fluid mt-2 mb-2 pb-2">
 
+                <div class="container mt-3">
+                {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-info" role="alert">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+                {% endwith %}
+                </div>
+
                 <h2 class="text-subheader">Sign In</h2>
+                {% if next_page is not none %}
+                <form action="/login?next={{next_page}}" method="post">
+                {% else %}
                 <form action="/login" method="post">
+                {% endif %}
 
                 <label class="text-label mt-2" for="login-username">Username</label>
                 <input type="text" id="login-username" name="login-username" class="form-control text-input settings-input"
-                    autocomplete="off">
+                    autocomplete="off" required>
 
                 <label class="text-label mt-2" for="login-password">Password</label>
                 <input type="password" id="login-password" name="login-password" class="form-control text-input settings-input"
-                    autocomplete="off">
+                    autocomplete="off" required>
 
-                <input class="btn btn-primary signin-signup-btn mt-3 mb-2" type="submit" value="Login">
+                <input class="btn btn-primary signin-signup-btn mt-3 mb-2" type="submit" value="Login" id="login-submit-btn">
                 </form>
 
                 <div class="d-flex justify-content-end">
                     <a href="/register" class="mt-2 text-highlight">Need to create an account?</a>
                 </div>
 
-
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    <ul class=flashes>
-                    {% for category, message in messages %}
-                    <li class="{{ category }}">{{ message }}</li>
-                    {% endfor %}
-                    </ul>
-                {% endif %}
-                {% endwith %}
             </div>
         </div>
      </div>

@@ -6,6 +6,16 @@
         <div class="text-container pb-2">
             <div class="container-fluid mt-2 mb-2 pb-2">
 
+                <div class="container mt-3">
+                {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-info" role="alert">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+                {% endwith %}
+                </div>
+
                 {% if require_acct_key %}
                 <h2 class="text-subheader">Create Account</h2>
                 {% else %}
@@ -16,18 +26,18 @@
 
                 <label class="text-label mt-2" for="signup-username">Username</label>
                 <input type="text" id="signup-username" name="signup-username" class="form-control text-input settings-input"
-                    autocomplete="off">
+                    autocomplete="off" required>
 
                 <label class="text-label mt-2" for="signup-password">Password</label>
                 <input type="password" id="signup-password" name="signup-password" class="form-control text-input settings-input"
-                    autocomplete="off">
+                    autocomplete="off" required>
 
                 <label class="text-label mt-2" for="signup-confirm-password">Confirm Password</label>
                 <input type="password" id="signup-confirm-password" name="signup-confirm-password" class="form-control text-input settings-input"
-                    autocomplete="off">
+                    autocomplete="off" required>
 
                 {% if require_acct_key %}
-                <label class="text-label mt-2" for="signup-confirm-password">Account Creation Passkey</label>
+                <label class="text-label mt-2" for="signup-key">Account Creation Key</label>
                 <input type="password" id="signup-key" name="signup-key" class="form-control text-input settings-input"
                     autocomplete="off">
                 {% endif %}
@@ -39,15 +49,39 @@
                     <a href="/login" class="text-highlight">Already have an account?</a>
                 </div>
 
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    <ul class=flashes>
-                    {% for category, message in messages %}
-                    <li class="{{ category }}">{{ message }}</li>
-                    {% endfor %}
-                    </ul>
-                {% endif %}
-                {% endwith %}
+                <script>
+                    document.getElementById('signup-confirm-password').addEventListener("input", (event) => {
+                        if (event.target.value != document.getElementById('signup-password').value) {
+                            event.target.setCustomValidity("Must match the given password");
+                        } else {
+                            event.target.setCustomValidity("");
+                        }
+                    });
+
+                    var signupKeyField = document.getElementById('signup-key');
+                    if (signupKeyField != null) {
+                        signupKeyField.addEventListener("input", (event) => {
+                            validateAccountCreationKey();
+                        });
+                    }
+
+                    function validateAccountCreationKey() {
+                        var signupKeyField = document.getElementById('signup-key');
+                        if (signupKeyField == null) {
+                            return;
+                        }
+                        if (signupKeyField.value.length < 1) {
+                            signupKeyField.setCustomValidity("Field is required. Key must be provided from existing administrator account");
+                        } else {
+                            signupKeyField.setCustomValidity("");
+                        }
+                    }
+                    
+                    document.addEventListener('DOMContentLoaded', () => {
+                        validateAccountCreationKey();
+                    });
+                </script>
+
             </div>
         </div>
      </div>

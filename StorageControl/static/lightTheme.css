@@ -73,10 +73,13 @@ nav {
     opacity: 1;
 }
 
-input:invalid {
-    outline: 2px solid red;
+input {
+  border: 2px solid black;
 }
 
+input:user-invalid {
+  border: 2px solid red;
+}
 .table-container {
     overflow-x: scroll;
 }

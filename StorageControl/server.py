@@ -2,6 +2,7 @@ from datetime import timedelta
 import os
 from pathlib import Path
 import secrets
+from urllib.parse import urlsplit
 
 from configManager import ConfigManager
 from userManager import UserManager
@@ -96,10 +97,14 @@ def login():
         if not login_user(user):
             flash('Login failed. Account may be suspended or logged in elsewhere')
             return redirect('/login')
-        return redirect('/Usage')
+        next_page = request.args.get('next')
+        if not next_page or urlsplit(next_page).netloc != '':
+            next_page = '/Usage'
+        return redirect(next_page)
 
+    next_page = request.args.get('next')
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template('templates/loginTemplate.html', title='Sign In', theme=theme)
+    return render_template('templates/loginTemplate.html', title='Sign In', next_page=next_page, theme=theme)
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -135,7 +140,7 @@ def register():
 @app.route('/logout')
 def logout():
     logout_user()
-    return redirect('/Usage')
+    return redirect('/login')
 
 
 @app.route("/Usage")
