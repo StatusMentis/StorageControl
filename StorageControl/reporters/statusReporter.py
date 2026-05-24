@@ -180,7 +180,7 @@ class StatusReporter:
                                 max(0, history[poolGuid][dev][i][1] - history[poolGuid][dev][i - 1][1]),
                                 max(0, history[poolGuid][dev][i][2] - history[poolGuid][dev][i - 1][2]),
                                 history[poolGuid][dev][i][3]))
-            if oldestAge.days > 10:
+            if oldestAge.days > 5:
                 # Bin by day
                 binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]
                 for hist in dev_hist:
@@ -194,7 +194,7 @@ class StatusReporter:
             else:
                 # Bin by hour
                 hours = math.ceil(float(oldestAge.total_seconds()) / 3600.0)
-                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(hours=(hours - i))] for i in range(hours + 1)]
+                binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(hours=(hours - i)) - datetime.timedelta(minutes=curTime.minute)] for i in range(hours + 1)]
                 for hist in dev_hist:
                     ageHours = math.floor(float((curTime - hist[3]).total_seconds()) / 3600.0)
                     r, w, c, t = binned_dev_hist[-ageHours]
