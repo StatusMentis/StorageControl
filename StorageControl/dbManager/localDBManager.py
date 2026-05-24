@@ -741,6 +741,7 @@ class LocalDBManager(DBManager):
         except sqlite3.IntegrityError as e:
             # Likely duplicate user. May need more checking?
             return False
+        return True
 
     def readUserByName(self, username: str) -> schema.User:
         user = None
