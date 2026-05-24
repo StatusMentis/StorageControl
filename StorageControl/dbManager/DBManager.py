@@ -312,3 +312,23 @@ class DBManager(ABC):
     @abstractmethod
     def deletePoolVolumes(self, poolGuid: str):
         pass
+
+    @abstractmethod
+    def initializeUsersTable(self):
+        pass
+
+    @abstractmethod
+    def writeUser(self, user: schema.User) -> bool:
+        pass
+
+    @abstractmethod
+    def readUserByName(self, username: str) -> schema.User:
+        pass
+
+    @abstractmethod
+    def readUserById(self, id: str) -> schema.User:
+        pass
+    
+    @abstractmethod
+    def readUserCount(self) -> int:
+        pass

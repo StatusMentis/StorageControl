@@ -25,6 +25,7 @@ class LocalDBManager(DBManager):
     HOST_ENDPOINT_TABLE: str = "HostEndpoints"
     DATASETS_TABLE: str = "Datasets"
     VOLUMES_TABLE: str = "Volumes"
+    USERS_TABLE: str = "Users"
 
     dbPath: str
 
@@ -48,6 +49,7 @@ class LocalDBManager(DBManager):
         self.initializeHostEndpointTable()
         self.initializeDatasetTable()
         self.initializeVolumesTable()
+        self.initializeUsersTable()
 
 
     def checkSchemaVersion(self) -> bool:
@@ -719,3 +721,49 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = ?", (poolGuid,))
             connection.commit()
+
+
+    # Users
+    
+    def initializeUsersTable(self):
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.USERS_TABLE + "(uuid TEXT PRIMARY KEY, name TEXT UNIQUE, passHash TEXT, permLevel INT)")
+            connection.commit()
+
+    def writeUser(self, user: schema.User) -> bool:
+        try:
+            with closing(sqlite3.connect(self.dbPath)) as connection:
+                with closing(connection.cursor()) as cursor:
+                    cursor = connection.cursor()
+                    cursor.execute("INSERT INTO " + self.USERS_TABLE + " VALUES (%s, %s, %s, %s)", (user.uuid, user.name, user.passHash, user.permissionLevel))
+                connection.commit()
+        except sqlite3.IntegrityError as e:
+            # Likely duplicate user. May need more checking?
+            return False
+        return True
+
+    def readUserByName(self, username: str) -> schema.User:
+        user = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.USERS_TABLE + " WHERE name = ?", (username,)).fetchone()
+                if res:
+                    user = schema.User(*res)
+        return user
+
+    def readUserById(self, id: str) -> schema.User:
+        user = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.USERS_TABLE + " WHERE uuid = ?", (id,)).fetchone()
+                if res:
+                    user = schema.User(*res)
+        return user
+    
+    def readUserCount(self) -> int:
+        count = 0
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                count = cursor.execute("SELECT COUNT(*) FROM table_name").fetchone()[0]
+        return count

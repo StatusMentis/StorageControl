@@ -1,10 +1,14 @@
 from datetime import timedelta
 import os
 from pathlib import Path
+import secrets
+from urllib.parse import urlsplit
 
 from configManager import ConfigManager
+from userManager import UserManager
 from dbManager.DBManager import DBManager
-from flask import Flask, Response, jsonify, render_template, request, redirect, send_from_directory
+from flask import Flask, Response, jsonify, render_template, request, redirect, send_from_directory, flash
+from flask_login import LoginManager, current_user, login_user, logout_user, login_required
 
 from exceptions import NoPoolsFoundError
 from hostManager import HostManager
@@ -25,12 +29,19 @@ app = Flask(__name__, static_folder="static", template_folder="templates/..")
 app.jinja_env.globals.update(zip=zip)
 app.jinja_env.globals.update(toTimeString=toTimeString)
 app.jinja_env.globals.update(toSizeString=toSizeString)
+
+app.config['SECRET_KEY'] = secrets.token_hex(32)
+login_manager = LoginManager(app)
+login_manager.login_view = 'login'
+
 dbm: DBManager = ConfigManager.getDBManager()
 structReporter: StructureReporter = StructureReporter(dbm, timedelta(seconds=10).total_seconds())
 contReporter: ContentsReporter = ContentsReporter(dbm, timedelta(seconds=10).total_seconds())
 statReporter: StatusReporter = StatusReporter(dbm, timedelta(seconds=10).total_seconds())
 backupHandler: BackupManager = BackupManager(BackupReporter(dbm, timedelta(seconds=10).total_seconds()), structReporter, BackupWriter(dbm))
 hostManager: HostManager = HostManager(EndpointReporter(dbm, timedelta(seconds=10).total_seconds()), BackupWriter(dbm), statReporter)
+userManager: UserManager = UserManager(dbm, timedelta(seconds=10).total_seconds())
+
 
 @app.before_request
 def update_status_first():
@@ -44,6 +55,7 @@ def updateAndRefresh(updateDU: bool, triggerAll=False):
     statReporter.invalidateCache()
     backupHandler.invalidateCache()
     ConfigManager.invalidateCache()
+    userManager.invalidateCache()
     if triggerAll:
         hostManager.updateOthers()
 
@@ -52,6 +64,7 @@ def home():
     return redirect("/Usage")
 
 @app.route("/Update", methods=['GET'])
+@login_required
 def update():
     updateAndRefresh(True)
     return Response(status=204)
@@ -62,8 +75,76 @@ def heartbeat():
 
 
 
+@login_manager.user_loader
+def load_user(id):
+    return userManager.getUserById(id)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if current_user.is_authenticated:
+        return redirect('/Usage')
+    
+    if request.method == "POST":
+        username = request.form.get("login-username")
+        password = request.form.get("login-password")
+        if len(username) == 0 or len(password) == 0:
+            flash('Invalid username or password')
+            return redirect('/login')
+        user = userManager.getUserByName(username)
+        if user is None or not user.check_password(password):
+            flash('Invalid username or password')
+            return redirect('/login')
+        if not login_user(user):
+            flash('Login failed. Account may be suspended or logged in elsewhere')
+            return redirect('/login')
+        next_page = request.args.get('next')
+        if not next_page or urlsplit(next_page).netloc != '':
+            next_page = '/Usage'
+        return redirect(next_page)
+
+    next_page = request.args.get('next')
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template('templates/loginTemplate.html', title='Sign In', next_page=next_page, theme=theme)
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if current_user.is_authenticated:
+        return redirect('/Usage')
+    
+    if request.method == "POST":
+        username = request.form.get("signup-username", "")
+        password = request.form.get("signup-password", "")
+        passConfirm = request.form.get("signup-confirm-password", "")
+        acctKey = request.form.get("signup-key", "")
+        if len(username) == 0 or len(password) == 0 or len(passConfirm) == 0 or password != passConfirm:
+            flash('Invalid username, password, or password confirmation')
+            return redirect('/register')
+        user = userManager.getUserByName(username)
+        if user is not None:
+            flash('Username taken')
+            return redirect('/register')
+        if userManager.getUserCount() > 0 and (acctKey != ConfigManager.getAcctCreationKey() and acctKey != ConfigManager.getAdminCreationKey()):
+            flash("Invalid account creation key")
+            return redirect('/register')
+        if userManager.createUser(username, password, 0 if userManager.getUserCount() == 0 or acctKey == ConfigManager.getAdminCreationKey() else 1) is None:
+            flash('Failed to create user')
+            return redirect('/register')
+        ConfigManager.rotateCreationKeys()
+        flash('Successfully created user ' + username + ". Please log in now")
+        userManager.invalidateCache()
+        return redirect('/login')
+    
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template('templates/registerTemplate.html', title='Sign Up', require_acct_key=(userManager.getUserCount() > 0), theme=theme)
+
+@app.route('/logout')
+def logout():
+    logout_user()
+    return redirect('/login')
+
 
 @app.route("/Usage")
+@login_required
 def usage():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -74,6 +155,7 @@ def usage():
     return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, theme=theme)
 
 @app.route("/PoolUsage")
+@login_required
 def poolUsage():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -86,6 +168,7 @@ def poolUsage():
                            allPools=structReporter.getActivePools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme, toast=None, toastCause=None)
 
 @app.route("/UpdatedPoolUsage")
+@login_required
 def updatedUsage():
     updateAndRefresh(True, True)
     return poolUsage()
@@ -94,6 +177,7 @@ def updatedUsage():
 
 
 @app.route("/Status")
+@login_required
 def status():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -104,6 +188,7 @@ def status():
     return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId, theme=theme)
 
 @app.route("/PoolStatus")
+@login_required
 def poolStatus(toast=None, toastCause=None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -124,11 +209,13 @@ def poolStatus(toast=None, toastCause=None):
                            timestamp=timestamp)
 
 @app.route("/UpdatedPoolStatus")
+@login_required
 def updatedStatus():
     updateAndRefresh(False, True)
     return poolStatus()
 
 @app.route("/ClearStatus", methods=['POST'])
+@login_required
 def clearStatus():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -145,6 +232,7 @@ def clearStatus():
     return poolStatus(toast, errStr)
 
 @app.route("/StatusConfirmModal", methods=['POST'])
+@login_required
 def statusConfirmModal():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -179,6 +267,7 @@ def statusConfirmModal():
 
 
 @app.route("/Snapshots")
+@login_required
 def snapshots():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -189,6 +278,7 @@ def snapshots():
     return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, theme=theme)
 
 @app.route("/PoolSnapshots")
+@login_required
 def poolSnapshots(toast: str = None, toastCause: str = None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -207,11 +297,13 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
                            toastCause=toastCause, toast=toast, theme=theme)
 
 @app.route("/UpdatedPoolSnapshots")
+@login_required
 def updatedSnapshots():
     updateAndRefresh(False, True)
     return poolSnapshots()
 
 @app.route("/CreateSnapshot", methods = ['POST'])
+@login_required
 def createSnapshot():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -239,6 +331,7 @@ def createSnapshot():
     return poolSnapshots()
 
 @app.route("/CloneSnapshot", methods = ['POST'])
+@login_required
 def cloneSnapshot():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -264,6 +357,7 @@ def cloneSnapshot():
     return poolSnapshots()
 
 @app.route("/DeleteSnapshot", methods = ['POST'])
+@login_required
 def deleteSnapshot():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -288,6 +382,7 @@ def deleteSnapshot():
     return poolSnapshots()
 
 @app.route("/DeleteClone", methods = ['POST'])
+@login_required
 def deleteClone():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -314,6 +409,7 @@ def deleteClone():
 
 
 @app.route("/SnapshotsConfirmModal")
+@login_required
 def snapshotsConfirmModal():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -360,6 +456,7 @@ def snapshotsConfirmModal():
 
 
 @app.route("/ServerFileSelector", methods = ['POST'])
+@login_required
 def fileSelector():
     request.get_data()
     poolId = request.form.get("poolId", "")
@@ -389,6 +486,7 @@ def fileSelector():
                     theme=theme)
 
 @app.route("/ServerCreateDir", methods = ["POST"])
+@login_required
 def createServerDir():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -409,6 +507,7 @@ def createServerDir():
 
 
 @app.route("/Backups")
+@login_required
 def backups():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -419,6 +518,7 @@ def backups():
     return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId, theme=theme)
 
 @app.route("/PoolBackups")
+@login_required
 def poolBackups(toast: str = None, toastCause: str = None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -438,11 +538,13 @@ def poolBackups(toast: str = None, toastCause: str = None):
                            toast=toast, toastCause=toastCause, theme=theme)
 
 @app.route("/UpdatedBackups")
+@login_required
 def updatedBackups():
     updateAndRefresh(False, True)
     return poolBackups()
 
 @app.route("/AddBackupHost", methods = ['POST'])
+@login_required
 def addBackupHost():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -474,6 +576,7 @@ def addBackupHost():
     return poolBackups()
 
 @app.route("/RemoveHost", methods = ['POST'])
+@login_required
 def removeBackup():
     hostUuid = request.form.get("uuid", "")
     if len(hostUuid) != 0:
@@ -482,6 +585,7 @@ def removeBackup():
     return poolBackups()
 
 @app.route("/SendHostSnapshot", methods = ['POST'])
+@login_required
 def sendHostSnapshot():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -506,6 +610,7 @@ def sendHostSnapshot():
     return poolBackups()
 
 @app.route("/PollBackupJob")
+@login_required
 def pollBackupJob():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -539,6 +644,7 @@ def pollBackupJob():
                            reflectToastCause=refToastCause)
 
 @app.route("/CancelBackupJob")
+@login_required
 def cancelBackupJob():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -552,6 +658,7 @@ def cancelBackupJob():
     return pollBackupJob()
 
 @app.route("/BackupCancelConfirmationModal")
+@login_required
 def cancelModal():
     hostUuid = request.args.get("uuid", "")
     poolId = request.args.get("poolId", "")
@@ -563,6 +670,7 @@ def cancelModal():
                            confirmTitle="Cancel Backup", theme=theme)
 
 @app.route("/BackupsConfirmModal", methods = ['POST'])
+@login_required
 def backupsConfirmModal():
     request.get_data()
     poolId = request.args.get("poolId", "")
@@ -617,6 +725,7 @@ def backupsConfirmModal():
 
 
 @app.route("/ChronoBrowser")
+@login_required
 def chronoBrowser():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -627,6 +736,7 @@ def chronoBrowser():
     return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId, theme=theme)
 
 @app.route("/PoolChronoBrowser")
+@login_required
 def poolChronoBrowser():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -637,11 +747,13 @@ def poolChronoBrowser():
                            allPools=structReporter.getActivePools(), toast=None, theme=theme)
 
 @app.route("/UpdatedChronoBrowser")
+@login_required
 def updatedChronoBrowser():
     updateAndRefresh(True, True)
     return poolChronoBrowser()
 
 @app.route("/SnapshotBrowser", methods = ["POST"])
+@login_required
 def snapshotBrowser():
     poolId = request.form.get("poolId", "")
     if len(poolId) == 0:
@@ -653,6 +765,7 @@ def snapshotBrowser():
                            snapshots=snapshots, theme=theme)
 
 @app.route('/ChronoFileBrowser', methods=['POST'])
+@login_required
 def chronoFileBrowser():
     request.get_data()
     poolId = request.form.get("poolId", "")
@@ -680,6 +793,7 @@ def chronoFileBrowser():
                            rightSnap=rightSnap, rSnapName=rSnapName, dirList=dirs.values(), fileList=files.values(), theme=theme)
 
 @app.route('/ChronoDiff', methods=['GET'])
+@login_required
 def chronoDiff():
     poolId = request.args.get("poolId", "")
     pool = structReporter.getPool(poolId)
@@ -702,6 +816,7 @@ def chronoDiff():
     return res
 
 @app.route('/ChronoCherryPick', methods=['POST'])
+@login_required
 def chronoCopy():
     request.get_data()
     poolId = request.form.get("poolId", "")
@@ -725,6 +840,7 @@ def chronoCopy():
                            toastCause=toastCause, theme=theme)
 
 @app.route('/ChronoDownload', methods=['GET'])
+@login_required
 def chronoDownload():
     poolId = request.args.get("poolId", "")
     pool = structReporter.getPool(poolId)
@@ -749,6 +865,7 @@ def chronoDownload():
 
 
 @app.route('/Drives', methods=['GET'])
+@login_required
 def drives():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -759,6 +876,7 @@ def drives():
     return render_template("templates/DrivesTemplate.html", page="Drives", poolId=poolId, theme=theme)
 
 @app.route('/PoolDrives', methods=['GET'])
+@login_required
 def poolDrives(toast: str = None, toastCause: str = None):
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -772,11 +890,13 @@ def poolDrives(toast: str = None, toastCause: str = None):
                            toast=toast, toastCause=toastCause, theme=theme)
 
 @app.route('/UpdatedPoolDrives', methods=['GET'])
+@login_required
 def updatedPoolDrives():
     updateAndRefresh(False, True)
     return poolDrives()
 
 @app.route('/DriveInfo', methods=['GET'])
+@login_required
 def driveInfo():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -789,6 +909,7 @@ def driveInfo():
 
 
 @app.route('/DeviceInfo', methods=['GET'])
+@login_required
 def deviceInfo():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
@@ -804,6 +925,7 @@ def deviceInfo():
                            drive=drive, tempJson=tempJson, theme=theme, toast=None)
 
 @app.route('/UpdatedDeviceInfo', methods=['GET'])
+@login_required
 def updatedDriveInfo():
     updateAndRefresh(False, True)
     return deviceInfo()
@@ -813,12 +935,46 @@ def updatedDriveInfo():
 
 
 @app.route('/Settings', methods=['GET'])
+@login_required
 def settingsMenu():
+    isAdmin = current_user.permission_level == 0
     globalConfig = ConfigManager.getGlobalConfigState()
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("/templates/SettingsTemplate.html", configState=globalConfig, theme=theme)
+    return render_template("/templates/SettingsTemplate.html", isAdmin=isAdmin, configState=globalConfig, theme=theme)
+
+@app.route('/AcctKeyModal', methods=['GET'])
+@login_required
+def accountCreationKeyModal():
+    isAdmin = current_user.permission_level == 0
+    if not isAdmin:
+        return Response(status=403)
+    key = ConfigManager.getAcctCreationKey()
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("/templates/InfoModal.html", modalTitle="Account Creation Key", copyable=True, modalInfo=key, theme=theme)
+
+@app.route('/AdminKeyModal', methods=['GET'])
+@login_required
+def adminCreationKeyModal():
+    isAdmin = current_user.permission_level == 0
+    if not isAdmin:
+        return Response(status=403)
+    key = ConfigManager.getAdminCreationKey()
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("/templates/InfoModal.html", modalTitle="Admin Account Creation Key", copyable=True, modalInfo=key, theme=theme)
+
+@app.route('/RotateAcctKey', methods=['GET'])
+@login_required
+def rotateAccountCreationKey():
+    isAdmin = current_user.permission_level == 0
+    if not isAdmin:
+        return Response(status=403)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    ConfigManager.rotateCreationKeys()
+    return render_template("/templates/InfoModal.html", modalTitle="Account Keys Rotated", copyable=False, 
+                           modalInfo="Account and admin creation keys were successfully rotated", theme=theme)
 
 @app.route('/SaveSettings', methods=['PUT'])
+@login_required
 def saveSettings():
     config = ConfigManager.getConfigFromJsonStr(request.data)
     ConfigManager.writeGlobalConfig(config)

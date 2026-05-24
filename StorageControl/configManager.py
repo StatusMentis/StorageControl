@@ -1,6 +1,7 @@
 from datetime import timedelta
 import json
 import logging
+import secrets
 from pathlib import Path
 from dbManager import schema
 from dbManager.DBManager import DBManager
@@ -22,6 +23,8 @@ class LocalConfig:
     pgHost = None
     pgPort = None
     pgName = None
+    accountCreationKey = secrets.token_hex(20)
+    adminCreationKey = secrets.token_hex(20)
     externalIP = None
 
 localConfig = LocalConfig()
@@ -86,6 +89,10 @@ class ConfigManager:
                         localConfig.externalIP = SysInterface.getDefaultGlobalIP()
                     else:
                         localConfig.externalIP = ipSetting
+                elif optName.lower() == "admin_creation_key":
+                    acctKey = splitLine[1].strip()
+                    if len(acctKey) > 0:
+                        localConfig.adminCreationKey = acctKey
         if localConfig.dbType == None:
             logging.error("No value for 'db_type' found in configuration")
             return False
@@ -122,6 +129,24 @@ class ConfigManager:
                 " user=" + localConfig.pgUser + " password=" + localConfig.pgPass
             return PostgresDBManager(connStr)
         return None
+    
+    def getAcctCreationKey() -> str:
+        if not localConfig.config_loaded:
+            ConfigManager.loadLocalConfig()
+        return localConfig.accountCreationKey
+    
+
+    def getAdminCreationKey() -> str:
+        if not localConfig.config_loaded:
+            ConfigManager.loadLocalConfig()
+        return localConfig.adminCreationKey
+    
+    def rotateCreationKeys() -> str:
+        global localConfig
+        if not localConfig.config_loaded:
+            ConfigManager.loadLocalConfig()
+        localConfig.adminCreationKey = secrets.token_hex(20)
+        localConfig.accountCreationKey = secrets.token_hex(20)
     
     def loadGlobalConfig():
         global globalConfig

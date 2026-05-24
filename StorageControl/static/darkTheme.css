@@ -77,8 +77,12 @@ nav {
     opacity: 1;
 }
 
-input:invalid {
-    outline: 2px solid red;
+input {
+  border: 2px solid black;
+}
+
+input:user-invalid {
+  border: 2px solid red;
 }
 
 input[type="text"], input[type="password"], input[type="url"], input[type="number"],
@@ -183,7 +187,8 @@ table {
     margin-bottom: 1.5em;
 }
 
-.save-settings-btn {
+.save-settings-btn,
+.signin-signup-btn {
     width: 100%;
 }
 

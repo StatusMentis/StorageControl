@@ -24,6 +24,7 @@ class PostgresDBManager(DBManager):
     HOST_ENDPOINT_TABLE: str = "HostEndpoints"
     DATASETS_TABLE: str = "Datasets"
     VOLUMES_TABLE: str = "Volumes"
+    USERS_TABLE: str = "Users"
 
     connStr: str
 
@@ -47,6 +48,7 @@ class PostgresDBManager(DBManager):
         self.initializeHostEndpointTable()
         self.initializeDatasetTable()
         self.initializeVolumesTable()
+        self.initializeUsersTable()
 
 
     def checkSchemaVersion(self) -> bool:
@@ -727,3 +729,49 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.VOLUMES_TABLE + " WHERE poolId = %s", (poolGuid,))
             connection.commit()
+
+
+    # Users
+
+    def initializeUsersTable(self):
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.USERS_TABLE + "(uuid TEXT PRIMARY KEY, name TEXT UNIQUE, passHash TEXT, permLevel INT)")
+            connection.commit()
+    
+    def writeUser(self, user: schema.User) -> bool:
+        try:
+            with psycopg.connect(self.connStr) as connection:
+                cursor = connection.cursor()
+                cursor.execute("INSERT INTO " + self.USERS_TABLE + " VALUES (%s, %s, %s, %s)", (user.uuid, user.name, user.passHash, user.permissionLevel))
+                connection.commit()
+        except psycopg.errors.IntegrityError as e:
+            # Likely duplicate user. May need more checking?
+            return False
+        return True
+
+    def readUserByName(self, username: str) -> schema.User:
+        user = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.USERS_TABLE + " WHERE name = %s", (username,)).fetchone()
+            if res:
+                user = schema.User(*res)
+        return user
+
+    def readUserById(self, id: str) -> schema.User:
+        user = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.USERS_TABLE + " WHERE uuid = %s", (id,)).fetchone()
+            if res:
+                user = schema.User(*res)
+        return user
+    
+    def readUserCount(self) -> int:
+        count = 0
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            cursor.execute("SELECT * FROM " + self.USERS_TABLE)
+            count = cursor.rowcount
+        return count
