@@ -291,7 +291,7 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolSnapshots.html",
                            curPool=pool, allPools=structReporter.getActivePools(),
-                           snapshots=structReporter.getSnapshots(poolId),
+                           snapshots=structReporter.getSnapshotsInTXGroups(poolId),
                            clones=structReporter.getClones(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
                            toastCause=toastCause, toast=toast, theme=theme)

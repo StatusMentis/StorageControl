@@ -176,7 +176,7 @@ class PostgresDBManager(DBManager):
     def initializeSnapshotTable(self):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, creationTime DOUBLE PRECISION, refer REAL, used REAL)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, creationTime DOUBLE PRECISION, creationTransaction TEXT, refer REAL, used REAL)")
             connection.commit()
     
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
@@ -184,7 +184,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             for snap in snaps:
-                cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
+                cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.creationTransaction,  snap.refer, snap.used))
             connection.commit()
 
     def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:

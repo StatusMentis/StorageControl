@@ -1,9 +1,18 @@
+from dataclasses import dataclass
 import logging
 from typing import Dict, List
 from dbManager import schema
 from dbManager.DBManager import DBManager
 from reporters.cacher import AgeCacher
 
+@dataclass
+class SnapshotGroup:
+    name: str
+    creationTime: float
+    used: float
+    refer: float
+    txGroup: str
+    snaps: List[schema.ZpoolSnapshot]
 
 class StructureReporter:
     
@@ -47,6 +56,23 @@ class StructureReporter:
     def getSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
         snaps = self.poolSnapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolSnapshots(poolGuid))).get()
         return snaps
+    
+    def getSnapshotsInTXGroups(self, poolGuid: str) -> List[List[schema.ZpoolSnapshot]]:
+        snaps: List[schema.ZpoolSnapshot] = self.poolSnapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolSnapshots(poolGuid))).get()
+        snapsInGroups: List[SnapshotGroup] = []
+        for i in range(len(snaps)):
+            addedToGroup = False
+            for j in range(len(snapsInGroups)):
+                if snapsInGroups[j].txGroup == snaps[i].creationTransaction:
+                    snapsInGroups[j].snaps.append(snaps[i])
+                    snapsInGroups[j].used += snaps[i].used
+                    snapsInGroups[j].refer += snaps[i].refer
+                    addedToGroup = True
+                    break
+            if not addedToGroup:
+                group = SnapshotGroup(snaps[i].name, snaps[i].creationTime, snaps[i].used, snaps[i].refer, snaps[i].creationTransaction, [snaps[i]])
+                snapsInGroups.append(group)
+        return snapsInGroups
     
     def getClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
         clones: List[schema.ZpoolClone] = self.poolCloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolClones(poolGuid))).get()

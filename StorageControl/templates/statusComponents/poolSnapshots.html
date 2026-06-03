@@ -53,7 +53,7 @@
     </div>
     
     <h4 class="text-header" style="text-align:center">Snapshots of {{curPool.name}}</h4>
-    <div class="table-container">
+    <div class="table-container accordion">
         <table class="table table-striped table-bordered">
             <thead class="table-dark">
                 <tr>
@@ -78,33 +78,82 @@
                         hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?type=createSnap&poolId={{curPool.guid}}"
                         hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Create</button></div></td>
                 </tr>
-                {% for snap in snapshots %}
-                    <tr>
-                        <th scope="row">{{snap.name}}</th>
-                        <td>{{toTimeString(snap.creationTime)}}</td>
-                        {% if snap.origin == "" %}
-                            <td>/</td>
-                        {% else %}
-                            <td>{{snap.origin}}</td>
-                        {% endif %}
-                        <td>{{toSizeString(snap.used)}}</td>
-                        <td>{{toSizeString(snap.refer)}}</td>
-                        <td>
-                            <button class="btn btn-secondary inline-block"
-                            hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=cloneSnap&poolId={{curPool.guid}}"
-                            hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clone</button>
-                            {% if snapsDeletable[snap.guid] %}
-                                <button class="btn btn-danger inline-block"
-                                hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=deleteSnap&poolId={{curPool.guid}}"
-                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button>
+                {% for snapGroup in snapshots %}
+                    {% if snapGroup.snaps|length == 1 %}
+                        <tr>
+                            <th scope="row">{{snapGroup.snaps[0].name}}</th>
+                            <td>{{toTimeString(snapGroup.snaps[0].creationTime)}}</td>
+                            {% if snapGroup.snaps[0].origin == "" %}
+                                <td>/</td>
                             {% else %}
-                                <span data-toggle="tooltip" data-placement="top" title="Clone exists of this snapshot" id="{{snap.name}}-delbtn">
-                                    <button class="btn btn-danger inline-block" disabled>Delete</button>
-                                </span>
-                                <script>new bootstrap.Tooltip(document.getElementById("{{snap.name}}-delbtn"))</script>
+                                <td>{{snapGroup.snaps[0].origin}}</td>
                             {% endif %}
-                        </td>
-                    </tr>
+                            <td>{{toSizeString(snapGroup.snaps[0].used)}}</td>
+                            <td>{{toSizeString(snapGroup.snaps[0].refer)}}</td>
+                            <td>
+                                <button class="btn btn-secondary inline-block"
+                                hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snapGroup.snaps[0].origin}}@{{snapGroup.snaps[0].name}}&type=cloneSnap&poolId={{curPool.guid}}"
+                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clone</button>
+                                {% if snapsDeletable[snapGroup.snaps[0].guid] %}
+                                    <button class="btn btn-danger inline-block"
+                                    hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snapGroup.snaps[0].origin}}@{{snapGroup.snaps[0].name}}&type=deleteSnap&poolId={{curPool.guid}}"
+                                    hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button>
+                                {% else %}
+                                    <span data-toggle="tooltip" data-placement="top" title="Clone exists of this snapshot" id="{{snapGroup.snaps[0].guid}}-delbtn">
+                                        <button class="btn btn-danger inline-block" disabled>Delete</button>
+                                    </span>
+                                    <script>new bootstrap.Tooltip(document.getElementById("{{snapGroup.snaps[0].guid}}-delbtn"))</script>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr data-bs-toggle="collapse"  data-bs-target=".tx{{snapGroup.txGroup}}-expandGroup">
+                            <th scope="row">{{snapGroup.name}}</th>
+                            <td>{{toTimeString(snapGroup.creationTime)}}</td>
+                            <td>
+                                <button type="button" class="btn btn-secondary">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-bar-down" viewBox="0 0 16 16">
+                                        <path fill-rule="evenodd" d="M1 3.5a.5.5 0 0 1 .5-.5h13a.5.5 0 0 1 0 1h-13a.5.5 0 0 1-.5-.5M8 6a.5.5 0 0 1 .5.5v5.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 0 1 .708-.708L7.5 12.293V6.5A.5.5 0 0 1 8 6"/>
+                                    </svg>
+                                    Multiple
+                                </button>
+                            </td>
+                            <td>{{toSizeString(snapGroup.used)}}</td>
+                            <td>{{toSizeString(snapGroup.refer)}}</td>
+                            <td></td>
+                        </tr>
+
+   
+                        {% for snap in snapGroup.snaps %}
+                            <tr class="tx{{snapGroup.txGroup}}-expandGroup collapse" style="transition: height 0s ease-in-out;">
+                                <th scope="row"></th>
+                                <td></td>
+                                {% if snap.origin == "" %}
+                                    <td>/</td>
+                                {% else %}
+                                    <td>{{snap.origin}}</td>
+                                {% endif %}
+                                <td>{{toSizeString(snap.used)}}</td>
+                                <td>{{toSizeString(snap.refer)}}</td>
+                                <td style="min-width: 170px; width: 170px">
+                                    <button class="btn btn-secondary inline-block"
+                                    hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=cloneSnap&poolId={{curPool.guid}}"
+                                    hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Clone</button>
+                                    {% if snapsDeletable[snap.guid] %}
+                                        <button class="btn btn-danger inline-block"
+                                        hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}{{snap.origin}}@{{snap.name}}&type=deleteSnap&poolId={{curPool.guid}}"
+                                        hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button>
+                                    {% else %}
+                                        <span data-toggle="tooltip" data-placement="top" title="Clone exists of this snapshot" id="{{snap.guid}}-delbtn">
+                                            <button class="btn btn-danger inline-block" disabled>Delete</button>
+                                        </span>
+                                        <script>new bootstrap.Tooltip(document.getElementById("{{snap.guid}}-delbtn"))</script>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+
+                    {% endif %}
                 {% endfor %}
             </tbody>
         </table>
