@@ -176,7 +176,7 @@ class LocalDBManager(DBManager):
     def initializeSnapshotTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, creationTime REAL, refer REAL, used REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, userRefs INTEGER, creationTime REAL, creationTransaction TEXT, refer REAL, used REAL)")
             connection.commit()
     
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
@@ -184,7 +184,7 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for snap in snaps:
-                    cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
+                    cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.userRefs, snap.creationTime, snap.creationTransaction, snap.refer, snap.used))
             connection.commit()
 
     def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
@@ -689,6 +689,24 @@ class LocalDBManager(DBManager):
                     cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
             connection.commit()
 
+    def getDatasetById(self, datasetGuid: str) -> schema.Dataset:
+        dset = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.DATASETS_TABLE + " WHERE guid = ?", (datasetGuid,))
+                if res:
+                    dset = schema.Dataset(*res)
+        return dset
+    
+    def getPoolDatasets(self, poolGuid: str) -> List[schema.Dataset]:
+        dsets = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.DATASETS_TABLE + " WHERE poolId = ?", (poolGuid,))
+                for row in res:
+                    dsets.append(schema.Dataset(*row))
+        return dsets
+
     def deletePoolDatasets(self, poolGuid: str):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
@@ -715,6 +733,24 @@ class LocalDBManager(DBManager):
                 for vol in volumes:
                     cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (?, ?, ?, ?, ?, ?)", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
             connection.commit()
+
+    def getVolumeById(self, volumeGuid: str) -> schema.Volume:
+        vol = None
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.VOLUMES_TABLE + " WHERE guid = ?", (volumeGuid,))
+                if res:
+                    vol = schema.Volume(*res)
+        return vol
+    
+    def getPoolVolumes(self, poolGuid: str) -> List[schema.Volume]:
+        vols = []
+        with closing(sqlite3.connect(self.dbPath)) as connection:
+            with closing(connection.cursor()) as cursor:
+                res = cursor.execute("SELECT * FROM " + self.VOLUMES_TABLE + " WHERE poolId = ?", (poolGuid,))
+                for row in res:
+                    vols.append(schema.Volume(*row))
+        return vols
 
     def deletePoolVolumes(self, poolGuid: str):
         with closing(sqlite3.connect(self.dbPath)) as connection:

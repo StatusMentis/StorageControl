@@ -176,7 +176,7 @@ class PostgresDBManager(DBManager):
     def initializeSnapshotTable(self):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
-            cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, creationTime DOUBLE PRECISION, refer REAL, used REAL)")
+            cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, userRefs INT, creationTime DOUBLE PRECISION, creationTransaction TEXT, refer REAL, used REAL)")
             connection.commit()
     
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
@@ -184,7 +184,7 @@ class PostgresDBManager(DBManager):
             cursor = connection.cursor()
             cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             for snap in snaps:
-                cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.refer, snap.used))
+                cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.userRefs, snap.creationTime, snap.creationTransaction,  snap.refer, snap.used))
             connection.commit()
 
     def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:
@@ -697,6 +697,24 @@ class PostgresDBManager(DBManager):
                 cursor.execute("INSERT INTO " + self.DATASETS_TABLE + " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (dset.guid, dset.name, dset.poolId, dset.parentId, dset.mount, dset.creationTime))
             connection.commit()
 
+    def getDatasetById(self, datasetGuid: str) -> schema.Dataset:
+        dset = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.DATASETS_TABLE + " WHERE guid = %s", (datasetGuid,))
+            if res:
+                dset = schema.Dataset(*res)
+        return dset
+    
+    def getPoolDatasets(self, poolGuid: str) -> List[schema.Dataset]:
+        dsets = []
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.DATASETS_TABLE + " WHERE poolId = %s", (poolGuid,))
+            for row in res:
+                dsets.append(schema.Dataset(*row))
+        return dsets
+
     def deletePoolDatasets(self, poolGuid: str):
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
@@ -723,6 +741,24 @@ class PostgresDBManager(DBManager):
             for vol in volumes:
                 cursor.execute("INSERT INTO " + self.VOLUMES_TABLE + " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING", (vol.guid, vol.name, vol.poolId, vol.parentId, vol.size, vol.creationTime))
             connection.commit()
+
+    def getVolumeById(self, volumeGuid: str) -> schema.Volume:
+        vol = None
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.VOLUMES_TABLE + " WHERE guid = %s", (volumeGuid,))
+            if res:
+                vol = schema.Volume(*res)
+        return vol
+    
+    def getPoolVolumes(self, poolGuid: str) -> List[schema.Volume]:
+        vols = []
+        with psycopg.connect(self.connStr) as connection:
+            cursor = connection.cursor()
+            res = cursor.execute("SELECT * FROM " + self.VOLUMES_TABLE + " WHERE poolId = %s", (poolGuid,))
+            for row in res:
+                vols.append(schema.Volume(*row))
+        return vols
 
     def deletePoolVolumes(self, poolGuid: str):
         with psycopg.connect(self.connStr) as connection:

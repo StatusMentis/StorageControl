@@ -1,9 +1,18 @@
+from dataclasses import dataclass
 import logging
 from typing import Dict, List
 from dbManager import schema
 from dbManager.DBManager import DBManager
 from reporters.cacher import AgeCacher
 
+@dataclass
+class SnapshotGroup:
+    name: str
+    creationTime: float
+    used: float
+    refer: float
+    txGroup: str
+    snaps: List[schema.ZpoolSnapshot]
 
 class StructureReporter:
     
@@ -12,6 +21,10 @@ class StructureReporter:
     poolCloneCache: Dict[str, AgeCacher] = {}
     idSnapshotCache: Dict[str, AgeCacher] = {}
     idCloneCache: Dict[str, AgeCacher] = {}
+    idDatasetCache: Dict[str, AgeCacher] = {}
+    poolDatasetCache: Dict[str, AgeCacher] = {}
+    idVolumeCache: Dict[str, AgeCacher] = {}
+    poolVolumeCache: Dict[str, AgeCacher] = {}
 
     def __init__(self, dbManager: DBManager, maxCacheAge: float):
         self.dbm = dbManager
@@ -48,6 +61,23 @@ class StructureReporter:
         snaps = self.poolSnapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolSnapshots(poolGuid))).get()
         return snaps
     
+    def getSnapshotsInTXGroups(self, poolGuid: str) -> List[List[schema.ZpoolSnapshot]]:
+        snaps: List[schema.ZpoolSnapshot] = self.poolSnapshotCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolSnapshots(poolGuid))).get()
+        snapsInGroups: List[SnapshotGroup] = []
+        for i in range(len(snaps)):
+            addedToGroup = False
+            for j in range(len(snapsInGroups)):
+                if snapsInGroups[j].txGroup == snaps[i].creationTransaction:
+                    snapsInGroups[j].snaps.append(snaps[i])
+                    snapsInGroups[j].used += snaps[i].used
+                    snapsInGroups[j].refer += snaps[i].refer
+                    addedToGroup = True
+                    break
+            if not addedToGroup:
+                group = SnapshotGroup(snaps[i].name, snaps[i].creationTime, snaps[i].used, snaps[i].refer, snaps[i].creationTransaction, [snaps[i]])
+                snapsInGroups.append(group)
+        return snapsInGroups
+    
     def getClones(self, poolGuid: str) -> List[schema.ZpoolClone]:
         clones: List[schema.ZpoolClone] = self.poolCloneCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.readPoolClones(poolGuid))).get()
         for clone in clones:
@@ -58,7 +88,7 @@ class StructureReporter:
     def getSnapshotsDeletable(self, poolGuid: str) -> Dict[str, bool]:
         snaps = self.getSnapshots(poolGuid)
         clones = self.getClones(poolGuid)
-        deletable = {snap.guid : True for snap in snaps}
+        deletable = {snap.guid : snap.userRefs == 0 for snap in snaps}
         for clone in clones:
             if clone.origin in deletable.keys():
                 deletable[clone.origin] = False
@@ -123,6 +153,22 @@ class StructureReporter:
             else:
                 nameSalt = '1'
         return cloneName + nameSalt
+    
+    def getDatasetById(self, datasetGuid: str) -> schema.Dataset:
+        dset = self.idDatasetCache.setdefault(datasetGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getDatasetById(datasetGuid))).get()
+        return dset
+    
+    def getPoolDatasets(self, poolGuid: str) -> List[schema.Dataset]:
+        dsets: List[schema.Dataset] = self.poolDatasetCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getPoolDatasets(poolGuid))).get()
+        return dsets
+
+    def getPoolVolumes(self, poolGuid: str) -> List[schema.Volume]:
+        vols: List[schema.Volume] = self.poolVolumeCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getPoolVolumes(poolGuid))).get()
+        return vols
+    
+    def getVolumeById(self, volumeGuid: str) -> schema.Volume:
+        vol = self.idVolumeCache.setdefault(volumeGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getVolumeById(volumeGuid))).get()
+        return vol
 
     def invalidateCache(self):
         self.poolsCache.invalidate()
@@ -134,3 +180,11 @@ class StructureReporter:
             snapCache.invalidate()
         for cloneCache in self.idCloneCache.values():
             cloneCache.invalidate()
+        for dsetCache in self.idDatasetCache.values():
+            dsetCache.invalidate()
+        for dsetCache in self.poolDatasetCache.values():
+            dsetCache.invalidate()
+        for volCache in self.idVolumeCache.values():
+            volCache.invalidate()
+        for volCache in self.poolVolumeCache.values():
+            volCache.invalidate()

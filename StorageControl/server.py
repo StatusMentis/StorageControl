@@ -291,8 +291,10 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/poolSnapshots.html",
                            curPool=pool, allPools=structReporter.getActivePools(),
-                           snapshots=structReporter.getSnapshots(poolId),
+                           snapshots=structReporter.getSnapshotsInTXGroups(poolId),
                            clones=structReporter.getClones(poolId),
+                           datasets=structReporter.getPoolDatasets(poolId),
+                           volumes=structReporter.getPoolVolumes(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
                            toastCause=toastCause, toast=toast, theme=theme)
 
@@ -317,6 +319,7 @@ def createSnapshot():
         return hostManager.forwardRequestToHost(request, hostUrl)
 
     name = request.args.get("name", None)
+    recurse = request.args.get("recurse", None) == "True"
 
     if not ZfsUtil.isValidSnapshotName(name):
         return poolSnapshots("Failed Snapshot Creation", "Snapshot name " + name + " is invalid")  
@@ -324,7 +327,7 @@ def createSnapshot():
         return poolSnapshots("Failed Snapshot Creation", "Snapshot with name " + name + " already exists")
     
     # TODO: Run all ZfsUtils commands on host associated with pool
-    errMsg = ZfsUtil.runCreateSnapshot(name)
+    errMsg = ZfsUtil.runCreateSnapshot(name, recurse)
     if errMsg != None:
         return poolSnapshots("Failed Snapshot Creation", errMsg)
     updateAndRefresh(False)
@@ -420,8 +423,18 @@ def snapshotsConfirmModal():
         return hostManager.forwardRequestToHost(request, hostUrl)
     reqType = request.args.get("type", None)
     name = request.args.get("name", None)
-    if reqType == None or name == None:
-        return Response(status=204)
+    dset = request.args.get("dset-selection", None)
+    recurse = request.args.get("snap-recursive", None)
+    if reqType == None:
+        return errorModal("Request Malformed", "No request type supplied, command cannot be prepared")
+    if name == None or len(name) == 0:
+        errorMsg = "Cannot create snapshot" if reqType == "createSnap" else ("Cannot delete snapshot" if reqType == "deleteSnap" else ("Cannot create clone" if reqType == "cloneSnap" else ("Cannot delete clone")))
+        return errorModal(errorMsg, "Target name cannot be empty")
+    if reqType == "createSnap":
+        if dset == None or dset == "Choose dataset...":
+            return errorModal("Cannot create snapshot", "Target dataset must be selected")
+        name = dset + "@" + name
+        recurse = recurse == "on"
     completionUrl = ""
     commandStatement = ""
     confirmTitle = ""
@@ -438,8 +451,8 @@ def snapshotsConfirmModal():
         warning = "This action cannot be easily undone"
     elif reqType == "createSnap":
         confirmTitle = "Create Snapshot"
-        completionUrl = "/CreateSnapshot?name=" + name + "&poolId=" + poolId
-        commandStatement = "create snapshot " + name
+        completionUrl = "/CreateSnapshot?name=" + name + "&poolId=" + poolId + "&recurse=" + ("True" if recurse else "False")
+        commandStatement = ("create snapshot " + name) if not recurse else ("create recursive snapshot " + name)
     elif reqType == "cloneSnap":
         confirmTitle = "Clone Snapshot"
         completionUrl = "/CloneSnapshot?name=" + name + "&poolId=" + poolId
@@ -453,6 +466,10 @@ def snapshotsConfirmModal():
                            warningMsg=warning,
                            swapTarget="#poolSnapshots",
                            theme=theme)
+
+def errorModal(title: str, msg: str):
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/errorModal.html", errorTitle=title, errorMsg=msg, theme=theme)
 
 
 @app.route("/ServerFileSelector", methods = ['POST'])

@@ -124,7 +124,13 @@ textarea {
     background-color: rgb(49, 49, 49);
 }
 
-.table-striped {
+.table>tbody>tr>td,
+.table>tbody>tr>th {
+    background-color: rgb(49, 49, 49);
+}
+
+.table {
+    border: none;
     --bs-table-color: #FFF;
     --bs-table-striped-color: #FFF;
 }
@@ -143,6 +149,15 @@ table.table-bordered>tbody>tr>td {
 
 table {
     margin-bottom: 0px !important;
+}
+
+.table tbody>tr.no-border {
+    border: none;
+}
+
+.table tbody>tr.no-border.no-border>th {
+    border: none;
+    background-color: rgb(65, 65, 65);
 }
 
 .card-clickable {
