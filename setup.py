@@ -14,9 +14,9 @@ setup(
     packages=find_packages(),
     install_requires=[
         'Flask>=2.0.0',
+        'Flask-Login>=0.6.0',
         'gunicorn>=22.0.0',
         'python-dateutil>=2.9.0.post0',
-        'pycryptodome>=3.20.0',
         'python-daemon>=2.0.0',
         'psycopg>=3.0.0'
     ],
