@@ -176,7 +176,7 @@ class LocalDBManager(DBManager):
     def initializeSnapshotTable(self):
         with closing(sqlite3.connect(self.dbPath)) as connection:
             with closing(connection.cursor()) as cursor:
-                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, creationTime REAL, creationTransaction TEXT, refer REAL, used REAL)")
+                cursor.execute("CREATE TABLE if NOT EXISTS " + self.SNAP_TABLE + "(guid TEXT PRIMARY KEY, name TEXT, poolGuid TEXT, origin TEXT, userRefs INTEGER, creationTime REAL, creationTransaction TEXT, refer REAL, used REAL)")
             connection.commit()
     
     def writeSnapshotTable(self, snaps: List[schema.ZpoolSnapshot], poolGuid: str):
@@ -184,7 +184,7 @@ class LocalDBManager(DBManager):
             with closing(connection.cursor()) as cursor:
                 cursor.execute("DELETE FROM " + self.SNAP_TABLE + " WHERE poolGuid = ?", (poolGuid,))
                 for snap in snaps:
-                    cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.creationTime, snap.creationTransaction, snap.refer, snap.used))
+                    cursor.execute("INSERT INTO " + self.SNAP_TABLE + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (snap.guid, snap.name, snap.poolGuid, snap.origin, snap.userRefs, snap.creationTime, snap.creationTransaction, snap.refer, snap.used))
             connection.commit()
 
     def readPoolSnapshots(self, poolGuid: str) -> List[schema.ZpoolSnapshot]:

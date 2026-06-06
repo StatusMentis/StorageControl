@@ -60,6 +60,7 @@ class ZpoolSnapshot:
     name: str
     poolGuid: str
     origin: str
+    userRefs: int
     creationTime: float
     creationTransaction: str
     refer: float

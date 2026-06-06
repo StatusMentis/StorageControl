@@ -14,8 +14,9 @@ class SnapshotParser:
         "USED": 1,
         "REFER": 2,
         "GUID": 3,
-        "CREATION": 5,
-        "CREATETXG": 4,
+        "USERREFS": 4,
+        "CREATETXG": 5,
+        "CREATION": 6,
     }
 
     poolSnapshots: Dict[str, List[schema.ZpoolSnapshot]] = {}
@@ -54,6 +55,8 @@ class SnapshotParser:
 
             creationTransaction: str = values[self.EXPECTED_COLUMNS["CREATETXG"]]
 
+            userRefs: int = int(values[self.EXPECTED_COLUMNS["USERREFS"]])
+
             sizeStr: str = values[self.EXPECTED_COLUMNS["USED"]]
             size = int(sizeStr) if sizeStr[-1].isdigit() else int(float(sizeStr[:-1]) * DATA_UNITS[sizeStr[-1]])
 
@@ -63,7 +66,7 @@ class SnapshotParser:
             guid: str = values[self.EXPECTED_COLUMNS["GUID"]]
             poolGuid = self.poolNameIdMap[poolName]
 
-            snap = schema.ZpoolSnapshot(guid, snapshotName, poolGuid, origin, creationTime, creationTransaction, float(refer), float(size))
+            snap = schema.ZpoolSnapshot(guid, snapshotName, poolGuid, origin, userRefs, creationTime, creationTransaction, float(refer), float(size))
             self.poolSnapshots[poolGuid] = self.poolSnapshots.get(poolGuid, []) + [snap]
             self.snapNameIdMap[name] = guid
             
@@ -80,7 +83,7 @@ class SnapshotParser:
         return snaps
     
     def journal(self, dbManager: DBManager) -> Dict[str, str]:
-        zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("zfs"), 'list', '-t', 'snapshot', '-o', 'name,used,refer,guid,createtxg,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        zpoolProc = subprocess.Popen([SysInterface.getCommandLoc("zfs"), 'list', '-t', 'snapshot', '-o', 'name,used,refer,guid,userrefs,createtxg,creation'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outputLines = zpoolProc.communicate()[0].decode().split('\n')
         self.parse(outputLines)
         for poolId in self.poolNameIdMap.values():

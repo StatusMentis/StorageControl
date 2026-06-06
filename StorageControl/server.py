@@ -422,7 +422,7 @@ def snapshotsConfirmModal():
         hostUrl = hostManager.getHostUrl(pool.hostid)
         return hostManager.forwardRequestToHost(request, hostUrl)
     reqType = request.args.get("type", None)
-    name = request.args.get("snap-name", None)
+    name = request.args.get("name", None)
     dset = request.args.get("dset-selection", None)
     recurse = request.args.get("snap-recursive", None)
     if reqType == None:

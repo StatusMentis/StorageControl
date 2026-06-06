@@ -88,7 +88,7 @@ class StructureReporter:
     def getSnapshotsDeletable(self, poolGuid: str) -> Dict[str, bool]:
         snaps = self.getSnapshots(poolGuid)
         clones = self.getClones(poolGuid)
-        deletable = {snap.guid : True for snap in snaps}
+        deletable = {snap.guid : snap.userRefs == 0 for snap in snaps}
         for clone in clones:
             if clone.origin in deletable.keys():
                 deletable[clone.origin] = False
