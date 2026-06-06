@@ -44,9 +44,14 @@ class ZfsUtil:
             return "Cannot unmount, dataset is busy"
         return None
 
-    def runCreateSnapshot(name: str) -> str:
-        proc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'snapshot', name], stdin=subprocess.PIPE,
+    def runCreateSnapshot(name: str, recurse: bool) -> str:
+        proc = None
+        if recurse:
+            proc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'snapshot', '-r', name], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        else:
+            proc = subprocess.Popen([SysInterface.getCommandLoc('zfs'), 'snapshot', name], stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         _, stderr = proc.communicate()
         stderr = stderr.decode()
         if len(stderr) > 0:

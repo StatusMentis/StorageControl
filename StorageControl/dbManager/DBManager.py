@@ -294,6 +294,14 @@ class DBManager(ABC):
         pass
 
     @abstractmethod
+    def getDatasetById(self, datasetGuid: str) -> schema.Dataset:
+        pass
+
+    @abstractmethod
+    def getPoolDatasets(self, poolGuid: str) -> List[schema.Dataset]:
+        pass
+
+    @abstractmethod
     def writeDatasets(self, datasets: List[schema.Dataset]):
         pass
 
@@ -303,6 +311,14 @@ class DBManager(ABC):
 
     @abstractmethod
     def initializeVolumesTable(self):
+        pass
+
+    @abstractmethod
+    def getVolumeById(self, volumeGuid: str) -> schema.Volume:
+        pass
+
+    @abstractmethod
+    def getPoolVolumes(self, poolGuid: str) -> List[schema.Volume]:
         pass
 
     @abstractmethod

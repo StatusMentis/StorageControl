@@ -21,6 +21,10 @@ class StructureReporter:
     poolCloneCache: Dict[str, AgeCacher] = {}
     idSnapshotCache: Dict[str, AgeCacher] = {}
     idCloneCache: Dict[str, AgeCacher] = {}
+    idDatasetCache: Dict[str, AgeCacher] = {}
+    poolDatasetCache: Dict[str, AgeCacher] = {}
+    idVolumeCache: Dict[str, AgeCacher] = {}
+    poolVolumeCache: Dict[str, AgeCacher] = {}
 
     def __init__(self, dbManager: DBManager, maxCacheAge: float):
         self.dbm = dbManager
@@ -149,6 +153,22 @@ class StructureReporter:
             else:
                 nameSalt = '1'
         return cloneName + nameSalt
+    
+    def getDatasetById(self, datasetGuid: str) -> schema.Dataset:
+        dset = self.idDatasetCache.setdefault(datasetGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getDatasetById(datasetGuid))).get()
+        return dset
+    
+    def getPoolDatasets(self, poolGuid: str) -> List[schema.Dataset]:
+        dsets: List[schema.Dataset] = self.poolDatasetCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getPoolDatasets(poolGuid))).get()
+        return dsets
+
+    def getPoolVolumes(self, poolGuid: str) -> List[schema.Volume]:
+        vols: List[schema.Volume] = self.poolVolumeCache.setdefault(poolGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getPoolVolumes(poolGuid))).get()
+        return vols
+    
+    def getVolumeById(self, volumeGuid: str) -> schema.Volume:
+        vol = self.idVolumeCache.setdefault(volumeGuid, AgeCacher(self.maxCacheAge, lambda : self.dbm.getVolumeById(volumeGuid))).get()
+        return vol
 
     def invalidateCache(self):
         self.poolsCache.invalidate()
@@ -160,3 +180,11 @@ class StructureReporter:
             snapCache.invalidate()
         for cloneCache in self.idCloneCache.values():
             cloneCache.invalidate()
+        for dsetCache in self.idDatasetCache.values():
+            dsetCache.invalidate()
+        for dsetCache in self.poolDatasetCache.values():
+            dsetCache.invalidate()
+        for volCache in self.idVolumeCache.values():
+            volCache.invalidate()
+        for volCache in self.poolVolumeCache.values():
+            volCache.invalidate()
