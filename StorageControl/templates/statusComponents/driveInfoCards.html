@@ -1,0 +1,34 @@
+
+<div class="row mb-2">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header text-white card-secondary-bg"><strong>General Information</strong></div>
+            <div class="card-body">
+                <p class="card-text"><strong>Path:</strong> {{drive.devPath}}</p>
+                <p class="card-text"><strong>WWN/EUI:</strong> {% if drive.wwn|length > 0 %}{{drive.wwn}}{% else %}{{drive.eui}}{% endif %}</p>
+                <p class="card-text"><strong>Serial Number:</strong> {{drive.serial}}</p>
+                <p class="card-text"><strong>Capacity:</strong> {{toSizeString(drive.capacity)}}</p>
+                <p class="card-text"><strong>Drive Type:</strong> {{drive.type}}</p>
+                <span class="card-text"><strong>VDev:</strong> {{drive.vdevName}}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header text-white card-secondary-bg"><strong>SMART Statistics</strong></div>
+            <div class="card-body">
+                <p class="card-text"><strong>In SMART Database:</strong> {% if drive.inSmartDb == 1 %}Yes{% else %}No{% endif %}</p>
+                <p class="card-text"><strong>Power On Time:</strong> {{drive.powerOnHours}} hours</p>
+                <p class="card-text"><strong>Power Cycles:</strong> {{drive.powerCycles}}</p>
+                {% if drive.dataRead != -1 %}
+                <p class="card-text"><strong>Data Read:</strong> {{toSizeString(drive.dataRead)}}</p>
+                {% endif %}
+                {% if drive.dataWritten != -1 %}
+                <p class="card-text"><strong>Data Written:</strong> {{toSizeString(drive.dataWritten)}}</p>
+                {% endif %}
+                <span class="card-text"><strong>SMART Check Passed:</strong> {% if drive.smartOK == 1 %}Yes{% else %}No{% endif %}</span>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,133 @@
+<div id="temp-graph-container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header text-white card-main-bg">
+                    <div class="d-flex">
+                    <span><strong>Drive Temperature</strong></span>
+                    {% if tempUnit == "C" %}
+                        <button id="unit-change-btn" class="btn btn-sm py-0 btn-outline-secondary text-white ms-auto">
+                            °F
+                        </button>
+                    {% else %}
+                        <button id="unit-change-btn" class="btn btn-sm py-0 btn-outline-secondary text-white ms-auto">
+                            °C
+                        </button>
+                    {% endif %}
+                    <script>
+                        var button = document.getElementById("unit-change-btn")
+                        button.addEventListener("click", loadingGraphs)
+
+                        function loadingGraphs() {
+                            try {
+                                Chart.getChart('temperatureGraph').destroy();
+                            }
+                            catch {
+                            }
+                            var curTempUnit = "{{tempUnit}}";
+                            var nextTempUnit = curTempUnit === "C" ? "F" : "C";
+                            htmx.ajax('GET', "/DeviceTemperatureGraph?deviceId={{deviceId}}&tempUnit=" + nextTempUnit, 
+                                {target:'#temp-graph-container', swap:'outerHTML'});
+                        }
+                    </script>
+                    </div>
+                </div>
+                {% if tempJson == None %}
+                <div class="card-body">
+                    <h5 class="text-header">No Temperature Data Reported</h5>
+                </div>
+                {% else %}
+                <div class="card-body" style="aspect-ratio: 2 / 1;">
+                    <canvas id="temperatureGraph" width="100%"></canvas>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var tempJson = "{% if tempJson != None %}{{tempJson}}{% endif %}";
+            if (tempJson.length == 0) {
+                return;
+            }
+            tempJson = tempJson.replaceAll("&#34;", "\"");
+            let tempData = Array.from(JSON.parse(tempJson));
+            let ctx = document.getElementById("temperatureGraph");
+
+            var labels = []
+            var tempHist = [];
+
+            tempData.forEach(dataPt => {
+                tempHist.push(dataPt[0]);
+                labels.push(Date.parse(dataPt[1]));
+            });
+
+            var chart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            data: tempHist,
+                            label: "Temperature (°{{tempUnit}})",
+                            borderColor: 'rgb(0, 99, 138)',
+                            backgroundColor: 'rgba(0, 99, 138, 0.5)',
+                            borderWidth: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        tooltip: {
+                            titleFont: {
+                                size: 18
+                            },
+                            bodyFont: {
+                                size: 18
+                            }
+                        },
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                // Luxon format string
+                                tooltipFormat: 'LLL d, H:mm'
+                            },
+                            title: {
+                                display: false,
+                                text: 'Date',
+                                color: '{{theme.chartTextColor}}',
+                            },
+                            ticks: {
+                                color: '{{theme.chartTextColor}}'
+                            },
+                            grid: {
+                                color: '#777'
+                            }
+                        },
+                        y: {
+                            grace: 10,
+                            title: {
+                                display: true,
+                                text: 'Temperature (°{{tempUnit}})',
+                                color: '{{theme.chartTextColor}}'
+                            },
+                            ticks: {
+                                color: '{{theme.chartTextColor}}'
+                            },
+                            grid: {
+                                color: '#777'
+                            }
+                        }
+                    }
+                }
+            })
+        })();
+    </script>
+</div>

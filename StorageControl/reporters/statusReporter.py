@@ -63,13 +63,15 @@ class StatusReporter:
                 latestEvent = event
         return None if latestEvent == None else latestEvent.temp
     
-    def getDeviceTempHistJson(self, deviceId: str) -> str:
+    def getDeviceTempHistJson(self, deviceId: str, tempUnit: str) -> str:
         tempHist = []
         for event in self.getDeviceTempHist(deviceId):
-            tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+            if tempUnit == "C":
+                tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+            else:
+                tempHist.append([round(event.temp * 9.0 / 5.0, 0) + 32.0, datetime.datetime.fromtimestamp(event.timestamp)])
         if len(tempHist) == 0:
             return None
-        tempHist = sorted(tempHist, key = lambda t : t[1].timestamp())
         return json.dumps(tempHist, default=datetimeSerializer)
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
@@ -165,16 +167,18 @@ class StatusReporter:
             elif event.device not in history[event.poolGuid]:
                 history[event.poolGuid][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, eventTime)]
             else:
-                read = max(0, event.readErrors - history[event.poolGuid][event.device][-1][0])
-                write = max(0, event.writeErrors - history[event.poolGuid][event.device][-1][1])
-                check = max(0, event.checksumErrors - history[event.poolGuid][event.device][-1][2])
-                history[event.poolGuid][event.device].append((read, write, check, eventTime))
+                history[event.poolGuid][event.device].append((event.readErrors, event.writeErrors, event.checksumErrors, eventTime))
             if curTime - eventTime > oldestAge:
                 oldestAge = curTime - eventTime
 
         historyJsons = {}
         for dev in history[poolGuid].keys():
             dev_hist = history[poolGuid][dev]
+            for i in reversed(range(1, len(dev_hist))):
+                dev_hist[i] = (max(0, dev_hist[i][0] - dev_hist[i-1][0]), 
+                               max(0, dev_hist[i][1] - dev_hist[i-1][1]), 
+                               max(0, dev_hist[i][2] - dev_hist[i-1][2]), 
+                               dev_hist[i][3])
             if oldestAge.days > 5:
                 # Bin by day
                 binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]

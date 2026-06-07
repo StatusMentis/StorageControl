@@ -1,0 +1,112 @@
+<h4 class="text-header" style="text-align:center">Fault History</h4>
+<div class="row">
+    {% for dev, histJson in historyJsons.items() %}
+        <div class="col-xxl-4 col-lg-6 col-sm-12" style="aspect-ratio: 2 / 1;">
+            <canvas id="faultHist-{{dev}}-{{timestamp}}"></canvas>
+        </div>
+
+        <script>
+            (function () {
+                var histJson = "{{histJson}}";
+                histJson = histJson.replaceAll("&#34;", "\"");
+                let histData = Array.from(JSON.parse(histJson));
+                let ctx = document.getElementById("faultHist-{{dev}}-{{timestamp}}");
+
+                var readErrHist = [];
+                var writeErrHist = [];
+                var checkErrHist = [];
+
+                histData.forEach(dataPt => {
+                    readErrHist.push({y: dataPt[0], x: Date.parse(dataPt[3])});
+                    writeErrHist.push({y: dataPt[1], x: Date.parse(dataPt[3])});
+                    checkErrHist.push({y: dataPt[2], x: Date.parse(dataPt[3])});
+                });
+
+                var chart = new Chart(ctx, {
+                    type: "line",
+                    data: {
+                        datasets: [
+                            {
+                                data: readErrHist,
+                                label: "Read",
+                                backgroundColor: "#fc3d03",
+                                borderColor: "#fc3d03"
+                            },
+                            {
+                                data: writeErrHist,
+                                label: "Write",
+                                backgroundColor: "#0352fc",
+                                borderColor: "#0352fc"
+                            },
+                            {
+                                data: checkErrHist,
+                                label: "Checksum",
+                                backgroundColor: "#03fc45",
+                                borderColor: "#03fc45"
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            title: {
+                                text: "{{dev}}",
+                                display: true,
+                                font: {
+                                    size: 20
+                                },
+                                color: '{{theme.chartTextColor}}'
+                            },
+                            tooltip: {
+                                titleFont: {
+                                    size: 18
+                                },
+                                bodyFont: {
+                                    size: 18
+                                }
+                            },
+                            legend: {
+                                labels: {
+                                    color: '{{theme.chartTextColor}}'
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                type: 'time',
+                                time: {
+                                    // Luxon format string
+                                    tooltipFormat: 'LLL d, H:mm'
+                                },
+                                title: {
+                                    display: true,
+                                    text: 'Date',
+                                    color: '{{theme.chartTextColor}}',
+                                },
+                                ticks: {
+                                    color: '{{theme.chartTextColor}}'
+                                },
+                                grid: {
+                                    color: '#777'
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Error Incidence',
+                                    color: '{{theme.chartTextColor}}'
+                                },
+                                ticks: {
+                                    color: '{{theme.chartTextColor}}'
+                                },
+                                grid: {
+                                    color: '#777'
+                                }
+                            }
+                        }
+                    }
+                })
+            })();
+        </script>
+    {% endfor %}
+</div>

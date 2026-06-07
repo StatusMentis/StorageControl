@@ -1,0 +1,15 @@
+<div id="status-components-container">
+
+    <div id="toastContainer">
+    {% if toast != None %}
+        {% include 'templates/statusComponents/toast.html' %}
+    {% endif %}
+    </div>
+    
+    {% include "templates/statusComponents/statusErrorTable.html" %}
+
+    <br><br>
+
+    {% include "templates/statusComponents/statusHistoryGraphs.html" %}
+    
+</div>
