@@ -948,6 +948,7 @@ def snapshotBrowser():
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     snapshots = structReporter.getSnapshots(poolId)
+    snapshots.sort(key= lambda snap : snap.creationTime)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=pool,
                            snapshots=snapshots, theme=theme)
