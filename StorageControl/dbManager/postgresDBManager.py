@@ -309,6 +309,7 @@ class PostgresDBManager(DBManager):
             res = cursor.execute("SELECT * FROM " + self.USAGE_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             for row in res.fetchall():
                 history.append(schema.ZpoolUsageEvent(*row))
+        history.sort(key = lambda event : event.timestamp)
         return history
 
     def cleanUsageTable(self, minTimestamp: float):
@@ -349,6 +350,7 @@ class PostgresDBManager(DBManager):
             res = cursor.execute("SELECT * FROM " + self.STATUS_TABLE + " WHERE poolGuid = %s", (poolGuid,))
             for row in res.fetchall():
                 history.append(schema.ZpoolStatusEvent(*row))
+        history.sort(key = lambda event : event.timestamp)
         return history
 
     def cleanStaleStatusHistory(self, minTimestamp: float):
@@ -603,12 +605,13 @@ class PostgresDBManager(DBManager):
             connection.commit()
 
     def readTempHistory(self, deviceId: str):
-        temps = []
+        temps: List[schema.DriveTempEvent] = []
         with psycopg.connect(self.connStr) as connection:
             cursor = connection.cursor()
             res = cursor.execute("SELECT * FROM " + self.DRIVE_TEMP_TABLE + " WHERE devGuid = %s", (deviceId,))
             for row in res:
                 temps.append(schema.DriveTempEvent(*row))
+        temps.sort(key = lambda event : event.timestamp)
         return temps
 
     def cleanStaleTempHistory(self, minTimestamp: float):
