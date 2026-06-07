@@ -151,8 +151,15 @@ def usage():
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    selPool = structReporter.getPool(poolId)
+
+    sort = request.args.get("sort", "sizeDown")
+    directories = getSortedDirectories(sort, poolId)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, theme=theme)
+    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, curPool=selPool, 
+                           usageDataString=contReporter.getLatestPoolUsageStr(poolId), allPools=structReporter.getActivePools(), 
+                           mountPoint=selPool.mountpoint, directories=directories, directorySort=sort, theme=theme, 
+                           toast=None, toastCause=None)
 
 @app.route("/PoolUsage")
 @login_required
@@ -161,11 +168,49 @@ def poolUsage():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     selPool = structReporter.getPool(poolId)
-    directories = contReporter.getPoolDirectories(poolId, ConfigManager.getUsageTreeDepth())
-    directories.sort(key=lambda dir : dir.size, reverse=True)
+
+    sort = request.args.get("sort", "sizeDown")
+    directories = getSortedDirectories(sort, poolId)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
-                           allPools=structReporter.getActivePools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme, toast=None, toastCause=None)
+    return render_template("templates/statusComponents/allUsageComponents.html", curPool=selPool, 
+                           usageDataString=contReporter.getLatestPoolUsageStr(poolId), mountPoint=selPool.mountpoint, 
+                           directories=directories, directorySort=sort, theme=theme, toast=None, toastCause=None)
+
+@app.route("/PoolUsageSummaryGraph")
+@login_required
+def poolUsageSummaryGraph():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    selPool = structReporter.getPool(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/usageSummaryGraph.html", curPool=selPool, 
+                           usageDataString=contReporter.getLatestPoolUsageStr(poolId), theme=theme)
+
+@app.route("/PoolUsageDirectoryTable")
+@login_required
+def poolUsageDirectoryTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    selPool = structReporter.getPool(poolId)
+
+    sort = request.args.get("sort", "sizeDown")
+    directories = getSortedDirectories(sort, poolId)
+
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/directoryBreakdownTable.html", curPool=selPool, mountPoint=selPool.mountpoint, 
+                           directories=directories, directorySort=sort, theme=theme)
+
+def getSortedDirectories(sort: str, poolId: str):
+    directories = contReporter.getPoolDirectories(poolId, ConfigManager.getUsageTreeDepth())
+    if "size" in sort:
+        directories.sort(key=lambda dir : dir.size, reverse=("Down" in sort))
+    elif "modified" in sort:
+        directories.sort(key=lambda dir : dir.timeMod, reverse=("Down" in sort))
+    else:
+        directories.sort(key=lambda dir : dir.name, reverse=("Down" in sort))
+    return directories
 
 @app.route("/UpdatedPoolUsage")
 @login_required
@@ -271,11 +316,28 @@ def statusConfirmModal():
 def snapshots():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    pool = structReporter.getPool(poolId)
+    snapsort = request.args.get("snapsort", "timeDown")
+    clonesort = request.args.get("clonesort", "referDown")
+
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    deletableClones = structReporter.getClonesDeletable(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, theme=theme)
+    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, 
+                           curPool=pool, allPools=structReporter.getActivePools(),
+                           snapshots=getSortedSnapshotGroups(snapsort, poolId),
+                           snapshotSort=snapsort, cloneSort=clonesort,
+                           clones=getSortedClones(clonesort, poolId),
+                           datasets=structReporter.getPoolDatasets(poolId),
+                           volumes=structReporter.getPoolVolumes(poolId),
+                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
+                           toastCause=None, toast=None, theme=theme)
 
 @app.route("/PoolSnapshots")
 @login_required
@@ -286,17 +348,86 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    snapsort = request.args.get("snapsort", "timeDown")
+    clonesort = request.args.get("clonesort", "referDown")
+
     deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
     deletableClones = structReporter.getClonesDeletable(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolSnapshots.html",
+    return render_template("templates/statusComponents/allSnapshotComponents.html",
                            curPool=pool, allPools=structReporter.getActivePools(),
-                           snapshots=structReporter.getSnapshotsInTXGroups(poolId),
-                           clones=structReporter.getClones(poolId),
+                           snapshots=getSortedSnapshotGroups(snapsort, poolId),
+                           snapshotSort=snapsort, cloneSort=clonesort,
+                           clones=getSortedClones(clonesort, poolId),
                            datasets=structReporter.getPoolDatasets(poolId),
                            volumes=structReporter.getPoolVolumes(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
                            toastCause=toastCause, toast=toast, theme=theme)
+
+@app.route("/PoolSnapshotTable")
+@login_required
+def poolSnapshotTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    snapsort = request.args.get("snapsort", "timeDown")
+
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/snapshotTable.html",
+                           curPool=pool, snapshots=getSortedSnapshotGroups(snapsort, poolId),
+                           snapshotSort=snapsort,
+                           datasets=structReporter.getPoolDatasets(poolId),
+                           volumes=structReporter.getPoolVolumes(poolId),
+                           snapsDeletable=deletableSnaps,
+                           toastCause=None, toast=None, theme=theme)
+
+def getSortedSnapshotGroups(sort: str, poolId: str):
+    snapGroups = structReporter.getSnapshotsInTXGroups(poolId)
+    if "time" in sort:
+        snapGroups.sort(key = lambda group : group.creationTime, reverse=("Down" in sort))
+    elif "name" in sort:
+        snapGroups.sort(key = lambda group : group.name, reverse=("Down" in sort))
+    elif "unique" in sort:
+        snapGroups.sort(key = lambda group : group.used, reverse=("Down" in sort))
+    elif "refer" in sort:
+        snapGroups.sort(key = lambda group : group.refer, reverse=("Down" in sort))
+    return snapGroups
+
+@app.route("/PoolCloneTable")
+@login_required
+def poolCloneTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    clonesort = request.args.get("clonesort", "referDown")
+
+    deletableClones = structReporter.getClonesDeletable(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/cloneTable.html",
+                           curPool=pool, clones=getSortedClones(clonesort, poolId),
+                           clonesDeletable=deletableClones, cloneSort=clonesort,
+                           toastCause=None, toast=None, theme=theme)
+
+def getSortedClones(sort: str, poolId: str):
+    clones = structReporter.getClones(poolId)
+    if "name" in sort:
+        clones.sort(key = lambda clone : clone.name, reverse=("Down" in sort))
+    elif "origin" in sort:
+        clones.sort(key = lambda clone : clone.origin, reverse=("Down" in sort))
+    elif "unique" in sort:
+        clones.sort(key = lambda clone : clone.used, reverse=("Down" in sort))
+    elif "refer" in sort:
+        clones.sort(key = lambda clone : clone.refer, reverse=("Down" in sort))
+    return clones
+
 
 @app.route("/UpdatedPoolSnapshots")
 @login_required
@@ -464,7 +595,7 @@ def snapshotsConfirmModal():
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg=warning,
-                           swapTarget="#poolSnapshots",
+                           swapTarget="#snapshot-component-container",
                            theme=theme)
 
 def errorModal(title: str, msg: str):

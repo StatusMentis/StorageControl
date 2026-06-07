@@ -1,0 +1,87 @@
+<div id="clone-table-container">
+    <h4 class="text-header" style="text-align:center">Clones of {{curPool.name}}</h4>
+    <div class="table-container">
+        <table class="table table-bordered">
+            <thead class="table-dark">
+                <tr>
+                    {% if "name" not in cloneSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=nameDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% elif cloneSort == "nameDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=nameUp"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=nameDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Name
+                    </th>
+
+                    {% if "origin" not in cloneSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=originDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% elif cloneSort == "originDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=originUp"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=originDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Origin
+                    </th>
+
+                    <th scope="col">Mount</th>
+
+                    {% if "unique" not in cloneSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=uniqueDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% elif cloneSort == "uniqueDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=uniqueUp"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=uniqueDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Unique
+                    </th>
+
+                    {% if "refer" not in cloneSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=referDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% elif cloneSort == "referDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=referUp"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolCloneTable?poolId={{curPool.guid}}&clonesort=referDown"
+                    hx-target="#clone-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Refer
+                    </th>
+
+                    <th style="width: 80px"></th>
+                </tr>
+            </thead>
+            <tbody class="align-middle">
+                {% for clone in clones %}
+                    <tr>
+                        <th scope="row">{{clone.name}}</th>
+                        <td>{{clone.originName}}</td>
+                        <td>{{clone.mount}}</td>
+                        <td>{{toSizeString(clone.used)}}</td>
+                        <td>{{toSizeString(clone.refer)}}</td>
+                        {% if clonesDeletable[clone.guid] %}
+                            <td><button class="btn btn-danger"
+                                hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{clone.name}}&type=deleteClone&poolId={{curPool.guid}}"
+                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
+                        {% else %}
+                            <td><span data-toggle="tooltip" data-placement="top" title="Snapshot exists of this clone" id="{{clone.name}}-delbtn">
+                                <button class="btn btn-danger" disabled>Delete</button>
+                            </span></td>
+                            <script>new window.bootstrap.Tooltip(document.getElementById("{{clone.name}}-delbtn"))</script>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

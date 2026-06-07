@@ -1,0 +1,109 @@
+
+/* Global Settings */
+
+nav {
+    background-color: rgb(0, 99, 138);
+}
+
+.nav-separator {
+    font-size: x-large;
+    position: relative;
+    top: 5px;
+    color: rgb(218, 218, 218);
+}
+
+.toast {
+  z-index: 9999;
+}
+
+
+input {
+  border: 2px solid black;
+}
+
+input:user-invalid {
+  border: 2px solid red;
+}
+
+
+.table-container {
+    overflow-x: scroll;
+}
+
+.table-scroller {
+    overflow-y: scroll;
+}
+
+table {
+    margin-bottom: 0px !important;
+}
+
+th.sortable {
+  position: relative;
+  cursor: pointer;
+  padding-right: 25px;
+}
+
+th.sortable::after {
+  font-family: "bootstrap-icons";
+  position: absolute;
+  right: 8px;
+  content: "\F14C";
+}
+
+th.sortable.asc::after {
+  content: "\F115";
+}
+
+th.sortable.desc::after {
+  content: "\F112";
+}
+
+
+
+
+/* Settings Page */
+
+.settings-header {
+    text-align: center;
+}
+
+.setting-group {
+    margin-bottom: 3em;
+}
+
+.setting-subgroup {
+    margin-bottom: 1.5em;
+}
+
+.save-settings-btn,
+.signin-signup-btn {
+    width: 100%;
+}
+
+.settings-input {
+    margin-bottom: 0.2em;
+}
+
+.form-check-input {
+    width: 20px;
+    height: 20px;
+}
+
+
+
+/* Usage Page */
+
+.square-container {
+    margin: 2% 2% 2% 2%;
+    aspect-ratio: 1 / 1;
+}
+
+
+/* ChronoBrowser */
+
+.file-browser-container {
+    border: 1px;
+    border-style: solid;
+    border-radius: 2em
+}

@@ -1,0 +1,16 @@
+
+<div id="snapshot-component-container">
+
+    <div id="toastContainer">
+    {% if toast != None %}
+        {% include 'templates/statusComponents/toast.html' %}
+    {% endif %}
+    </div>
+
+    {% include "templates/statusComponents/snapshotTable.html" %}
+
+    <br><br>
+
+    {% include "templates/statusComponents/cloneTable.html" %}
+
+</div>

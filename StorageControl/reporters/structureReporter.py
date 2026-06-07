@@ -138,7 +138,7 @@ class StructureReporter:
         clones = self.getClones(poolGuid)
         pool = self.getPool(poolGuid)
         for clone in clones:
-            if cloneName == pool.name + '/' + clone.name:
+            if cloneName == clone.name:
                 return True
         return False
     
