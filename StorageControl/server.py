@@ -151,8 +151,15 @@ def usage():
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    selPool = structReporter.getPool(poolId)
+
+    sort = request.args.get("sort", "sizeDown")
+    directories = getSortedDirectories(sort, poolId)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, theme=theme)
+    return render_template("templates/UsageTemplate.html", page="Usage", poolId=poolId, curPool=selPool, 
+                           usageDataString=contReporter.getLatestPoolUsageStr(poolId), allPools=structReporter.getActivePools(), 
+                           mountPoint=selPool.mountpoint, directories=directories, directorySort=sort, theme=theme, 
+                           toast=None, toastCause=None)
 
 @app.route("/PoolUsage")
 @login_required
@@ -161,11 +168,49 @@ def poolUsage():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     selPool = structReporter.getPool(poolId)
-    directories = contReporter.getPoolDirectories(poolId, ConfigManager.getUsageTreeDepth())
-    directories.sort(key=lambda dir : dir.size, reverse=True)
+
+    sort = request.args.get("sort", "sizeDown")
+    directories = getSortedDirectories(sort, poolId)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolUsage.html", curPool=selPool, usageDataString=contReporter.getLatestPoolUsageStr(poolId),
-                           allPools=structReporter.getActivePools(), mountPoint=selPool.mountpoint, directories=directories, theme=theme, toast=None, toastCause=None)
+    return render_template("templates/statusComponents/allUsageComponents.html", curPool=selPool, 
+                           usageDataString=contReporter.getLatestPoolUsageStr(poolId), mountPoint=selPool.mountpoint, 
+                           directories=directories, directorySort=sort, theme=theme, toast=None, toastCause=None)
+
+@app.route("/PoolUsageSummaryGraph")
+@login_required
+def poolUsageSummaryGraph():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    selPool = structReporter.getPool(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/usageSummaryGraph.html", curPool=selPool, 
+                           usageDataString=contReporter.getLatestPoolUsageStr(poolId), theme=theme)
+
+@app.route("/PoolUsageDirectoryTable")
+@login_required
+def poolUsageDirectoryTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    selPool = structReporter.getPool(poolId)
+
+    sort = request.args.get("sort", "sizeDown")
+    directories = getSortedDirectories(sort, poolId)
+
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/directoryBreakdownTable.html", curPool=selPool, mountPoint=selPool.mountpoint, 
+                           directories=directories, directorySort=sort, theme=theme)
+
+def getSortedDirectories(sort: str, poolId: str):
+    directories = contReporter.getPoolDirectories(poolId, ConfigManager.getUsageTreeDepth())
+    if "size" in sort:
+        directories.sort(key=lambda dir : dir.size, reverse=("Down" in sort))
+    elif "modified" in sort:
+        directories.sort(key=lambda dir : dir.timeMod, reverse=("Down" in sort))
+    else:
+        directories.sort(key=lambda dir : dir.name, reverse=("Down" in sort))
+    return directories
 
 @app.route("/UpdatedPoolUsage")
 @login_required
@@ -184,8 +229,20 @@ def status():
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    pool = structReporter.getPool(poolId)
+
+    poolStatuses = statReporter.getRecentStatusTree(poolId)
+    historyJsons = statReporter.getHistoryJson(poolId)
+    lifetimeErrors = statReporter.getLifetimeErrorMap(poolId)
+    timestamp = datetime.datetime.now().isoformat()
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId, theme=theme)
+    return render_template("templates/StatusTemplate.html", page="Status", poolId=poolId, 
+                           curPool=pool, allPools=structReporter.getActivePools(),
+                           historyJsons=historyJsons, faultTotals=lifetimeErrors,
+                           poolStatuses=poolStatuses, toast=None,
+                           toastCause=None, theme=theme,
+                           timestamp=timestamp)
 
 @app.route("/PoolStatus")
 @login_required
@@ -201,12 +258,29 @@ def poolStatus(toast=None, toastCause=None):
     timestamp = datetime.datetime.now().isoformat()
 
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolStatus.html",
+    return render_template("templates/statusComponents/allStatusComponents.html",
                            curPool=pool, allPools=structReporter.getActivePools(),
                            historyJsons=historyJsons, faultTotals=lifetimeErrors,
                            poolStatuses=poolStatuses, toast=toast,
                            toastCause=toastCause, theme=theme,
                            timestamp=timestamp)
+
+@app.route("/PoolStatusTable")
+@login_required
+def poolStatusTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+
+    poolStatuses = statReporter.getRecentStatusTree(poolId)
+    lifetimeErrors = statReporter.getLifetimeErrorMap(poolId)
+
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/statusErrorTable.html",
+                           curPool=pool, allPools=structReporter.getActivePools(),
+                           faultTotals=lifetimeErrors,
+                           poolStatuses=poolStatuses, theme=theme)
 
 @app.route("/UpdatedPoolStatus")
 @login_required
@@ -260,7 +334,7 @@ def statusConfirmModal():
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg="",
-                           swapTarget="#poolStatus",
+                           swapTarget="#status-components-container",
                            theme=theme)
 
 
@@ -271,11 +345,28 @@ def statusConfirmModal():
 def snapshots():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    pool = structReporter.getPool(poolId)
+    snapsort = request.args.get("snapsort", "timeDown")
+    clonesort = request.args.get("clonesort", "referDown")
+
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    deletableClones = structReporter.getClonesDeletable(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, theme=theme)
+    return render_template("templates/SnapshotsTemplate.html", page="Snapshots", poolId=poolId, 
+                           curPool=pool, allPools=structReporter.getActivePools(),
+                           snapshots=getSortedSnapshotGroups(snapsort, poolId),
+                           snapshotSort=snapsort, cloneSort=clonesort,
+                           clones=getSortedClones(clonesort, poolId),
+                           datasets=structReporter.getPoolDatasets(poolId),
+                           volumes=structReporter.getPoolVolumes(poolId),
+                           snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
+                           toastCause=None, toast=None, theme=theme)
 
 @app.route("/PoolSnapshots")
 @login_required
@@ -286,17 +377,86 @@ def poolSnapshots(toast: str = None, toastCause: str = None):
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    snapsort = request.args.get("snapsort", "timeDown")
+    clonesort = request.args.get("clonesort", "referDown")
+
     deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
     deletableClones = structReporter.getClonesDeletable(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/poolSnapshots.html",
+    return render_template("templates/statusComponents/allSnapshotComponents.html",
                            curPool=pool, allPools=structReporter.getActivePools(),
-                           snapshots=structReporter.getSnapshotsInTXGroups(poolId),
-                           clones=structReporter.getClones(poolId),
+                           snapshots=getSortedSnapshotGroups(snapsort, poolId),
+                           snapshotSort=snapsort, cloneSort=clonesort,
+                           clones=getSortedClones(clonesort, poolId),
                            datasets=structReporter.getPoolDatasets(poolId),
                            volumes=structReporter.getPoolVolumes(poolId),
                            snapsDeletable=deletableSnaps, clonesDeletable=deletableClones,
                            toastCause=toastCause, toast=toast, theme=theme)
+
+@app.route("/PoolSnapshotTable")
+@login_required
+def poolSnapshotTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    snapsort = request.args.get("snapsort", "timeDown")
+
+    deletableSnaps = structReporter.getSnapshotsDeletable(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/snapshotTable.html",
+                           curPool=pool, snapshots=getSortedSnapshotGroups(snapsort, poolId),
+                           snapshotSort=snapsort,
+                           datasets=structReporter.getPoolDatasets(poolId),
+                           volumes=structReporter.getPoolVolumes(poolId),
+                           snapsDeletable=deletableSnaps,
+                           toastCause=None, toast=None, theme=theme)
+
+def getSortedSnapshotGroups(sort: str, poolId: str):
+    snapGroups = structReporter.getSnapshotsInTXGroups(poolId)
+    if "time" in sort:
+        snapGroups.sort(key = lambda group : group.creationTime, reverse=("Down" in sort))
+    elif "name" in sort:
+        snapGroups.sort(key = lambda group : group.name, reverse=("Down" in sort))
+    elif "unique" in sort:
+        snapGroups.sort(key = lambda group : group.used, reverse=("Down" in sort))
+    elif "refer" in sort:
+        snapGroups.sort(key = lambda group : group.refer, reverse=("Down" in sort))
+    return snapGroups
+
+@app.route("/PoolCloneTable")
+@login_required
+def poolCloneTable():
+    poolId = request.args.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = request.form.get("poolId", "")
+    if len(poolId) == 0:
+        poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
+    clonesort = request.args.get("clonesort", "referDown")
+
+    deletableClones = structReporter.getClonesDeletable(poolId)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/cloneTable.html",
+                           curPool=pool, clones=getSortedClones(clonesort, poolId),
+                           clonesDeletable=deletableClones, cloneSort=clonesort,
+                           toastCause=None, toast=None, theme=theme)
+
+def getSortedClones(sort: str, poolId: str):
+    clones = structReporter.getClones(poolId)
+    if "name" in sort:
+        clones.sort(key = lambda clone : clone.name, reverse=("Down" in sort))
+    elif "origin" in sort:
+        clones.sort(key = lambda clone : clone.origin, reverse=("Down" in sort))
+    elif "unique" in sort:
+        clones.sort(key = lambda clone : clone.used, reverse=("Down" in sort))
+    elif "refer" in sort:
+        clones.sort(key = lambda clone : clone.refer, reverse=("Down" in sort))
+    return clones
+
 
 @app.route("/UpdatedPoolSnapshots")
 @login_required
@@ -409,8 +569,6 @@ def deleteClone():
     updateAndRefresh(False)
     return poolSnapshots()
 
-
-
 @app.route("/SnapshotsConfirmModal")
 @login_required
 def snapshotsConfirmModal():
@@ -464,12 +622,16 @@ def snapshotsConfirmModal():
                            commandStatement=commandStatement,
                            completionURL=completionUrl,
                            warningMsg=warning,
-                           swapTarget="#poolSnapshots",
+                           swapTarget="#snapshot-component-container",
                            theme=theme)
 
 def errorModal(title: str, msg: str):
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/errorModal.html", errorTitle=title, errorMsg=msg, theme=theme)
+
+
+
+
 
 
 @app.route("/ServerFileSelector", methods = ['POST'])
@@ -519,10 +681,6 @@ def createServerDir():
     return fileSelector()
 
 
-
-
-
-
 @app.route("/Backups")
 @login_required
 def backups():
@@ -531,8 +689,15 @@ def backups():
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    pool = structReporter.getPool(poolId)
+    if pool.hostid != hostManager.getMyHostId():
+        hostUrl = hostManager.getHostUrl(pool.hostid)
+        return hostManager.forwardRequestToHost(request, hostUrl)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId, theme=theme)
+    return render_template("/templates/BackupsTemplate.html", page="Backups", poolId=poolId, curPool=pool,
+                           allPools=structReporter.getActivePools(), backupHosts=backupHandler.getBackupHosts(poolId),
+                           toast=None, toastCause=None, theme=theme)
 
 @app.route("/PoolBackups")
 @login_required
@@ -720,7 +885,7 @@ def backupsConfirmModal():
         completionUrl = "/SendHostSnapshot?poolId=" + poolId
         commandStatement = "send snapshot " + pool.name + "@" + snapshot + (" to ZFS pool at " if backupHost.type == "ZFS" else " to directory ") + backupHost.location
         warningMsg = "For the duration of backup, the host user will receive ZFS-delegated permissions for send, snapshot, and hold"
-        swapTarget="#poolBackups"
+        swapTarget="#backup-components-container"
         redType = "htmx"
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/statusComponents/confirmModal.html",
@@ -749,8 +914,12 @@ def chronoBrowser():
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    pool = structReporter.getPool(poolId)
+    snapshots = structReporter.getSnapshots(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId, theme=theme)
+    return render_template("templates/chronoBrowserTemplate.html", page="ChronoBrowser", poolId=poolId, curPool=pool,
+                           allPools=structReporter.getActivePools(), snapshots=snapshots, toast=None, theme=theme)
 
 @app.route("/PoolChronoBrowser")
 @login_required
@@ -759,9 +928,11 @@ def poolChronoBrowser():
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
+    snapshots = structReporter.getSnapshots(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserComponents/chronoBrowser.html", curPool=pool,
-                           allPools=structReporter.getActivePools(), toast=None, theme=theme)
+                           allPools=structReporter.getActivePools(), snapshots=snapshots, toast=None, theme=theme)
 
 @app.route("/UpdatedChronoBrowser")
 @login_required
@@ -769,7 +940,7 @@ def updatedChronoBrowser():
     updateAndRefresh(True, True)
     return poolChronoBrowser()
 
-@app.route("/SnapshotBrowser", methods = ["POST"])
+@app.route("/SnapshotBrowser")
 @login_required
 def snapshotBrowser():
     poolId = request.form.get("poolId", "")
@@ -777,6 +948,7 @@ def snapshotBrowser():
         poolId = structReporter.getDefaultPoolId()
     pool = structReporter.getPool(poolId)
     snapshots = structReporter.getSnapshots(poolId)
+    snapshots.sort(key= lambda snap : snap.creationTime)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
     return render_template("templates/chronoBrowserComponents/tableSnapshotBrowser.html", curPool=pool,
                            snapshots=snapshots, theme=theme)
@@ -889,8 +1061,13 @@ def drives():
         poolId = structReporter.getDefaultPoolId()
     if poolId == None:
         raise NoPoolsFoundError()
+    pool = structReporter.getPool(poolId)
+    drives = statReporter.getPoolFullDevInfo(poolId)
+
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/DrivesTemplate.html", page="Drives", poolId=poolId, theme=theme)
+    return render_template("templates/DrivesTemplate.html", page="Drives", poolId=poolId, curPool=pool,
+                           allPools=structReporter.getActivePools(), drives=drives,
+                           toast=None, toastCause=None, theme=theme)
 
 @app.route('/PoolDrives', methods=['GET'])
 @login_required
@@ -912,18 +1089,23 @@ def updatedPoolDrives():
     updateAndRefresh(False, True)
     return poolDrives()
 
+
+
 @app.route('/DriveInfo', methods=['GET'])
 @login_required
 def driveInfo():
     poolId = request.args.get("poolId", "")
     if len(poolId) == 0:
         poolId = structReporter.getDefaultPoolId()
+    pool = structReporter.getPool(poolId)
     deviceId = request.args.get("deviceId", "")
+    drive = statReporter.getFullDevInfo(deviceId)
+    tempUnit = request.args.get("tempUnit", "C")
+
+    tempJson = statReporter.getDeviceTempHistJson(deviceId, tempUnit)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/DriveInfoTemplate.html", poolId=poolId, page="Drives", theme=theme,
-                           deviceId=deviceId)
-
-
+    return render_template("templates/DriveInfoTemplate.html", poolId=poolId, page="Drives", deviceId=deviceId, curPool=pool,
+                           tempUnit=tempUnit, drive=drive, tempJson=tempJson, theme=theme, toast=None)
 
 @app.route('/DeviceInfo', methods=['GET'])
 @login_required
@@ -934,12 +1116,22 @@ def deviceInfo():
     pool = structReporter.getPool(poolId)
     deviceId = request.args.get("deviceId", "")
     drive = statReporter.getFullDevInfo(deviceId)
+    tempUnit = request.args.get("tempUnit", "C")
 
-    tempJson = statReporter.getDeviceTempHistJson(deviceId)
-
+    tempJson = statReporter.getDeviceTempHistJson(deviceId, tempUnit)
     theme = Theme.getThemeByName(ConfigManager.getThemeName())
-    return render_template("templates/statusComponents/driveInfo.html", curPool=pool,
-                           drive=drive, tempJson=tempJson, theme=theme, toast=None)
+    return render_template("templates/statusComponents/allDriveInfoComponents.html", curPool=pool, tempUnit=tempUnit,
+                           deviceId=deviceId, drive=drive, tempJson=tempJson, theme=theme, toast=None)
+
+@app.route('/DeviceTemperatureGraph')
+@login_required
+def deviceTemperatureGraph():
+    deviceId = request.args.get("deviceId", "")
+    tempUnit = request.args.get("tempUnit", "C")
+    tempJson = statReporter.getDeviceTempHistJson(deviceId, tempUnit)
+    theme = Theme.getThemeByName(ConfigManager.getThemeName())
+    return render_template("templates/statusComponents/driveTemperatureGraph.html", tempUnit=tempUnit,
+                           deviceId=deviceId, tempJson=tempJson, theme=theme, toast=None)
 
 @app.route('/UpdatedDeviceInfo', methods=['GET'])
 @login_required

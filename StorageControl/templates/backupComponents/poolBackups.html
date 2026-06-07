@@ -1,52 +1,9 @@
-<div id="poolBackups" class="mt-2 mb-2 pb-2">
-    <div class="d-flex align-items-center">
-        <span class="fs-2 fw-bold">Pool Backups</span>
-        <div class="d-inline-block ms-auto">
-            <button id="updateButton" class="btn btn-secondary" hx-get="/UpdatedBackups?poolId={{curPool.guid}}"
-                hx-target="#poolBackups" hx-swap="outerHTML">
-                Update
-            </button>
-            <script>
-                var updateButton = document.getElementById("updateButton")
-                updateButton.addEventListener("click", indicateLoadingPage)
-
-                function indicateLoadingPage() {
-                    document.getElementById("poolBackups").style.display = "none"
-                }
-            </script>
-
-            <div class="dropdown d-inline-block">
-                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1"
-                    data-bs-toggle="dropdown" aria-expanded="false">
-                    Pool
-                </button>
-                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in allPools %}
-                    {% if curPool.guid == pool.guid %}
-                    <li><a class="dropdown-item active" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                    {% else %}
-                    <li><a class="dropdown-item" href="/Backups?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                    {% endif %}
-                    {% endfor %}
-                </ul>
-            </div>
-        </div>
-    </div>
-    <hr>
-
-
-    <div id="modalContainer" class="modal modal-blur" style="display: none" aria-hidden="false" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div class="modal-content"></div>
-        </div>
-    </div>
-    
+<div id="backup-components-container">
     <div id="toastContainer">
     {% if toast != None %}
         {% include 'templates/statusComponents/toast.html' %}
     {% endif %}
     </div>
-
 
     <h4 class="text-header" style="text-align:center">Backup Hosts for {{curPool.name}}</h4>
 
@@ -67,7 +24,7 @@
                 style="max-width:35%; white-space: nowrap; overflow:hidden; text-overflow:ellipsis">Browse</button>
             <div class="d-inline-block ms-auto">
                 <button class="btn btn-outline-success" type="button" hx-post="/AddBackupHost?poolId={{curPool.guid}}"
-                    hx-target="#poolBackups" hx-swap="outerHTML" hx-vals="js:{type: document.getElementById(&quot;newHostTypeDropdown&quot;).value, 
+                    hx-target="#backup-components-container" hx-swap="outerHTML" hx-vals="js:{type: document.getElementById(&quot;newHostTypeDropdown&quot;).value, 
                     location: document.getElementById(&quot;locationInput&quot;).value,
                     fileLocation: document.getElementById(&quot;dirSelectBtn&quot;).textContent || document.getElementById(&quot;dirSelectBtn&quot;).innerText,
                     fileFormat: document.getElementById(&quot;fileFormatSelector&quot;).value,
@@ -144,7 +101,7 @@
             </div>
             <div class="d-inline-block ms-auto">
                 <button class="btn btn-outline-danger" type="button" hx-post="/RemoveHost?poolId={{curPool.guid}}"
-                    hx-target="#poolBackups" hx-swap="outerHTML"
+                    hx-target="#backup-components-container" hx-swap="outerHTML"
                     hx-vals='{"uuid": "{{backupHost.uuid}}"}'>Remove</button>
             </div>
         </div>

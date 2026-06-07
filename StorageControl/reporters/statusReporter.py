@@ -63,13 +63,15 @@ class StatusReporter:
                 latestEvent = event
         return None if latestEvent == None else latestEvent.temp
     
-    def getDeviceTempHistJson(self, deviceId: str) -> str:
+    def getDeviceTempHistJson(self, deviceId: str, tempUnit: str) -> str:
         tempHist = []
         for event in self.getDeviceTempHist(deviceId):
-            tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+            if tempUnit == "C":
+                tempHist.append([event.temp, datetime.datetime.fromtimestamp(event.timestamp)])
+            else:
+                tempHist.append([round(event.temp * 9.0 / 5.0, 0) + 32.0, datetime.datetime.fromtimestamp(event.timestamp)])
         if len(tempHist) == 0:
             return None
-        tempHist = sorted(tempHist, key = lambda t : t[1].timestamp())
         return json.dumps(tempHist, default=datetimeSerializer)
     
     def getRecentStatusTree(self, poolGuid) -> StatusTree:
@@ -165,31 +167,28 @@ class StatusReporter:
             elif event.device not in history[event.poolGuid]:
                 history[event.poolGuid][event.device] = [(event.readErrors, event.writeErrors, event.checksumErrors, eventTime)]
             else:
-                read = max(0, event.readErrors - history[event.poolGuid][event.device][-1][0])
-                write = max(0, event.writeErrors - history[event.poolGuid][event.device][-1][0])
-                check = max(0, event.checksumErrors - history[event.poolGuid][event.device][-1][0])
-                history[event.poolGuid][event.device].append((read, write, check, eventTime))
+                history[event.poolGuid][event.device].append((event.readErrors, event.writeErrors, event.checksumErrors, eventTime))
             if curTime - eventTime > oldestAge:
                 oldestAge = curTime - eventTime
 
         historyJsons = {}
         for dev in history[poolGuid].keys():
-            dev_hist = [history[poolGuid][dev][0]]
-            for i in range(1, len(history[poolGuid][dev])):
-                dev_hist.append((max(0, history[poolGuid][dev][i][0] - history[poolGuid][dev][i - 1][0]),
-                                max(0, history[poolGuid][dev][i][1] - history[poolGuid][dev][i - 1][1]),
-                                max(0, history[poolGuid][dev][i][2] - history[poolGuid][dev][i - 1][2]),
-                                history[poolGuid][dev][i][3]))
+            dev_hist = history[poolGuid][dev]
+            for i in reversed(range(1, len(dev_hist))):
+                dev_hist[i] = (max(0, dev_hist[i][0] - dev_hist[i-1][0]), 
+                               max(0, dev_hist[i][1] - dev_hist[i-1][1]), 
+                               max(0, dev_hist[i][2] - dev_hist[i-1][2]), 
+                               dev_hist[i][3])
             if oldestAge.days > 5:
                 # Bin by day
                 binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(days=oldestAge.days - i)] for i in range(oldestAge.days + 1)]
                 for hist in dev_hist:
                     ageDays = (curTime - hist[3]).days
-                    r, w, c, t = binned_dev_hist[-ageDays]
+                    r, w, c, t = binned_dev_hist[-ageDays - 1]
                     r += hist[0]
                     w += hist[1]
                     c += hist[2]
-                    binned_dev_hist[-ageDays] = [r, w, c, t]
+                    binned_dev_hist[-ageDays - 1] = [r, w, c, t]
                 dev_hist = binned_dev_hist
             else:
                 # Bin by hour
@@ -197,11 +196,11 @@ class StatusReporter:
                 binned_dev_hist = [[0, 0, 0, curTime - datetime.timedelta(hours=(hours - i)) - datetime.timedelta(minutes=curTime.minute)] for i in range(hours + 1)]
                 for hist in dev_hist:
                     ageHours = math.floor(float((curTime - hist[3]).total_seconds()) / 3600.0)
-                    r, w, c, t = binned_dev_hist[-ageHours]
+                    r, w, c, t = binned_dev_hist[-ageHours - 1]
                     r += hist[0]
                     w += hist[1]
                     c += hist[2]
-                    binned_dev_hist[-ageHours] = [r, w, c, t]
+                    binned_dev_hist[-ageHours - 1] = [r, w, c, t]
                 dev_hist = binned_dev_hist
             historyJsons[devIds[dev]] = json.dumps(dev_hist, default=datetimeSerializer)
         return historyJsons

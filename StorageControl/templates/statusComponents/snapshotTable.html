@@ -1,67 +1,62 @@
-<div id="poolSnapshots" class="mt-2 mb-2">
-    <div class="d-flex align-items-center">
-        <span class="fs-2 fw-bold">Pool Snapshots</span>
-        <div class="d-inline-block ms-auto">
-            <button id="updateButton"
-                class="btn btn-secondary"
-                hx-get="/UpdatedPoolSnapshots?poolId={{curPool.guid}}"
-                hx-target="#poolSnapshots"
-                hx-swap="outerHTML">
-                Update
-            </button>
-            <script>
-                var updateButton = document.getElementById("updateButton")
-                updateButton.addEventListener("click", indicateLoadingPage)
-            
-                function indicateLoadingPage() {
-                    document.getElementById("poolSnapshots").style.display = "none"
-                }
-            </script>
-
-            <div class="dropdown d-inline-block">
-                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
-                Pool
-                </button>
-                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in allPools %}
-                        {% if curPool.guid == pool.guid %}
-                            <li><a class="dropdown-item active" href="/Snapshots?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                        {% else %}
-                            <li><a class="dropdown-item" href="/Snapshots?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                        {% endif %}
-                    {% endfor %}
-                </ul>
-            </div>
-        </div>
-    </div>
-    <hr>
-
-    <div id="modalContainer"
-            class="modal modal-blur"
-            style="display: none"
-            aria-hidden="false"
-            tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div class="modal-content"></div>
-        </div>
-    </div>
-
-    <div id="toastContainer">
-    {% if toast != None %}
-        {% include 'templates/statusComponents/toast.html' %}
-    {% endif %}
-    </div>
-    
+<div id="snapshot-table-container">
     <h4 class="text-header" style="text-align:center">Snapshots of {{curPool.name}}</h4>
     <div class="table-container accordion">
         <table class="table table-bordered">
             <thead class="table-dark">
                 <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Created</th>
+                    {% if "name" not in snapshotSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=nameDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% elif snapshotSort == "nameDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=nameUp" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=nameDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Name
+                    </th>
+
+                    {% if "time" not in snapshotSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=timeDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% elif snapshotSort == "timeDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=timeUp" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=timeDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Created
+                    </th>
                     <th scope="col">Origin</th>
-                    <th scope="col">Unique</th>
-                    <th scope="col">Refer</th>
+
+                    {% if "unique" not in snapshotSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=uniqueDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% elif snapshotSort == "uniqueDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=uniqueUp" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=uniqueDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Unique
+                    </th>
+
+                    {% if "refer" not in snapshotSort %}
+                    <th class="sortable" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=referDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% elif snapshotSort == "referDown" %}
+                    <th class="sortable desc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=referUp" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% else %}
+                    <th class="sortable asc" scope="col" hx-get="/PoolSnapshotTable?poolId={{curPool.guid}}&snapsort=referDown" 
+                    hx-target="#snapshot-table-container" hx-swap="outerHTML">
+                    {% endif %}
+                        Refer
+                    </th>
+
                     <th style="min-width: 170px; width: 170px"></th>
                 </tr>
             </thead>
@@ -125,7 +120,7 @@
                                     {% endif %}
                                         <button class="btn btn-danger inline-block" disabled>Delete</button>
                                     </span>
-                                    <script>new bootstrap.Tooltip(document.getElementById("{{snapGroup.snaps[0].guid}}-delbtn"))</script>
+                                    <script>new window.bootstrap.Tooltip(document.getElementById("{{snapGroup.snaps[0].guid}}-delbtn"))</script>
                                 {% endif %}
                             </td>
                         </tr>
@@ -146,7 +141,7 @@
                             <td></td>
                         </tr>
 
-   
+
                         {% for snap in snapGroup.snaps %}
                             <tr class="tx{{snapGroup.txGroup}}-expandGroup collapse no-border" style="transition: height 0s ease-in-out;">
                                 <th scope="row"></th>
@@ -174,52 +169,13 @@
                                         {% endif %}
                                             <button class="btn btn-danger inline-block" disabled>Delete</button>
                                         </span>
-                                        <script>new bootstrap.Tooltip(document.getElementById("{{snap.guid}}-delbtn"))</script>
+                                        <script>new window.bootstrap.Tooltip(document.getElementById("{{snap.guid}}-delbtn"))</script>
                                     {% endif %}
                                 </td>
                             </tr>
                         {% endfor %}
 
                     {% endif %}
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <br><br>
-    
-    <h4 class="text-header" style="text-align:center">Clones of {{curPool.name}}</h4>
-    <div class="table-container">
-        <table class="table table-bordered">
-            <thead class="table-dark">
-                <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Origin</th>
-                    <th scope="col">Mount</th>
-                    <th scope="col">Unique</th>
-                    <th scope="col">Refer</th>
-                    <th style="width: 80px"></th>
-                </tr>
-            </thead>
-            <tbody class="align-middle">
-                {% for clone in clones %}
-                    <tr>
-                        <th scope="row">{{clone.name}}</th>
-                        <td>{{clone.originName}}</td>
-                        <td>{{clone.mount}}</td>
-                        <td>{{toSizeString(clone.used)}}</td>
-                        <td>{{toSizeString(clone.refer)}}</td>
-                        {% if clonesDeletable[clone.guid] %}
-                            <td><button class="btn btn-danger"
-                                hx-target="#modalContainer" hx-get="/SnapshotsConfirmModal?name={{curPool.name}}/{{clone.name}}&type=deleteClone&poolId={{curPool.guid}}"
-                                hx-swap="innerHTML" data-bs-toggle="modal" data-bs-target="#modalContainer">Delete</button></td>
-                        {% else %}
-                            <td><span data-toggle="tooltip" data-placement="top" title="Snapshot exists of this clone" id="{{clone.name}}-delbtn">
-                                <button class="btn btn-outline-danger" disabled>Delete</button>
-                            </span></td>
-                            <script>new bootstrap.Tooltip(document.getElementById("{{clone.name}}-delbtn"))</script>
-                        {% endif %}
-                    </tr>
                 {% endfor %}
             </tbody>
         </table>

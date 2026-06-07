@@ -1,0 +1,13 @@
+<div id="drive-info-components-container">
+
+    <div id="toastContainer">
+         {% if toast != None %}
+         {% include 'templates/statusComponents/toast.html' %}
+         {% endif %}
+    </div>
+
+    {% include "templates/statusComponents/driveInfoCards.html" %}
+
+    {% include "templates/statusComponents/driveTemperatureGraph.html" %}
+
+</div>

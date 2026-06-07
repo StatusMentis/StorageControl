@@ -1,0 +1,12 @@
+
+<div id="usage-component-container" class="row">
+    <div id="toastContainer">
+        {% if toast != None %}
+        {% include 'templates/statusComponents/toast.html' %}
+        {% endif %}
+    </div>
+
+    {% include "templates/statusComponents/usageSummaryGraph.html" %}
+
+    {% include "templates/statusComponents/directoryBreakdownTable.html" %}
+</div>

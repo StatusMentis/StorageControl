@@ -1,18 +1,8 @@
 /* Global Settings */
+
 body {
     background-color: rgb(36, 36, 36);
     color: #DDD;
-}
-
-nav {
-    background-color: rgb(0, 99, 138);
-}
-
-.nav-separator {
-    font-size: x-large;
-    position: relative;
-    top: 5px;
-    color: rgb(218, 218, 218);
 }
 
 .text-container {
@@ -77,14 +67,6 @@ nav {
     opacity: 1;
 }
 
-input {
-  border: 2px solid black;
-}
-
-input:user-invalid {
-  border: 2px solid red;
-}
-
 input[type="text"], input[type="password"], input[type="url"], input[type="number"],
 textarea {
     background-color: #d8d8d8;
@@ -103,15 +85,6 @@ textarea {
 
 .text-input {
     color: #333;
-}
-
-
-.table-container {
-    overflow-x: scroll;
-}
-
-.table-scroller {
-    overflow-y: scroll;
 }
 
 .table-striped>tbody>tr:nth-child(odd)>td,
@@ -145,10 +118,6 @@ table.table-bordered>thead>tr>th {
 
 table.table-bordered>tbody>tr>td {
     border: 1px solid #AAA;
-}
-
-table {
-    margin-bottom: 0px !important;
 }
 
 .table tbody>tr.no-border {
@@ -189,40 +158,6 @@ table {
 
 
 
-/* Settings Page */
-.settings-header {
-    text-align: center;
-}
-
-.setting-group {
-    margin-bottom: 3em;
-}
-
-.setting-subgroup {
-    margin-bottom: 1.5em;
-}
-
-.save-settings-btn,
-.signin-signup-btn {
-    width: 100%;
-}
-
-.settings-input {
-    margin-bottom: 0.2em;
-}
-
-.form-check-input {
-    width: 20px;
-    height: 20px;
-}
-
-
-/* Usage Page */
-.square-container {
-    margin: 2% 2% 2% 2%;
-    aspect-ratio: 1 / 1;
-}
-
 /* Status Page */
 .table-status>tbody>tr>td,
 .table-status>tbody>tr>th {
@@ -244,12 +179,6 @@ table {
 }
 
 /* ChronoBrowser */
-
-.file-browser-container {
-    border: 1px;
-    border-style: solid;
-    border-radius: 2em
-}
 
 .dir-scroller {
     border: rgb(128, 128, 128) 1px;

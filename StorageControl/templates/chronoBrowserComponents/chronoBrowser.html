@@ -1,58 +1,13 @@
-<div id="chronoBrowser" class="mt-2 mb-2">
-    <div class="d-flex align-items-center">
-        <span class="fs-2 fw-bold">ChronoBrowser</span>
-        <div class="d-inline-block ms-auto">
-            <button id="updateButton"
-                class="btn btn-secondary"
-                hx-get="/UpdatedChronoBrowser?poolId={{curPool.guid}}"
-                hx-target="#chronoBrowser"
-                hx-swap="outerHTML">
-                Update
-            </button>
-            <script>
-                var updateButton = document.getElementById("updateButton")
-                updateButton.addEventListener("click", indicateLoadingPage)
-            
-                function indicateLoadingPage() {
-                    document.getElementById("chronoBrowser").style.display = "none"
-                }
-            </script>
-
-            <div class="dropdown d-inline-block">
-                <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
-                Pool
-                </button>
-                <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                    {% for pool in allPools %}
-                        {% if curPool.guid == pool.guid %}
-                            <li><a class="dropdown-item active" href="/ChronoBrowser?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                        {% else %}
-                            <li><a class="dropdown-item" href="/ChronoBrowser?poolId={{pool.guid}}">{{pool.name}}</a></li>
-                        {% endif %}
-                    {% endfor %}
-                </ul>
-            </div>
-        </div>
-    </div>
-    <hr>
-
-    <div id="modalContainer"
-            class="modal modal-blur"
-            style="display: none"
-            aria-hidden="false"
-            tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div class="modal-content"></div>
-        </div>
-    </div>
-    
+<div id="chronobrowser-components-container">    
     <div id="toastContainer">
     {% if toast != None %}
         {% include 'templates/statusComponents/toast.html' %}
     {% endif %}
     </div>
 
-    <div id="snapshotBrowser" hx-post="/SnapshotBrowser" hx-trigger="load" hx-swap="innerHTML" hx-vals="js:{format:'table', poolId: '{{curPool.guid}}'}"></div>
+    <div id="snapshotBrowser">
+        {% include "templates/chronoBrowserComponents/tableSnapshotBrowser.html" %}
+    </div>
 
     <div id="dualBrowser" class="pb-2"></div>
 
