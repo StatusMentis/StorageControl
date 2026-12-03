@@ -55,12 +55,12 @@
                         <input type="radio" class="btn-check right-grp" name="rightSnapSelect" id="{{snap.name}}-r" value="{{snap.name}}" autocomplete="off">
                         <label class="btn btn-outline-secondary" id="{{snap.name}}-rSelBtn" for="{{snap.name}}-r">Right</label>
                         <script>
-                            var lSelBtn = document.getElementById("{{snap.name}}-lSelBtn").addEventListener("click", () => {
+                            document.getElementById("{{snap.name}}-lSelBtn").addEventListener("click", () => {
                                 var e = new CustomEvent("left-snap-select", {bubbles: true, detail: '{{curPool.name}}{{snap.origin}}@{{snap.name}}'});
                                 document.getElementById("{{snap.name}}-lSelBtn").dispatchEvent(e);
                             });
 
-                            var lSelBtn = document.getElementById("{{snap.name}}-rSelBtn").addEventListener("click", () => {
+                            document.getElementById("{{snap.name}}-rSelBtn").addEventListener("click", () => {
                                 var e = new CustomEvent("right-snap-select", {bubbles: true, detail: '{{curPool.name}}{{snap.origin}}@{{snap.name}}'});
                                 document.getElementById("{{snap.name}}-rSelBtn").dispatchEvent(e);
                             });

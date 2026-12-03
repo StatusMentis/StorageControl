@@ -2,11 +2,11 @@
 
 <p align="center"> <a href="#features">Features</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="#installation">Installation</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="#usage">Usage</a></p>
 
-**Disclaimer: I am not a security professional and this application has not been hardened. It is provided as-is and I currently recommend running it exclusively on a private network, virtual or physical.**
+**Disclaimer: I am not a security professional and this application has not been hardened. It is provided as-is under the AGPLv3 license and I currently recommend running it exclusively on a private network, virtual or physical.**
 
 ### Features
 
-When you on-prem the big data into your living room, sometimes you need a lightweight user-space tool to manage and monitor your storage. StorageContol gives you exactly that, a simple interactive suite of tools to manage your ZFS pools and the data in them on the browser, from any device on your network. It runs side-by-side with any custom environment you choose, on any distribution (as long as it's Debian/Ubuntu for now, but feel free to use [General Installation](#general-install) anywhere else!).
+When you on-prem the big data into your living room, sometimes you need a lightweight user-space tool to manage and monitor your storage. StorageContol gives you exactly that, a simple interactive suite of tools to manage your ZFS pools and the data in them on the browser, from any device on your network. It runs side-by-side with any custom environment you choose, on any distribution (as long as it's Debian/Ubuntu for now, but feel free to use [General Installation](#general-install) anywhere else!). Properly packaged release coming soon™.
 
 #### Synchronize Many Storage Servers
 
@@ -153,3 +153,8 @@ If you manage to lose access to every administrator account like the bumbling fo
 2. In /etc/storagecontrol/conf, add an additional line containing "admin_creation_key=XXX" where XXX will be your temporary admin account creation key
 3. Restart the server and use the temporary key above to create a new admin account. The key will then be automatically rotated to an unknown one
 4. Remove the temporary key from /etc/storagecontrol/conf to prevent it from being reloaded the next time the server is restarted
+
+
+### Contributors
+
+I won't be accepting other contributors at this time. I am still assessing licensing and I want to retain the ability to switch to a more permissive license in the future. When I sort terms out and publicize the repo more broadly, I will reconsider. Please feel free to file any issues, but I can't yet make solid commitments for attending to them. Thank you!
